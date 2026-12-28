@@ -19,6 +19,18 @@
   const hostSlideProgress = document.getElementById('hostSlideProgress');
   const hostBtnStartFullscreen = document.getElementById('hostBtnStartFullscreen');
   const hostBtnStartWindow = document.getElementById('hostBtnStartWindow');
+  const hostBtnQuitApp = document.getElementById('hostBtnQuitApp');
+
+  const isDesktopApp =
+    new URLSearchParams(window.location.search).get('desktop') === '1';
+  if (isDesktopApp && hostBtnQuitApp) {
+    hostBtnQuitApp.hidden = false;
+    hostBtnQuitApp.addEventListener('click', async () => {
+      hostBtnQuitApp.disabled = true;
+      hostBtnQuitApp.textContent = 'Đang tắt…';
+      await fetch('/api/host/quit-app', { method: 'POST' }).catch(() => {});
+    });
+  }
 
   const netSelectRoot = document.getElementById('netSelectRoot');
   const netHiddenInput = document.getElementById('netHiddenInput');

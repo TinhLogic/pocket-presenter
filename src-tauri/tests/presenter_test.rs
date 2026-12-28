@@ -1,0 +1,723 @@
+use futures_util::{SinkExt, StreamExt};
+use pocket_presenter_lib::{
+    auth::{generate_otp_code, AuthConfig, PairingStatus},
+    pptx_parser::parse_pptx_bytes,
+    server::{start_presenter_server, ServerOptions},
+    slide_svg::render_slide_preview_svg,
+    types::SlideData,
+};
+use reqwest::{redirect::Policy, Client, StatusCode};
+use serde_json::{json, Value};
+use std::{
+    io::{Cursor, Write},
+    sync::{
+        atomic::{AtomicBool, AtomicU64, Ordering},
+        Arc,
+    },
+    time::Duration,
+};
+use tokio::time::timeout;
+use tokio_tungstenite::{
+    connect_async,
+    tungstenite::{client::IntoClientRequest, Message},
+};
+use zip::{write::SimpleFileOptions, ZipWriter};
+
+fn build_zip(entries: &[(&str, &str)]) -> Vec<u8> {
+    let mut cursor = Cursor::new(Vec::new());
+    {
+        let mut zip = ZipWriter::new(&mut cursor);
+        let opts = SimpleFileOptions::default();
+        for (path, content) in entries {
+            zip.start_file(*path, opts).unwrap();
+            zip.write_all(content.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap();
+    }
+    cursor.into_inner()
+}
+
+fn escape_xml_test(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+fn build_minimal_pptx(slides: &[(&str, &[&str], &str)]) -> Vec<u8> {
+    let mut files: Vec<(String, String)> = Vec::new();
+
+    let mut sld_ids = String::new();
+    let mut pres_rels = String::new();
+
+    for (i, (title, bullets, notes)) in slides.iter().enumerate() {
+        let idx = i + 1;
+        sld_ids.push_str(&format!(
+            r#"<p:sldId id="{}" r:id="rIdSlide{}"/>"#,
+            255 + idx,
+            idx
+        ));
+        pres_rels.push_str(&format!(
+            r#"<Relationship Id="rIdSlide{idx}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide{idx}.xml"/>"#
+        ));
+
+        let bullet_ps: String = bullets
+            .iter()
+            .map(|b| format!("<a:p><a:r><a:t>{}</a:t></a:r></a:p>", escape_xml_test(b)))
+            .collect();
+
+        let slide_xml = format!(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:cSld><p:spTree>
+    <p:sp>
+      <p:nvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>
+      <p:txBody><a:p><a:r><a:t>{title_esc}</a:t></a:r></a:p></p:txBody>
+    </p:sp>
+    <p:sp>
+      <p:nvSpPr><p:nvPr><p:ph type="body"/></p:nvPr></p:nvSpPr>
+      <p:txBody>{bullet_ps}</p:txBody>
+    </p:sp>
+    <p:sp>
+      <p:nvSpPr><p:nvPr><p:ph type="sldNum"/></p:nvPr></p:nvSpPr>
+      <p:txBody><a:p><a:r><a:t>{idx}</a:t></a:r></a:p></p:txBody>
+    </p:sp>
+  </p:spTree></p:cSld>
+</p:sld>"#,
+            title_esc = escape_xml_test(title),
+            bullet_ps = bullet_ps,
+            idx = idx
+        );
+        files.push((format!("ppt/slides/slide{}.xml", idx), slide_xml));
+
+        let slide_rels = format!(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rIdNotes1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide" Target="../notesSlides/notesSlide{idx}.xml"/>
+</Relationships>"#
+        );
+        files.push((
+            format!("ppt/slides/_rels/slide{}.xml.rels", idx),
+            slide_rels,
+        ));
+
+        let note_ps: String = notes
+            .lines()
+            .map(|line| format!("<a:p><a:r><a:t>{}</a:t></a:r></a:p>", escape_xml_test(line)))
+            .collect();
+        let notes_xml = format!(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:notes xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:cSld><p:spTree>
+    <p:sp>
+      <p:nvSpPr><p:nvPr><p:ph type="body"/></p:nvPr></p:nvSpPr>
+      <p:txBody>{note_ps}</p:txBody>
+    </p:sp>
+    <p:sp>
+      <p:nvSpPr><p:nvPr><p:ph type="sldNum"/></p:nvPr></p:nvSpPr>
+      <p:txBody><a:p><a:r><a:t>{idx}</a:t></a:r></a:p></p:txBody>
+    </p:sp>
+  </p:spTree></p:cSld>
+</p:notes>"#
+        );
+        files.push((format!("ppt/notesSlides/notesSlide{}.xml", idx), notes_xml));
+    }
+
+    files.push((
+        "ppt/presentation.xml".to_string(),
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <p:sldIdLst>{}</p:sldIdLst>
+</p:presentation>"#,
+            sld_ids
+        ),
+    ));
+    files.push((
+        "ppt/_rels/presentation.xml.rels".to_string(),
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{}</Relationships>"#,
+            pres_rels
+        ),
+    ));
+
+    let refs: Vec<(&str, &str)> = files
+        .iter()
+        .map(|(p, c)| (p.as_str(), c.as_str()))
+        .collect();
+    build_zip(&refs)
+}
+
+#[test]
+fn pptx_parser_skips_canva_counter_badges() {
+    let fake_canva_pptx = build_zip(&[(
+        "ppt/slides/slide1.xml",
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:cSld><p:spTree>
+    <p:sp><p:txBody><a:p><a:r><a:t>#1</a:t></a:r></a:p></p:txBody></p:sp>
+    <p:sp><p:txBody><a:p><a:r><a:t>#2</a:t></a:r></a:p></p:txBody></p:sp>
+    <p:sp><p:txBody><a:p><a:r><a:t>Nghiên cứu SeMalBERT</a:t></a:r></a:p></p:txBody></p:sp>
+    <p:sp><p:txBody><a:p><a:r><a:t>Tác giả: Nguyễn Duy Tính</a:t></a:r></a:p></p:txBody></p:sp>
+  </p:spTree></p:cSld>
+</p:sld>"#,
+    )]);
+
+    let slides = parse_pptx_bytes(&fake_canva_pptx).expect("parse canva pptx");
+    assert_eq!(slides.len(), 1);
+    assert_eq!(slides[0].title, "Nghiên cứu SeMalBERT");
+    assert_eq!(slides[0].body_lines, vec!["Tác giả: Nguyễn Duy Tính"]);
+}
+
+#[test]
+fn pptx_parser_extracts_vietnamese_slides_and_notes_without_sld_num() {
+    let pptx_bytes = build_minimal_pptx(&[
+        (
+            "Mở đầu & Đặt vấn đề",
+            &["Ý chính số 1", "Ý chính số 2"],
+            "Xin chào mọi người.\nĐoạn nhắc bài số một có ký tự <đặc biệt> & dấu nháy \"kép\".",
+        ),
+        (
+            "Giải pháp kiến trúc",
+            &["Đồng bộ WebSocket < 50ms"],
+            "Nhấn mạnh ưu điểm không cướp focus cửa sổ khi họp Zoom.",
+        ),
+    ]);
+
+    let slides = parse_pptx_bytes(&pptx_bytes).expect("parse minimal pptx");
+    assert_eq!(slides.len(), 2);
+    assert_eq!(slides[0].index, 1);
+    assert_eq!(slides[0].title, "Mở đầu & Đặt vấn đề");
+    assert_eq!(slides[0].body_lines, vec!["Ý chính số 1", "Ý chính số 2"]);
+    assert!(slides[0].notes.contains("Xin chào mọi người."));
+    assert!(slides[0]
+        .notes
+        .contains("<đặc biệt> & dấu nháy \"kép\""));
+    assert!(!slides[0].notes.ends_with("\n1"));
+}
+
+#[test]
+fn slide_svg_escapes_xss_payloads() {
+    let svg = render_slide_preview_svg(
+        &SlideData {
+            index: 1,
+            title: "<script>alert(\"xss\")</script>".to_string(),
+            body_lines: vec!["<img src=x onerror=alert(1)>".to_string()],
+            notes: String::new(),
+            preview_url: "/api/slides/test/1.svg".to_string(),
+        },
+        3,
+        "Deck & <Test>",
+    );
+
+    assert!(!svg.contains("<script>"));
+    assert!(!svg.contains("<img "));
+    assert!(svg.contains("&lt;script&gt;"));
+    assert!(svg.contains("Deck &amp; &lt;Test&gt;"));
+}
+
+#[tokio::test]
+async fn server_2fa_qr_otp_pairing_range_206_and_websocket_sync() {
+    let cache_dir = std::env::temp_dir().join(format!("pp-rust-test-{}", std::process::id()));
+    let quit_called = Arc::new(AtomicBool::new(false));
+    let quit_flag = quit_called.clone();
+
+    let server = start_presenter_server(ServerOptions {
+        port: 0,
+        auth_config: AuthConfig {
+            initial_otp: Some("246800".to_string()),
+            ..AuthConfig::default()
+        },
+        enable_powerpoint_polling: false,
+        cache_dir: cache_dir.clone(),
+        clock_fn: None,
+        on_quit_requested: Some(Arc::new(move || {
+            quit_flag.store(true, Ordering::SeqCst);
+        })),
+    })
+    .await
+    .expect("start server");
+
+    let base_url = format!("http://127.0.0.1:{}", server.port);
+    let client = Client::builder()
+        .redirect(Policy::none())
+        .build()
+        .unwrap();
+
+    // 0. Trước khi quét QR, /api/host/info không được lộ OTP
+    let host_initial: Value = client
+        .get(format!("{}/api/host/info", base_url))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(host_initial["pairingStatus"], "active");
+    assert_eq!(host_initial["otpRequested"], false);
+    assert!(host_initial["pin"].is_null());
+    assert!(host_initial["qrDataUrl"]
+        .as_str()
+        .unwrap_or("")
+        .starts_with("data:image/svg+xml;base64,"));
+
+    // 1. Nhập OTP khi chưa quét QR bị chặn 403 (qrRequired)
+    let otp_without_qr = client
+        .post(format!("{}/api/auth", base_url))
+        .json(&json!({ "otp": "246800" }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(otp_without_qr.status(), StatusCode::FORBIDDEN);
+    let body_no_qr: Value = otp_without_qr.json().await.unwrap();
+    assert_eq!(body_no_qr["qrRequired"], true);
+
+    // 2. HEAD không làm cháy QR; GET lần 1 cấp pp_qr_challenge và khóa QR
+    let first_qr_token = server.get_auth_snapshot().await.qr_token;
+    let head_res = client
+        .head(format!("{}/?auth={}", base_url, first_qr_token))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(head_res.status(), StatusCode::OK);
+    assert!(head_res.headers().get("set-cookie").is_none());
+
+    let qr_res = client
+        .get(format!("{}/?auth={}", base_url, first_qr_token))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(qr_res.status(), StatusCode::FOUND);
+    assert_eq!(qr_res.headers().get("location").unwrap(), "/");
+    let qr_cookie_hdr = qr_res
+        .headers()
+        .get("set-cookie")
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_string();
+    assert!(qr_cookie_hdr.contains("pp_qr_challenge="));
+    assert!(!qr_cookie_hdr.contains("pp_session="));
+    let challenge_cookie = qr_cookie_hdr.split(';').next().unwrap().to_string();
+
+    // Máy thứ 2 quét lại QR đó bị chặn 410 Gone ngay lập tức
+    let second_qr_res = client
+        .get(format!("{}/?auth={}", base_url, first_qr_token))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(second_qr_res.status(), StatusCode::GONE);
+    let second_html = second_qr_res.text().await.unwrap();
+    assert!(second_html.contains("Mã QR đã được quét kết nối"));
+
+    // Host info lúc này trả OTP để hiện Modal
+    let host_claimed: Value = client
+        .get(format!("{}/api/host/info", base_url))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(host_claimed["pairingStatus"], "qr_claimed");
+    assert_eq!(host_claimed["otpRequested"], true);
+    assert_eq!(host_claimed["qrUsed"], true);
+    assert!(host_claimed["qrDataUrl"].is_null());
+    assert_eq!(host_claimed["pin"], "246800");
+
+    // Điện thoại bấm yêu cầu hiện lại Modal OTP trên Host qua WebSocket
+    let (mut host_ws, _) = connect_async(format!("ws://127.0.0.1:{}/ws?role=host", server.port))
+        .await
+        .expect("connect host ws");
+    let _init_host_msg = timeout(Duration::from_secs(3), host_ws.next())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+
+    let req_display = client
+        .post(format!("{}/api/auth/request-otp-display", base_url))
+        .header("Cookie", &challenge_cookie)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(req_display.status(), StatusCode::OK);
+
+    let reopen_frame = timeout(Duration::from_secs(3), host_ws.next())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    let reopen_json: Value = serde_json::from_str(&reopen_frame.into_text().unwrap()).unwrap();
+    assert_eq!(reopen_json["type"], "auth_updated");
+    assert_eq!(reopen_json["reopenOtpModal"], true);
+    let _ = host_ws.close(None).await;
+
+    // 3. Nhập sai OTP -> 401
+    let bad_auth = client
+        .post(format!("{}/api/auth", base_url))
+        .header("Cookie", &challenge_cookie)
+        .json(&json!({ "otp": "000000" }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(bad_auth.status(), StatusCode::UNAUTHORIZED);
+
+    // 4. Nhập đúng OTP -> 200, cấp pp_session HttpOnly; SameSite=Strict và khóa cặp QR + OTP
+    let good_auth = client
+        .post(format!("{}/api/auth", base_url))
+        .header("Cookie", &challenge_cookie)
+        .json(&json!({ "otp": "246800" }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(good_auth.status(), StatusCode::OK);
+
+    let session_set_cookie = good_auth
+        .headers()
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .find(|s| s.starts_with("pp_session="))
+        .expect("pp_session cookie")
+        .to_string();
+    assert!(session_set_cookie.contains("HttpOnly"));
+    assert!(session_set_cookie.contains("SameSite=Strict"));
+    let session_cookie = session_set_cookie.split(';').next().unwrap().to_string();
+
+    let host_locked: Value = client
+        .get(format!("{}/api/host/info", base_url))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(host_locked["pairingStatus"], "locked");
+    assert!(host_locked["pin"].is_null());
+    assert!(host_locked["qrDataUrl"].is_null());
+
+    // 5. Kiểm tra HTTP Range 206 cho /keepawake.mp4 và CSP cho /apple-touch-icon.png
+    let video_res = client
+        .get(format!("{}/keepawake.mp4", base_url))
+        .header("Range", "bytes=0-63")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(video_res.status(), StatusCode::PARTIAL_CONTENT);
+    assert_eq!(video_res.headers().get("accept-ranges").unwrap(), "bytes");
+    assert_eq!(video_res.bytes().await.unwrap().len(), 64);
+
+    let icon_res = client
+        .get(format!("{}/apple-touch-icon.png", base_url))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(icon_res.status(), StatusCode::OK);
+    assert_eq!(icon_res.headers().get("content-type").unwrap(), "image/png");
+    assert!(icon_res
+        .headers()
+        .get("content-security-policy")
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .contains("frame-ancestors 'self'"));
+
+    // 6. Upload .pptx và kiểm tra đồng bộ điều khiển slide qua WebSocket
+    let sample_pptx = build_minimal_pptx(&[
+        ("Trang Một", &["A"], "Ghi chú trang 1"),
+        ("Trang Hai", &["B"], "Ghi chú trang 2"),
+        ("Trang Ba", &["C"], "Ghi chú trang 3"),
+    ]);
+
+    let upload_res = client
+        .post(format!("{}/api/host/upload-pptx", base_url))
+        .header("Content-Type", "application/octet-stream")
+        .header("X-File-Name", "bai-thuyet-trinh.pptx")
+        .body(sample_pptx)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(upload_res.status(), StatusCode::OK);
+
+    let mut ws_req = format!("ws://127.0.0.1:{}/ws", server.port)
+        .into_client_request()
+        .unwrap();
+    ws_req
+        .headers_mut()
+        .insert("Cookie", session_cookie.parse().unwrap());
+    let (mut ws, _) = connect_async(ws_req).await.expect("connect device ws");
+
+    async fn recv_state<S>(ws: &mut S) -> Value
+    where
+        S: StreamExt<Item = Result<Message, tokio_tungstenite::tungstenite::Error>> + Unpin,
+    {
+        let msg = timeout(Duration::from_secs(3), ws.next())
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        let parsed: Value = serde_json::from_str(&msg.into_text().unwrap()).unwrap();
+        parsed["state"].clone()
+    }
+
+    let init_state = recv_state(&mut ws).await;
+    assert_eq!(init_state["source"], "pptx-file");
+    assert_eq!(init_state["totalSlides"], 3);
+    assert_eq!(init_state["currentSlide"], 1);
+
+    ws.send(Message::Text(json!({ "type": "next" }).to_string()))
+        .await
+        .unwrap();
+    let after_next = recv_state(&mut ws).await;
+    assert_eq!(after_next["currentSlide"], 2);
+    assert_eq!(after_next["slides"][1]["notes"], "Ghi chú trang 2");
+
+    ws.send(Message::Text(
+        json!({ "type": "goto", "slide": 3 }).to_string(),
+    ))
+    .await
+    .unwrap();
+    let after_goto = recv_state(&mut ws).await;
+    assert_eq!(after_goto["currentSlide"], 3);
+
+    ws.send(Message::Text(
+        json!({ "type": "toggle_black" }).to_string(),
+    ))
+    .await
+    .unwrap();
+    let after_black = recv_state(&mut ws).await;
+    assert_eq!(after_black["screenMode"], "black");
+
+    let _ = ws.close(None).await;
+
+    // 7. Kiểm tra endpoint tắt ứng dụng Desktop (/api/host/quit-app)
+    let quit_res = client
+        .post(format!("{}/api/host/quit-app", base_url))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(quit_res.status(), StatusCode::OK);
+    tokio::time::sleep(Duration::from_millis(120)).await;
+    assert!(quit_called.load(Ordering::SeqCst));
+
+    server.stop().await;
+    let _ = std::fs::remove_dir_all(cache_dir);
+}
+
+#[tokio::test]
+async fn server_otp_lockout_ttl_expiry_cswsh_and_single_session_enforcement() {
+    let fake_now = Arc::new(AtomicU64::new(1_700_000_000_000));
+    let clock_clone = fake_now.clone();
+
+    let otp_sample = generate_otp_code(6);
+    assert_eq!(otp_sample.len(), 6);
+    assert!(otp_sample.chars().all(|c| c.is_ascii_digit()));
+
+    let cache_dir = std::env::temp_dir().join(format!("pp-rust-sec-{}", std::process::id()));
+    let server = start_presenter_server(ServerOptions {
+        port: 0,
+        auth_config: AuthConfig {
+            initial_otp: Some("654321".to_string()),
+            otp_ttl_ms: 30_000,
+            max_otp_attempts_per_ip: 3,
+            ip_lockout_ms: 60_000,
+            max_total_otp_failures: 4,
+            session_ttl_ms: 12 * 60 * 60 * 1000,
+        },
+        enable_powerpoint_polling: false,
+        cache_dir: cache_dir.clone(),
+        clock_fn: Some(Arc::new(move || clock_clone.load(Ordering::SeqCst))),
+        on_quit_requested: None,
+    })
+    .await
+    .expect("start security test server");
+
+    let base_url = format!("http://127.0.0.1:{}", server.port);
+    let client = Client::builder()
+        .redirect(Policy::none())
+        .build()
+        .unwrap();
+
+    // Quét QR cặp 1
+    let qr1 = server.get_auth_snapshot().await.qr_token;
+    let scan1 = client
+        .get(format!("{}/?auth={}", base_url, qr1))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(scan1.status(), StatusCode::FOUND);
+    let challenge1 = scan1
+        .headers()
+        .get("set-cookie")
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap()
+        .to_string();
+
+    // 1. Nhập sai 2 lần -> 401, lần 3 -> 429 + Retry-After: 60
+    for i in 1..=2 {
+        let res = client
+            .post(format!("{}/api/auth", base_url))
+            .header("Cookie", &challenge1)
+            .json(&json!({ "otp": "111111" }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+        let body: Value = res.json().await.unwrap();
+        assert_eq!(body["remainingAttempts"], 3 - i);
+    }
+
+    let locked_res = client
+        .post(format!("{}/api/auth", base_url))
+        .header("Cookie", &challenge1)
+        .json(&json!({ "otp": "111111" }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(locked_res.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(locked_res.headers().get("retry-after").unwrap(), "60");
+
+    // Kể cả nhập đúng trong lúc bị khóa vẫn bị chặn 429
+    let still_locked = client
+        .post(format!("{}/api/auth", base_url))
+        .header("Cookie", &challenge1)
+        .json(&json!({ "otp": "654321" }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(still_locked.status(), StatusCode::TOO_MANY_REQUESTS);
+
+    // 2. Sau 61s: hết hạn khóa IP nhưng quá TTL 30s -> tự xoay sang cặp QR + OTP mới
+    fake_now.fetch_add(61_000, Ordering::SeqCst);
+    let expired_res = client
+        .post(format!("{}/api/auth", base_url))
+        .header("Cookie", &challenge1)
+        .json(&json!({ "otp": "654321" }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(expired_res.status(), StatusCode::UNAUTHORIZED);
+    let expired_body: Value = expired_res.json().await.unwrap();
+    assert_eq!(expired_body["otpExpired"], true);
+
+    let snap2 = server.get_auth_snapshot().await;
+    assert_ne!(snap2.qr_token, qr1);
+    assert_ne!(snap2.otp.as_deref(), Some("654321"));
+
+    // Challenge cũ không dùng được cho cặp mới
+    let stale_try = client
+        .post(format!("{}/api/auth", base_url))
+        .header("Cookie", &challenge1)
+        .json(&json!({ "otp": snap2.otp.clone().unwrap() }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(stale_try.status(), StatusCode::FORBIDDEN);
+
+    // 3. Quét QR2 + OTP2 -> kiểm tra chặn CSWSH Origin lạ và thu hồi phiên đơn lẻ (đóng WS 4001)
+    let scan2 = client
+        .get(format!("{}/?auth={}", base_url, snap2.qr_token))
+        .send()
+        .await
+        .unwrap();
+    let challenge2 = scan2
+        .headers()
+        .get("set-cookie")
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap()
+        .to_string();
+
+    let auth2 = client
+        .post(format!("{}/api/auth", base_url))
+        .header("Cookie", &challenge2)
+        .json(&json!({ "otp": snap2.otp.unwrap() }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(auth2.status(), StatusCode::OK);
+    let session2 = auth2
+        .headers()
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .find(|s| s.starts_with("pp_session="))
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap()
+        .to_string();
+
+    // CSWSH Origin lạ phải bị chặn 403
+    let mut evil_req = format!("ws://127.0.0.1:{}/ws", server.port)
+        .into_client_request()
+        .unwrap();
+    evil_req
+        .headers_mut()
+        .insert("Cookie", session2.parse().unwrap());
+    evil_req
+        .headers_mut()
+        .insert("Origin", "https://evil.example".parse().unwrap());
+    let evil_err = connect_async(evil_req).await.unwrap_err();
+    match evil_err {
+        tokio_tungstenite::tungstenite::Error::Http(resp) => {
+            assert_eq!(resp.status(), 403);
+        }
+        other => panic!("Expected HTTP 403 on CSWSH, got {:?}", other),
+    }
+
+    // Kết nối WS hợp lệ rồi gọi /api/host/revoke-sessions -> nhận mã đóng 4001
+    let mut valid_req = format!("ws://127.0.0.1:{}/ws", server.port)
+        .into_client_request()
+        .unwrap();
+    valid_req
+        .headers_mut()
+        .insert("Cookie", session2.parse().unwrap());
+    let (mut valid_ws, _) = connect_async(valid_req).await.expect("valid ws");
+    let _ = timeout(Duration::from_secs(3), valid_ws.next())
+        .await
+        .unwrap();
+
+    let revoke_res = client
+        .post(format!("{}/api/host/revoke-sessions", base_url))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(revoke_res.status(), StatusCode::OK);
+
+    let close_msg = timeout(Duration::from_secs(3), valid_ws.next())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    match close_msg {
+        Message::Close(Some(frame)) => {
+            assert_eq!(u16::from(frame.code), 4001);
+        }
+        other => panic!("Expected Close(4001), got {:?}", other),
+    }
+
+    let snap3 = server.get_auth_snapshot().await;
+    assert_eq!(snap3.active_sessions, 0);
+    assert_eq!(snap3.pairing_status, PairingStatus::Active);
+
+    // QR2 cũ vẫn bị khóa 410 Gone
+    let old_qr_res = client
+        .get(format!("{}/?auth={}", base_url, snap2.qr_token))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(old_qr_res.status(), StatusCode::GONE);
+
+    server.stop().await;
+    let _ = std::fs::remove_dir_all(cache_dir);
+}

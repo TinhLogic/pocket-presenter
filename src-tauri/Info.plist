@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>Pocket Presenter cần quyền điều khiển Microsoft PowerPoint để đồng bộ slide và lời nhắc diễn giả hai chiều.</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Pocket Presenter mở kết nối mạng nội bộ để điện thoại của bạn quét mã QR và điều khiển slide không dây.</string>
+</dict>
+</plist>
