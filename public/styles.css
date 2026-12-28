@@ -1,0 +1,1481 @@
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-canvas: #111316;
+  --bg-surface: #181b20;
+  --bg-elevated: #20242b;
+  --bg-hover: #262b34;
+  --bg-active: #2d333e;
+  --border-subtle: rgba(236, 238, 242, 0.08);
+  --border-strong: rgba(236, 238, 242, 0.16);
+  --text-primary: #eceef2;
+  --text-secondary: #a4adbc;
+  --text-muted: #727b8a;
+  --btn-primary-bg: #eceef2;
+  --btn-primary-fg: #111316;
+  --btn-primary-active: #d5d9e2;
+  --cue-accent: #d4a048;
+  --cue-accent-soft: rgba(212, 160, 72, 0.16);
+  --status-ok: #3ca675;
+  --status-warn: #d4a048;
+  --status-danger: #d95c54;
+  --status-danger-soft: rgba(217, 92, 84, 0.16);
+  --backdrop-scrim: rgba(8, 10, 13, 0.72);
+  --shadow-scroll-top: rgba(0, 0, 0, 0.42);
+}
+
+/* Chế độ Đen tuyền OLED tối ưu cho Super Retina XDR trên iPhone 15 & iPhone 17 Pro */
+[data-theme="oled"] {
+  color-scheme: dark;
+  --bg-canvas: #000000;
+  --bg-surface: #090b0e;
+  --bg-elevated: #13161c;
+  --bg-hover: #1b1f27;
+  --bg-active: #232833;
+  --border-subtle: rgba(236, 238, 242, 0.1);
+  --border-strong: rgba(236, 238, 242, 0.2);
+  --text-primary: #f2f4f8;
+  --text-secondary: #a6afbe;
+  --text-muted: #737c8c;
+  --btn-primary-bg: #f2f4f8;
+  --btn-primary-fg: #000000;
+  --btn-primary-active: #d7dce6;
+  --cue-accent: #dfa94b;
+  --cue-accent-soft: rgba(223, 169, 75, 0.18);
+  --status-ok: #3ca675;
+  --status-warn: #dfa94b;
+  --status-danger: #e06057;
+  --status-danger-soft: rgba(224, 96, 87, 0.18);
+  --backdrop-scrim: rgba(0, 0, 0, 0.82);
+  --shadow-scroll-top: rgba(0, 0, 0, 0.78);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-canvas: #f4f5f7;
+  --bg-surface: #ffffff;
+  --bg-elevated: #ebedf2;
+  --bg-hover: #e2e5ec;
+  --bg-active: #d6dae4;
+  --border-subtle: rgba(17, 19, 22, 0.09);
+  --border-strong: rgba(17, 19, 22, 0.18);
+  --text-primary: #14171c;
+  --text-secondary: #495160;
+  --text-muted: #6c7585;
+  --btn-primary-bg: #14171c;
+  --btn-primary-fg: #f8f9fb;
+  --btn-primary-active: #2a303b;
+  --cue-accent: #9c6b16;
+  --cue-accent-soft: rgba(156, 107, 22, 0.12);
+  --status-ok: #1f7a50;
+  --status-warn: #9c6b16;
+  --status-danger: #b8372f;
+  --status-danger-soft: rgba(184, 55, 47, 0.12);
+  --backdrop-scrim: rgba(17, 19, 22, 0.48);
+  --shadow-scroll-top: rgba(17, 19, 22, 0.12);
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  [data-theme="dark"],
+  [data-theme="oled"] {
+    --border-subtle: rgba(255, 255, 255, 0.24);
+    --border-strong: rgba(255, 255, 255, 0.44);
+    --text-primary: #ffffff;
+    --text-secondary: #d4dbe6;
+  }
+}
+
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --notes-font-size: 22px;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+
+button,
+input {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+/* Chống double-tap zoom trên iOS Safari khi bấm chuyển slide liên tiếp mà vẫn giữ pinch-zoom trợ năng */
+button,
+[role="button"],
+[role="option"],
+[role="combobox"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+:focus-visible {
+  outline: 2px solid var(--cue-accent);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   APP SHELL — Tương thích Sony Xperia XZ2 (360x720), iPhone 15 (393x852) & iPhone 17 Pro (402x874)
+   ========================================================================== */
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  max-width: 100vw;
+  overflow: hidden;
+  background-color: var(--bg-canvas);
+}
+
+/* Đệm vùng Dynamic Island ở đỉnh màn hình khi chạy Standalone PWA trên iPhone 15 / 17 Pro */
+.safe-top-spacer {
+  height: var(--safe-top);
+  width: 100%;
+  background-color: var(--bg-surface);
+  flex-shrink: 0;
+}
+
+.progress-hairline {
+  height: 4px;
+  width: 100%;
+  background-color: var(--bg-surface);
+  flex-shrink: 0;
+}
+
+.progress-hairline-fill {
+  height: 100%;
+  width: 100%;
+  background-color: var(--cue-accent);
+  transform: scaleX(0);
+  transition: transform 160ms var(--ease-standard);
+  transform-origin: left center;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  height: 52px;
+  padding-left: max(var(--space-3), var(--safe-left));
+  padding-right: max(var(--space-3), var(--safe-right));
+  background-color: var(--bg-surface);
+  border-block-end: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.topbar-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding-inline: var(--space-3);
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms var(--ease-standard), border-color 120ms var(--ease-standard);
+}
+
+.chip-btn:hover {
+  background-color: var(--bg-hover);
+}
+
+.chip-btn:active {
+  background-color: var(--bg-active);
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background-color: var(--status-ok);
+  flex-shrink: 0;
+}
+
+.status-dot[data-state="offline"] {
+  background-color: var(--status-danger);
+}
+
+.status-dot[data-state="demo"] {
+  background-color: var(--cue-accent);
+}
+
+.slide-counter {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.timer-btn {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* Riêng màn hẹp <= 384px (như Xperia XZ2 360px) thu gọn icon đồng hồ để giữ khoảng thở >= 16px;
+   iPhone 15 (393px) và iPhone 17 Pro (402px) vẫn hiển thị đầy đủ cả icon lẫn số */
+@media (max-width: 384px) {
+  .chip-btn {
+    padding-inline: 10px;
+    gap: 6px;
+  }
+
+  .timer-btn .icon {
+    display: none;
+  }
+}
+
+.timer-btn[data-urgency="warn"] {
+  border-color: var(--status-warn);
+  background-color: var(--cue-accent-soft);
+  color: var(--text-primary);
+}
+
+.timer-btn[data-urgency="overtime"] {
+  border-color: var(--status-danger);
+  background-color: var(--status-danger-soft);
+  color: var(--text-primary);
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color 120ms var(--ease-standard), color 120ms var(--ease-standard);
+}
+
+.icon-btn:hover {
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.icon-btn[aria-pressed="true"],
+.icon-btn[aria-expanded="true"] {
+  background-color: var(--bg-elevated);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+/* Cảnh báo trạng thái kết nối hoặc màn hình đen */
+.notice-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  padding-left: max(var(--space-3), var(--safe-left));
+  padding-right: max(var(--space-3), var(--safe-right));
+  font-size: 13px;
+  font-weight: 500;
+  background-color: var(--cue-accent-soft);
+  border-block-end: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  flex-shrink: 0;
+}
+
+.notice-banner[data-tone="danger"] {
+  background-color: var(--status-danger-soft);
+}
+
+.notice-banner[data-tone="live"] {
+  background-color: var(--bg-surface);
+  color: var(--text-secondary);
+}
+
+.notice-banner[data-tone="live"] .notice-action-btn {
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.notice-banner[data-tone="live"] .notice-action-btn:hover:not(:disabled) {
+  background-color: var(--bg-hover);
+}
+
+.notice-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding-inline: var(--space-3);
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background-color: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.notice-action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
+   MAIN WORKSPACE (Portrait Stack -> Landscape 2-Column)
+   ========================================================================== */
+.stage-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Dải xem trước 2 slide 16:9 (Zero-CLS) */
+.preview-strip {
+  display: grid;
+  grid-template-columns: 1.18fr 0.82fr;
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+  padding-left: max(var(--space-3), var(--safe-left));
+  padding-right: max(var(--space-3), var(--safe-right));
+  background-color: var(--bg-surface);
+  border-block-end: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.preview-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.preview-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.preview-label {
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.preview-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.preview-frame.is-current {
+  border-color: var(--border-strong);
+}
+
+.preview-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background-color: #15181d;
+}
+
+.preview-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: var(--space-2);
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+/* Skeleton Shimmer Zero-CLS */
+.skeleton-shimmer {
+  position: absolute;
+  inset: 0;
+  background-color: var(--bg-elevated);
+  overflow: hidden;
+}
+
+.skeleton-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.06) 50%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+  animation: shimmer-wave 1.4s infinite;
+}
+
+@keyframes shimmer-wave {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* Vùng đọc Speaker Notes chính + Scroll Shadows */
+.notes-region {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background-color: var(--bg-canvas);
+}
+
+.notes-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-3) var(--space-1);
+  padding-left: max(var(--space-4), var(--safe-left));
+  padding-right: max(var(--space-4), var(--safe-right));
+  flex-shrink: 0;
+}
+
+.slide-title-heading {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-primary);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.next-cue-caption {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 42%;
+  flex-shrink: 0;
+}
+
+.notes-scroll-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.scroll-shadow-top,
+.scroll-shadow-bottom {
+  position: absolute;
+  inset-inline: 0;
+  height: 16px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 150ms var(--ease-standard);
+  z-index: 2;
+}
+
+.scroll-shadow-top {
+  top: 0;
+  background: linear-gradient(to bottom, var(--shadow-scroll-top), transparent);
+}
+
+.scroll-shadow-bottom {
+  bottom: 0;
+  background: linear-gradient(to top, var(--shadow-scroll-top), transparent);
+}
+
+.notes-scroll-wrap[data-scrolled-top="true"] .scroll-shadow-top {
+  opacity: 1;
+}
+
+.notes-scroll-wrap[data-scrolled-bottom="true"] .scroll-shadow-bottom {
+  opacity: 1;
+}
+
+.notes-scroller {
+  flex: 1;
+  overflow-y: auto;
+  padding-block: var(--space-3) var(--space-6);
+  padding-left: max(var(--space-4), var(--safe-left));
+  padding-right: max(var(--space-4), var(--safe-right));
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+  -webkit-overflow-scrolling: touch;
+}
+
+.notes-content {
+  font-size: var(--notes-font-size);
+  line-height: 1.62;
+  color: var(--text-primary);
+  max-width: 68ch;
+}
+
+.notes-paragraph {
+  margin-block: 0 var(--space-4);
+}
+
+.notes-paragraph:last-child {
+  margin-block-end: 0;
+}
+
+.notes-fallback-caption {
+  margin: 0 0 var(--space-3) 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.notes-fallback-list {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  color: var(--text-primary);
+  font-size: var(--notes-font-size);
+  line-height: 1.55;
+}
+
+.notes-fallback-list li + li {
+  margin-block-start: var(--space-2);
+}
+
+/* ==========================================================================
+   THUMB ZONE — Cụm nút điều khiển cầm 1 tay (tránh Home Indicator trên iPhone 15 / 17 Pro)
+   ========================================================================== */
+.thumb-bar {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  padding-bottom: calc(var(--space-3) + var(--safe-bottom));
+  padding-left: max(var(--space-3), var(--safe-left));
+  padding-right: max(var(--space-3), var(--safe-right));
+  background-color: var(--bg-surface);
+  border-block-start: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 56px;
+  min-width: 56px;
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 80ms var(--ease-standard), background-color 120ms var(--ease-standard);
+}
+
+.ctrl-btn:hover:not(:disabled) {
+  background-color: var(--bg-hover);
+}
+
+.ctrl-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.ctrl-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.ctrl-btn-prev {
+  flex: 1;
+}
+
+.ctrl-btn-black,
+.ctrl-btn-show {
+  flex: 0 0 auto;
+  padding-inline: var(--space-3);
+  color: var(--text-secondary);
+}
+
+.ctrl-btn-black[aria-pressed="true"],
+.ctrl-btn-show[aria-pressed="true"] {
+  background-color: var(--cue-accent-soft);
+  border-color: var(--cue-accent);
+  color: var(--text-primary);
+}
+
+@media (max-width: 384px) {
+  .ctrl-btn-prev,
+  .ctrl-btn-next {
+    padding-inline: var(--space-3);
+    gap: 6px;
+  }
+}
+
+.ctrl-btn-next {
+  flex: 1.55;
+  background-color: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.ctrl-btn-next:hover:not(:disabled) {
+  background-color: var(--btn-primary-active);
+}
+
+/* Tối ưu không gian cho màn hình 19.5:9 cao rộng của iPhone 15 (393x852) & iPhone 17 Pro (402x874) */
+@media (min-width: 390px) and (min-height: 820px) {
+  .preview-strip {
+    gap: var(--space-3);
+    padding-left: max(var(--space-4), var(--safe-left));
+    padding-right: max(var(--space-4), var(--safe-right));
+  }
+
+  .notes-header {
+    padding-block: var(--space-4) var(--space-3);
+    padding-left: max(var(--space-5), var(--safe-left));
+    padding-right: max(var(--space-5), var(--safe-right));
+  }
+
+  .slide-title-heading {
+    font-size: 17px;
+  }
+
+  .notes-scroller {
+    padding-left: max(var(--space-5), var(--safe-left));
+    padding-right: max(var(--space-5), var(--safe-right));
+  }
+
+  .thumb-bar {
+    gap: var(--space-3);
+    padding-left: max(var(--space-4), var(--safe-left));
+    padding-right: max(var(--space-4), var(--safe-right));
+  }
+
+  .ctrl-btn {
+    min-height: 60px;
+  }
+}
+
+/* Chế độ xoay ngang trên bục giảng (XZ2 720x360, iPhone 15 852x393, iPhone 17 Pro 874x402) */
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 520px) {
+  .stage-main {
+    flex-direction: row;
+  }
+
+  .preview-strip {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    width: calc(clamp(220px, 28vw, 272px) + var(--safe-left));
+    padding-left: max(var(--space-3), var(--safe-left));
+    padding-right: var(--space-3);
+    border-block-end: 0;
+    border-inline-end: 1px solid var(--border-subtle);
+    overflow-y: auto;
+  }
+
+  .notes-header,
+  .notes-scroller {
+    padding-left: var(--space-4);
+    padding-right: max(var(--space-4), var(--safe-right));
+  }
+
+  .thumb-bar {
+    padding-top: var(--space-2);
+    padding-bottom: max(var(--space-2), var(--safe-bottom));
+  }
+
+  .ctrl-btn {
+    min-height: 48px;
+  }
+}
+
+/* ==========================================================================
+   MODAL BOTTOM SHEETS & POPOVER DIALOGS (WAI-ARIA)
+   ========================================================================== */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: var(--backdrop-scrim);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 40;
+}
+
+.bottom-sheet {
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(88dvh - var(--safe-top));
+  background-color: var(--bg-surface);
+  border-start-start-radius: var(--radius-lg);
+  border-start-end-radius: var(--radius-lg);
+  border: 1px solid var(--border-strong);
+  border-block-end: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+  padding-left: max(var(--space-4), var(--safe-left));
+  padding-right: max(var(--space-4), var(--safe-right));
+  border-block-end: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.sheet-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.sheet-search-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-left: max(var(--space-4), var(--safe-left));
+  padding-right: max(var(--space-4), var(--safe-right));
+  padding-block: var(--space-3);
+  border-block-end: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+/* Font-size cố định >= 16px ngăn iOS Safari tự động phóng to khung nhìn khi chạm ô tìm kiếm */
+.search-input {
+  width: 100%;
+  min-height: 44px;
+  font-size: 16px;
+  padding-inline: var(--space-8) var(--space-8);
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+}
+
+.search-leading-icon {
+  position: absolute;
+  left: calc(max(var(--space-4), var(--safe-left)) + 12px);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.search-clear-btn {
+  position: absolute;
+  right: calc(max(var(--space-4), var(--safe-right)) + 8px);
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+
+.sheet-body {
+  padding-top: var(--space-4);
+  padding-bottom: calc(var(--space-4) + var(--safe-bottom));
+  padding-left: max(var(--space-4), var(--safe-left));
+  padding-right: max(var(--space-4), var(--safe-right));
+  overflow-y: auto;
+  flex: 1;
+  -webkit-overflow-scrolling: touch;
+}
+
+.slide-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.slide-list-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: var(--space-3);
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  text-align: start;
+  cursor: pointer;
+}
+
+.slide-list-btn:hover {
+  background-color: var(--bg-hover);
+}
+
+.slide-list-btn[aria-current="true"] {
+  border-color: var(--cue-accent);
+  background-color: var(--cue-accent-soft);
+}
+
+.slide-list-num {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  min-width: 28px;
+}
+
+.slide-list-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.slide-list-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slide-list-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty-state-box {
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+  background-color: var(--bg-elevated);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+}
+
+.empty-state-text {
+  margin: 0 0 var(--space-3) 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+/* ==========================================================================
+   SETTINGS & CUSTOM SELECT LISTBOX (Cấm <select> mặc định)
+   ========================================================================== */
+.settings-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+}
+
+.setting-label-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.setting-label {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.setting-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.segmented-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding-inline: var(--space-3);
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease-standard), border-color 140ms var(--ease-standard), transform 120ms var(--ease-standard);
+}
+
+.secondary-btn:hover:not(:disabled) {
+  background-color: var(--bg-hover);
+}
+
+.secondary-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.secondary-btn[aria-pressed="true"] {
+  border-color: var(--cue-accent);
+  background-color: var(--cue-accent-soft);
+}
+
+.secondary-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.primary-action-btn {
+  background-color: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  border-color: transparent;
+  font-weight: 600;
+}
+
+/* Custom Select / Listbox chuẩn WAI-ARIA */
+.custom-select {
+  position: relative;
+  min-width: 156px;
+}
+
+.custom-select-trigger {
+  width: 100%;
+  min-height: 44px;
+  padding-inline: var(--space-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.custom-select-chevron {
+  transition: transform 140ms var(--ease-standard);
+}
+
+.custom-select-trigger[aria-expanded="true"] .custom-select-chevron {
+  transform: rotate(180deg);
+}
+
+.custom-select-listbox {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(100% + 6px);
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  z-index: 60;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.custom-select-listbox[data-placement="down"] {
+  bottom: auto;
+  top: calc(100% + 6px);
+}
+
+.custom-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding-inline: var(--space-3);
+  border-radius: 6px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.custom-select-option:hover,
+.custom-select-option.is-active {
+  background-color: var(--bg-hover);
+}
+
+.custom-select-option[aria-selected="true"] {
+  color: var(--cue-accent);
+  font-weight: 600;
+}
+
+.ios-guide-steps {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+/* ==========================================================================
+   MÀN HÌNH NHẬP PIN (Khi gõ IP thủ công không qua QR)
+   ========================================================================== */
+.pin-overlay {
+  position: fixed;
+  inset: 0;
+  background-color: var(--bg-canvas);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: calc(var(--space-6) + var(--safe-top));
+  padding-bottom: calc(var(--space-6) + var(--safe-bottom));
+  padding-left: max(var(--space-6), var(--safe-left));
+  padding-right: max(var(--space-6), var(--safe-right));
+  z-index: 80;
+}
+
+.pin-card {
+  width: 100%;
+  max-width: 340px;
+  padding: var(--space-6);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+}
+
+.pin-title {
+  margin: 0 0 var(--space-2) 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.pin-desc {
+  margin: 0 0 var(--space-4) 0;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.pin-input {
+  width: 100%;
+  min-height: 52px;
+  padding-inline: var(--space-4);
+  font-family: var(--font-mono);
+  font-size: 24px;
+  text-align: center;
+  letter-spacing: 0.2em;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  margin-block-end: var(--space-3);
+}
+
+.pin-input[aria-invalid="true"] {
+  border-color: var(--status-danger);
+}
+
+.pin-error {
+  margin: 0 0 var(--space-3) 0;
+  font-size: 13px;
+  color: var(--status-danger);
+}
+
+.pin-submit-btn {
+  width: 100%;
+}
+
+.pin-secondary-btn {
+  width: 100%;
+  margin-block-start: var(--space-2);
+}
+
+/* ==========================================================================
+   HOST DASHBOARD & KHUNG MÔ PHỎNG THIẾT BỊ (/host trên máy Mac)
+   ========================================================================== */
+.host-page {
+  min-height: 100vh;
+  padding: var(--space-8) var(--space-6);
+  max-width: 1200px;
+  margin-inline: auto;
+}
+
+.host-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-block-end: var(--space-6);
+  padding-block-end: var(--space-4);
+  border-block-end: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
+}
+
+.host-brand {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.host-sub {
+  margin: 4px 0 0 0;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.host-grid {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .host-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.host-header-link {
+  text-decoration: none;
+}
+
+.host-card {
+  padding: var(--space-6);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+.host-card-title {
+  margin: 0 0 var(--space-4) 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.qr-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 280px;
+  width: 100%;
+  max-width: 280px;
+  margin-inline: auto;
+  margin-block-end: var(--space-4);
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: var(--space-3);
+}
+
+.qr-box img {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  height: auto;
+  border-radius: 4px;
+  display: block;
+}
+
+.qr-locked-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  width: 100%;
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+
+.qr-locked-panel .secondary-btn {
+  width: 100%;
+}
+
+.qr-locked-icon {
+  width: 20px;
+  height: 20px;
+  color: var(--text-secondary);
+}
+
+.qr-locked-title {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.qr-locked-desc {
+  margin: 0;
+}
+
+.host-net-label {
+  margin-block-end: var(--space-2);
+}
+
+.host-net-select {
+  width: 100%;
+}
+
+.host-auth-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-2);
+  margin-block-start: var(--space-3);
+}
+
+.host-otp-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: var(--backdrop-scrim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6);
+  z-index: 90;
+}
+
+.host-otp-modal {
+  width: 100%;
+  max-width: 420px;
+  padding: var(--space-6);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+}
+
+.host-otp-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block-end: var(--space-2);
+}
+
+.host-otp-modal-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.host-otp-modal-desc {
+  margin: 0 0 var(--space-4) 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.host-otp-modal-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-4);
+  margin-block-end: var(--space-5);
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+}
+
+.host-otp-modal-code {
+  font-family: var(--font-mono);
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0.24em;
+  padding-inline-start: 0.24em;
+  color: var(--cue-accent);
+}
+
+.host-otp-modal-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+}
+
+.host-kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-block-start: var(--space-4);
+}
+
+.host-deck-kv-list {
+  margin-block-start: 0;
+}
+
+.host-kv {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background-color: var(--bg-elevated);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+}
+
+.host-kv strong {
+  text-align: end;
+}
+
+.host-deck-actions {
+  display: flex;
+  gap: var(--space-3);
+  margin-block-start: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.host-code {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-primary);
+  word-break: break-all;
+}
+
+.dropzone {
+  margin-block-start: var(--space-4);
+  padding: var(--space-6);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-elevated);
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease-standard), border-color 140ms var(--ease-standard);
+}
+
+.dropzone-title {
+  margin: 0 0 var(--space-2) 0;
+  font-weight: 500;
+}
+
+.dropzone-hint {
+  margin: 0;
+}
+
+.dropzone.is-dragover {
+  border-color: var(--cue-accent);
+  background-color: var(--cue-accent-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

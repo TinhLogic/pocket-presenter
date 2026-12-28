@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#111316" id="metaThemeColor" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Presenter" />
+  <title>Pocket Presenter</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <div class="safe-top-spacer" aria-hidden="true"></div>
+    <div class="progress-hairline" aria-hidden="true">
+      <div class="progress-hairline-fill" id="progressFill"></div>
+    </div>
+
+    <header class="topbar">
+      <div class="topbar-group">
+        <button
+          type="button"
+          class="chip-btn"
+          id="btnOpenSlides"
+          aria-label="Mở danh sách chọn slide"
+        >
+          <span class="status-dot" id="connDot" data-state="ok" aria-hidden="true"></span>
+          <span class="slide-counter tabular" id="slideCounter">01 / 01</span>
+        </button>
+
+        <button
+          type="button"
+          class="chip-btn timer-btn tabular"
+          id="btnOpenTimer"
+          data-urgency="normal"
+          aria-label="Đồng hồ thuyết trình và cài đặt"
+        >
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="13" r="8"></circle>
+            <path d="M12 9v4l2.5 1.5"></path>
+            <path d="M9 3h6"></path>
+          </svg>
+          <span id="timerDisplay">00:00</span>
+        </button>
+      </div>
+
+      <div class="topbar-group">
+        <button
+          type="button"
+          class="icon-btn"
+          id="btnTogglePreview"
+          aria-expanded="true"
+          aria-controls="previewStrip"
+          aria-label="Ẩn hoặc hiện khung ảnh xem trước slide"
+          title="Khung xem trước"
+        >
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          class="icon-btn"
+          id="btnFullscreen"
+          aria-pressed="false"
+          aria-label="Toàn màn hình và giữ sáng"
+          title="Toàn màn hình"
+        >
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3"></path>
+            <path d="M16 3h3a2 2 0 0 1 2 2v3"></path>
+            <path d="M8 21H5a2 2 0 0 1-2-2v-3"></path>
+            <path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          class="icon-btn"
+          id="btnOpenSettings"
+          aria-label="Tùy chỉnh cỡ chữ và chế độ trình chiếu"
+          title="Tùy chỉnh"
+        >
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <line x1="4" y1="6" x2="20" y2="6"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="18" x2="20" y2="18"></line>
+            <circle cx="9" cy="6" r="2"></circle>
+            <circle cx="15" cy="12" r="2"></circle>
+            <circle cx="10" cy="18" r="2"></circle>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="notice-banner" id="noticeBanner" role="status" aria-live="polite" hidden>
+      <span id="noticeText"></span>
+      <button type="button" class="notice-action-btn" id="noticeActionBtn" hidden>
+        Chiếu Full PPT
+      </button>
+    </div>
+
+    <main class="stage-main">
+      <section class="preview-strip" id="previewStrip" aria-label="Xem trước slide">
+        <div class="preview-card">
+          <div class="preview-meta">
+            <span class="preview-label">Đang chiếu</span>
+            <span class="tabular" id="curPreviewBadge">Slide 1</span>
+          </div>
+          <div class="preview-frame is-current" id="curPreviewFrame" aria-busy="true">
+            <div class="skeleton-shimmer" id="curSkeleton" aria-hidden="true"></div>
+            <img
+              class="preview-img"
+              id="curPreviewImg"
+              width="320"
+              height="180"
+              alt="Xem trước slide hiện tại"
+            />
+          </div>
+        </div>
+
+        <div class="preview-card">
+          <div class="preview-meta">
+            <span class="preview-label">Kế tiếp</span>
+            <span class="tabular" id="nextPreviewBadge">Slide 2</span>
+          </div>
+          <div class="preview-frame" id="nextPreviewFrame" aria-busy="true">
+            <div class="skeleton-shimmer" id="nextSkeleton" aria-hidden="true"></div>
+            <img
+              class="preview-img"
+              id="nextPreviewImg"
+              width="320"
+              height="180"
+              alt="Xem trước slide kế tiếp"
+            />
+            <div class="preview-empty" id="nextPreviewEnd" hidden>
+              Slide cuối cùng
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="notes-region" aria-label="Ghi chú diễn giả">
+        <div class="notes-header">
+          <h1 class="slide-title-heading" id="slideTitle">Đang tải bài thuyết trình…</h1>
+          <span class="next-cue-caption" id="nextCueCaption"></span>
+        </div>
+
+        <div class="notes-scroll-wrap" id="notesScrollWrap">
+          <div class="scroll-shadow-top" aria-hidden="true"></div>
+          <div class="notes-scroller" id="notesScroller" tabindex="0">
+            <div class="notes-content" id="notesContent" aria-live="polite"></div>
+          </div>
+          <div class="scroll-shadow-bottom" aria-hidden="true"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="thumb-bar">
+      <button
+        type="button"
+        class="ctrl-btn ctrl-btn-prev"
+        id="btnPrev"
+        aria-label="Lùi về slide trước"
+      >
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <polyline points="15 18 9 12 15 6"></polyline>
+        </svg>
+        <span>Trước</span>
+      </button>
+
+      <button
+        type="button"
+        class="ctrl-btn ctrl-btn-black"
+        id="btnBlack"
+        aria-pressed="false"
+        aria-label="Bật hoặc tắt màn hình đen trên máy chiếu"
+        title="Màn hình đen"
+      >
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="14" rx="2"></rect>
+          <line x1="8" y1="21" x2="16" y2="21"></line>
+          <line x1="12" y1="18" x2="12" y2="21"></line>
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        class="ctrl-btn ctrl-btn-show"
+        id="btnShowFullscreen"
+        aria-pressed="false"
+        aria-label="Bật full màn hình trình chiếu"
+        title="Bật / tắt full màn hình trình chiếu"
+      >
+        <svg class="icon" id="iconShowEnter" viewBox="0 0 24 24" aria-hidden="true">
+          <polyline points="15 3 21 3 21 9"></polyline>
+          <polyline points="9 21 3 21 3 15"></polyline>
+          <line x1="21" y1="3" x2="14" y2="10"></line>
+          <line x1="3" y1="21" x2="10" y2="14"></line>
+        </svg>
+        <svg class="icon" id="iconShowExit" viewBox="0 0 24 24" aria-hidden="true" hidden>
+          <polyline points="4 14 10 14 10 20"></polyline>
+          <polyline points="20 10 14 10 14 4"></polyline>
+          <line x1="14" y1="10" x2="21" y2="3"></line>
+          <line x1="3" y1="21" x2="10" y2="14"></line>
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        class="ctrl-btn ctrl-btn-next"
+        id="btnNext"
+        aria-label="Chuyển sang slide tiếp theo"
+      >
+        <span>Tiếp theo</span>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>
+      </button>
+    </footer>
+  </div>
+
+  <!-- Video siêu nhỏ 1.5KB chạy câm lặp ngầm giữ sáng màn hình XZ2 & iPhone Safari khi mở qua HTTP LAN -->
+  <video
+    id="keepAwakeVideo"
+    src="/keepawake.mp4"
+    muted
+    loop
+    playsinline
+    webkit-playsinline
+    preload="auto"
+    width="1"
+    height="1"
+    aria-hidden="true"
+    style="position:fixed;bottom:0;right:0;width:1px;height:1px;opacity:0.01;pointer-events:none"
+  ></video>
+
+  <!-- Công tắc ẩn kích hoạt Taptic Engine gốc trên Safari iOS 18+ (iPhone 15 / iPhone 17 Pro) -->
+  <label
+    id="iosHapticLabel"
+    for="iosHapticSwitch"
+    aria-hidden="true"
+    style="position:fixed;bottom:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden"
+  >
+    <input id="iosHapticSwitch" type="checkbox" switch tabindex="-1" aria-hidden="true" />
+  </label>
+
+  <!-- Bottom Sheet 1: Chọn nhanh Slide (có tìm kiếm Debounce 300ms) -->
+  <div class="sheet-backdrop" id="slidesBackdrop" hidden>
+    <div
+      class="bottom-sheet"
+      id="slidesDialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="slidesDialogTitle"
+    >
+      <div class="sheet-header">
+        <h2 class="sheet-title" id="slidesDialogTitle">Chuyển đến slide</h2>
+        <button type="button" class="icon-btn" id="btnCloseSlides" aria-label="Đóng">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="sheet-search-bar">
+        <svg class="icon search-leading-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+        </svg>
+        <input
+          type="search"
+          class="search-input"
+          id="slideSearchInput"
+          placeholder="Tìm số trang, tiêu đề hoặc ghi chú"
+          autocomplete="off"
+          aria-label="Tìm slide"
+        />
+        <button
+          type="button"
+          class="search-clear-btn"
+          id="btnClearSearch"
+          aria-label="Xóa tìm kiếm"
+          hidden
+        >
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="sheet-body">
+        <ul class="slide-list" id="slideListContainer"></ul>
+        <div class="empty-state-box" id="slideSearchEmpty" hidden>
+          <p class="empty-state-text">Không có slide nào khớp từ khóa</p>
+          <button type="button" class="secondary-btn" id="btnResetSearchEmpty">
+            Xóa tìm kiếm
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Sheet 2: Đồng hồ, Cỡ chữ, Tông nền IPS/OLED & Điều khiển PowerPoint -->
+  <div class="sheet-backdrop" id="settingsBackdrop" hidden>
+    <div
+      class="bottom-sheet"
+      id="settingsDialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settingsDialogTitle"
+    >
+      <div class="sheet-header">
+        <h2 class="sheet-title" id="settingsDialogTitle">Đồng hồ & hiển thị</h2>
+        <button type="button" class="icon-btn" id="btnCloseSettings" aria-label="Đóng">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="sheet-body">
+        <div class="settings-stack">
+          <div class="setting-row">
+            <div class="setting-label-group">
+              <span class="setting-label">Đồng hồ bài nói</span>
+              <span class="setting-hint tabular" id="timerDetailText">00:00 / 15:00</span>
+            </div>
+            <div class="segmented-group">
+              <button type="button" class="secondary-btn primary-action-btn" id="btnTimerToggle">
+                Bắt đầu
+              </button>
+              <button type="button" class="secondary-btn" id="btnTimerReset">
+                Đặt lại
+              </button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-label-group">
+              <span class="setting-label" id="durationLabel">Thời lượng bài nói</span>
+              <span class="setting-hint">Báo vàng khi còn 20%</span>
+            </div>
+
+            <!-- Custom Select Listbox chuẩn WAI-ARIA -->
+            <div class="custom-select" id="durationSelectRoot">
+              <input type="hidden" id="durationHiddenInput" name="targetSeconds" value="900" />
+              <button
+                type="button"
+                class="custom-select-trigger tabular"
+                id="durationTrigger"
+                role="combobox"
+                aria-haspopup="listbox"
+                aria-expanded="false"
+                aria-labelledby="durationLabel"
+                aria-controls="durationListbox"
+              >
+                <span id="durationSelectedText">15 phút</span>
+                <svg class="icon custom-select-chevron" viewBox="0 0 24 24" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+              <ul
+                class="custom-select-listbox"
+                id="durationListbox"
+                role="listbox"
+                aria-labelledby="durationLabel"
+                hidden
+              ></ul>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-label-group">
+              <span class="setting-label">Cỡ chữ lời nhắc</span>
+              <span class="setting-hint tabular" id="fontSizeHint">22 px</span>
+            </div>
+            <div class="segmented-group">
+              <button type="button" class="secondary-btn" id="btnFontSmaller" aria-label="Giảm cỡ chữ">
+                A-
+              </button>
+              <button type="button" class="secondary-btn" id="btnFontLarger" aria-label="Tăng cỡ chữ">
+                A+
+              </button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-label-group">
+              <span class="setting-label" id="themeSelectLabel">Tông màu màn hình</span>
+              <span class="setting-hint" id="themeHintText">Tối dịu IPS hoặc đen tuyền OLED</span>
+            </div>
+
+            <!-- Custom Select 3 chế độ nền: IPS Dark, OLED Pitch Black (iPhone 15 / 17 Pro), Light -->
+            <div class="custom-select" id="themeSelectRoot">
+              <input type="hidden" id="themeHiddenInput" name="themeMode" value="dark" />
+              <button
+                type="button"
+                class="custom-select-trigger"
+                id="themeTrigger"
+                role="combobox"
+                aria-haspopup="listbox"
+                aria-expanded="false"
+                aria-labelledby="themeSelectLabel"
+                aria-controls="themeListbox"
+              >
+                <span id="themeSelectedText">Tối dịu (IPS)</span>
+                <svg class="icon custom-select-chevron" viewBox="0 0 24 24" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+              <ul
+                class="custom-select-listbox"
+                id="themeListbox"
+                role="listbox"
+                aria-labelledby="themeSelectLabel"
+                hidden
+              ></ul>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-label-group">
+              <span class="setting-label">Giữ màn hình sáng</span>
+              <span class="setting-hint" id="wakeLockStatusText">Kích hoạt khi chạm màn hình</span>
+            </div>
+            <button type="button" class="secondary-btn" id="btnEnableWake">
+              Kích hoạt
+            </button>
+          </div>
+
+          <div class="setting-row" id="pptControlRow">
+            <div class="setting-label-group">
+              <span class="setting-label">Trình chiếu PowerPoint</span>
+              <span class="setting-hint" id="pptSourceHint">Đang kiểm tra PowerPoint…</span>
+            </div>
+            <button type="button" class="secondary-btn" id="btnToggleShow">
+              Bật toàn màn hình
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Sheet 3: Hướng dẫn mở toàn màn hình trên Safari iPhone 15 / iPhone 17 Pro -->
+  <div class="sheet-backdrop" id="iosGuideBackdrop" hidden>
+    <div
+      class="bottom-sheet"
+      id="iosGuideDialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="iosGuideTitle"
+    >
+      <div class="sheet-header">
+        <h2 class="sheet-title" id="iosGuideTitle">Mở toàn màn hình trên iPhone</h2>
+        <button type="button" class="icon-btn" id="btnCloseIosGuide" aria-label="Đóng">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="sheet-body">
+        <ol class="ios-guide-steps">
+          <li>Chạm nút <strong>Chia sẻ (Share)</strong> trên thanh công cụ Safari</li>
+          <li>Chọn <strong>Thêm vào màn hình chính (Add to Home Screen)</strong> rồi bấm <strong>Thêm</strong></li>
+          <li>Mở <strong>Presenter</strong> từ màn hình chính để ẩn thanh địa chỉ Safari</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <!-- Màn hình xác thực 2 lớp QR + OTP -->
+  <div class="pin-overlay" id="pinOverlay" hidden>
+    <form
+      class="pin-card"
+      id="pinForm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="pinDialogTitle"
+    >
+      <h2 class="pin-title" id="pinDialogTitle">Nhập mã OTP</h2>
+      <p class="pin-desc" id="pinDialogDesc">
+        Nhập mã OTP 6 số hiển thị trên máy Mac
+      </p>
+      <input
+        type="text"
+        inputmode="numeric"
+        pattern="[0-9]*"
+        maxlength="8"
+        placeholder="••••••"
+        class="pin-input tabular"
+        id="pinInput"
+        aria-label="Mã OTP"
+        aria-describedby="pinErrorText"
+        autocomplete="one-time-code"
+        required
+      />
+      <p class="pin-error" id="pinErrorText" role="alert" hidden></p>
+      <button type="submit" class="ctrl-btn ctrl-btn-next pin-submit-btn" id="btnSubmitPin">
+        Kết nối
+      </button>
+      <button type="button" class="secondary-btn pin-secondary-btn" id="btnRequestOtpDisplay" hidden>
+        Hiện lại OTP trên máy Mac
+      </button>
+      <button type="button" class="secondary-btn pin-secondary-btn" id="btnRecheckSession" hidden>
+        Kiểm tra lại
+      </button>
+    </form>
+  </div>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>

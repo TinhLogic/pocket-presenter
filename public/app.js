@@ -1,0 +1,1413 @@
+(() => {
+  'use strict';
+
+  const DURATION_OPTIONS = [
+    { value: 300, label: '5 phút' },
+    { value: 600, label: '10 phút' },
+    { value: 900, label: '15 phút' },
+    { value: 1200, label: '20 phút' },
+    { value: 1800, label: '30 phút' },
+    { value: 2700, label: '45 phút' },
+    { value: 3600, label: '60 phút' },
+  ];
+
+  const THEME_OPTIONS = [
+    { value: 'dark', label: 'Tối dịu (IPS)' },
+    { value: 'oled', label: 'Đen tuyền (OLED)' },
+    { value: 'light', label: 'Sáng (Phòng họp)' },
+  ];
+
+  const THEME_META_COLORS = {
+    dark: '#111316',
+    oled: '#000000',
+    light: '#f4f5f7',
+  };
+
+  const isIosDevice = /iPhone|iPod|iPad/i.test(navigator.userAgent);
+  const isStandalonePwa = () =>
+    Boolean('standalone' in navigator && navigator.standalone) ||
+    window.matchMedia('(display-mode: standalone)').matches;
+
+  /** @type {any | null} */
+  let presenterState = null;
+  /** @type {WebSocket | null} */
+  let socket = null;
+  let reconnectTimer = null;
+  let clockOffsetMs = 0;
+  let lastRenderedSlideKey = '';
+  let searchQuery = '';
+  let searchDebounceTimer = null;
+
+  // Đọc cấu hình hiển thị từ URL query params (Deep Linking)
+  // Mặc định tự chọn Đen tuyền OLED (#000000) trên iPhone 15 / 17 Pro, và Tối dịu IPS (#111316) trên Xperia XZ2
+  const initialParams = new URLSearchParams(window.location.search);
+  const defaultDeviceTheme = isIosDevice ? 'oled' : 'dark';
+  const rawThemeParam = initialParams.get('theme');
+  let theme =
+    rawThemeParam === 'oled' || rawThemeParam === 'light' || rawThemeParam === 'dark'
+      ? rawThemeParam
+      : defaultDeviceTheme;
+  let showPreview = initialParams.get('preview') !== '0';
+  let notesFontSize = Math.min(
+    36,
+    Math.max(16, Number.parseInt(initialParams.get('font') || '22', 10) || 22)
+  );
+
+  // Tham chiếu DOM
+  const docEl = document.documentElement;
+
+  const metaThemeColor = document.getElementById('metaThemeColor');
+  const progressFill = document.getElementById('progressFill');
+  const connDot = document.getElementById('connDot');
+  const slideCounter = document.getElementById('slideCounter');
+  const btnOpenSlides = document.getElementById('btnOpenSlides');
+  const btnOpenTimer = document.getElementById('btnOpenTimer');
+  const timerDisplay = document.getElementById('timerDisplay');
+  const btnTogglePreview = document.getElementById('btnTogglePreview');
+  const btnFullscreen = document.getElementById('btnFullscreen');
+  const btnOpenSettings = document.getElementById('btnOpenSettings');
+  const noticeBanner = document.getElementById('noticeBanner');
+  const noticeText = document.getElementById('noticeText');
+  const noticeActionBtn = document.getElementById('noticeActionBtn');
+
+  const previewStrip = document.getElementById('previewStrip');
+  const curPreviewBadge = document.getElementById('curPreviewBadge');
+  const curPreviewFrame = document.getElementById('curPreviewFrame');
+  const curSkeleton = document.getElementById('curSkeleton');
+  const curPreviewImg = document.getElementById('curPreviewImg');
+  const nextPreviewBadge = document.getElementById('nextPreviewBadge');
+  const nextPreviewFrame = document.getElementById('nextPreviewFrame');
+  const nextSkeleton = document.getElementById('nextSkeleton');
+  const nextPreviewImg = document.getElementById('nextPreviewImg');
+  const nextPreviewEnd = document.getElementById('nextPreviewEnd');
+
+  const slideTitle = document.getElementById('slideTitle');
+  const nextCueCaption = document.getElementById('nextCueCaption');
+  const notesScrollWrap = document.getElementById('notesScrollWrap');
+  const notesScroller = document.getElementById('notesScroller');
+  const notesContent = document.getElementById('notesContent');
+
+  const btnPrev = document.getElementById('btnPrev');
+  const btnBlack = document.getElementById('btnBlack');
+  const btnShowFullscreen = document.getElementById('btnShowFullscreen');
+  const iconShowEnter = document.getElementById('iconShowEnter');
+  const iconShowExit = document.getElementById('iconShowExit');
+  const btnNext = document.getElementById('btnNext');
+  const keepAwakeVideo = document.getElementById('keepAwakeVideo');
+  const iosHapticLabel = document.getElementById('iosHapticLabel');
+
+  // Modals
+  const slidesBackdrop = document.getElementById('slidesBackdrop');
+  const slidesDialog = document.getElementById('slidesDialog');
+  const btnCloseSlides = document.getElementById('btnCloseSlides');
+  const slideSearchInput = document.getElementById('slideSearchInput');
+  const btnClearSearch = document.getElementById('btnClearSearch');
+  const slideListContainer = document.getElementById('slideListContainer');
+  const slideSearchEmpty = document.getElementById('slideSearchEmpty');
+  const btnResetSearchEmpty = document.getElementById('btnResetSearchEmpty');
+
+  const settingsBackdrop = document.getElementById('settingsBackdrop');
+  const settingsDialog = document.getElementById('settingsDialog');
+  const btnCloseSettings = document.getElementById('btnCloseSettings');
+  const timerDetailText = document.getElementById('timerDetailText');
+  const btnTimerToggle = document.getElementById('btnTimerToggle');
+  const btnTimerReset = document.getElementById('btnTimerReset');
+  const btnFontSmaller = document.getElementById('btnFontSmaller');
+  const btnFontLarger = document.getElementById('btnFontLarger');
+  const fontSizeHint = document.getElementById('fontSizeHint');
+  const wakeLockStatusText = document.getElementById('wakeLockStatusText');
+  const btnEnableWake = document.getElementById('btnEnableWake');
+  const pptSourceHint = document.getElementById('pptSourceHint');
+  const btnToggleShow = document.getElementById('btnToggleShow');
+
+  const iosGuideBackdrop = document.getElementById('iosGuideBackdrop');
+  const iosGuideDialog = document.getElementById('iosGuideDialog');
+  const btnCloseIosGuide = document.getElementById('btnCloseIosGuide');
+
+  // Custom Select 1: Duration
+  const durationSelectRoot = document.getElementById('durationSelectRoot');
+  const durationHiddenInput = document.getElementById('durationHiddenInput');
+  const durationTrigger = document.getElementById('durationTrigger');
+  const durationSelectedText = document.getElementById('durationSelectedText');
+  const durationListbox = document.getElementById('durationListbox');
+
+  // Custom Select 2: Theme (IPS Dark / OLED Pitch Black / Light)
+  const themeSelectRoot = document.getElementById('themeSelectRoot');
+  const themeHiddenInput = document.getElementById('themeHiddenInput');
+  const themeTrigger = document.getElementById('themeTrigger');
+  const themeSelectedText = document.getElementById('themeSelectedText');
+  const themeListbox = document.getElementById('themeListbox');
+
+  // PIN / OTP 2FA Auth
+  const pinOverlay = document.getElementById('pinOverlay');
+  const pinForm = document.getElementById('pinForm');
+  const pinDialogTitle = document.getElementById('pinDialogTitle');
+  const pinDialogDesc = document.getElementById('pinDialogDesc');
+  const pinInput = document.getElementById('pinInput');
+  const pinErrorText = document.getElementById('pinErrorText');
+  const btnSubmitPin = document.getElementById('btnSubmitPin');
+  const btnRequestOtpDisplay = document.getElementById('btnRequestOtpDisplay');
+  const btnRecheckSession = document.getElementById('btnRecheckSession');
+
+  /** @type {HTMLElement | null} */
+  let lastFocusedTrigger = null;
+
+  function syncUrlPreferences() {
+    const params = new URLSearchParams(window.location.search);
+    if (showPreview) {
+      params.delete('preview');
+    } else {
+      params.set('preview', '0');
+    }
+    if (notesFontSize === 22) {
+      params.delete('font');
+    } else {
+      params.set('font', String(notesFontSize));
+    }
+    if (theme === defaultDeviceTheme) {
+      params.delete('theme');
+    } else {
+      params.set('theme', theme);
+    }
+    const qs = params.toString();
+    const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+    window.history.replaceState(null, '', nextUrl);
+  }
+
+  function applyLocalVisualPrefs() {
+    docEl.setAttribute('data-theme', theme);
+    if (metaThemeColor) {
+      metaThemeColor.setAttribute('content', THEME_META_COLORS[theme] || '#111316');
+    }
+    docEl.style.setProperty('--notes-font-size', `${notesFontSize}px`);
+    fontSizeHint.textContent = `${notesFontSize} px`;
+    previewStrip.hidden = !showPreview;
+    btnTogglePreview.setAttribute('aria-expanded', showPreview ? 'true' : 'false');
+    syncThemeSelectUi();
+    syncUrlPreferences();
+  }
+
+  /**
+   * Phản hồi xúc giác đa nền tảng:
+   * - Android (Sony Xperia XZ2): dùng Vibration API chuẩn.
+   * - iOS 18+ Safari (iPhone 15 / iPhone 17 Pro): kích hoạt Taptic Engine qua <input type="checkbox" switch>.
+   */
+  function vibrateHaptic(pattern) {
+    if (typeof navigator.vibrate === 'function') {
+      try {
+        navigator.vibrate(pattern);
+        return;
+      } catch {
+        // Rơi xuống nhánh fallback
+      }
+    }
+    if (isIosDevice && iosHapticLabel) {
+      try {
+        iosHapticLabel.click();
+      } catch {
+        // Bỏ qua trên phiên bản iOS cũ hơn không hỗ trợ switch haptics
+      }
+    }
+  }
+
+  // =========================================================================
+  // GIỮ MÀN HÌNH LUÔN SÁNG (WakeLock API + đồng bộ user-gesture video trên WebKit iOS & Android LAN)
+  // =========================================================================
+  /** @type {any} */
+  let wakeLockSentinel = null;
+  let videoKeepAwakeActive = false;
+
+  function activateKeepAwakeFromGesture() {
+    const canUseNativeWakeLock =
+      'wakeLock' in navigator &&
+      window.isSecureContext &&
+      // Trên một số bản iOS WebKit, standalone PWA bị giới hạn wakeLock nên chạy song song video câm dự phòng
+      !(isIosDevice && isStandalonePwa());
+
+    // Gọi keepAwakeVideo.play() ĐỒNG BỘ ngay trong luồng sự kiện click/touchend để Safari iOS cấp quyền phát media
+    if (!canUseNativeWakeLock && keepAwakeVideo instanceof HTMLVideoElement) {
+      if (keepAwakeVideo.paused) {
+        const playPromise = keepAwakeVideo.play();
+        if (playPromise && typeof playPromise.then === 'function') {
+          playPromise
+            .then(() => {
+              videoKeepAwakeActive = !keepAwakeVideo.paused;
+              updateWakeStatusUi();
+            })
+            .catch(() => {
+              videoKeepAwakeActive = false;
+              updateWakeStatusUi();
+            });
+        }
+      } else {
+        videoKeepAwakeActive = true;
+      }
+    }
+
+    if ('wakeLock' in navigator && window.isSecureContext) {
+      navigator.wakeLock
+        .request('screen')
+        .then((sentinel) => {
+          wakeLockSentinel = sentinel;
+          wakeLockSentinel.addEventListener('release', updateWakeStatusUi);
+          updateWakeStatusUi();
+        })
+        .catch(() => {
+          // Nếu native wakeLock bị từ chối, bật ngay video câm dự phòng
+          if (keepAwakeVideo instanceof HTMLVideoElement && keepAwakeVideo.paused) {
+            keepAwakeVideo
+              .play()
+              .then(() => {
+                videoKeepAwakeActive = true;
+                updateWakeStatusUi();
+              })
+              .catch(() => updateWakeStatusUi());
+          } else {
+            updateWakeStatusUi();
+          }
+        });
+    }
+
+    updateWakeStatusUi();
+  }
+
+  function updateWakeStatusUi() {
+    const nativeOn = Boolean(wakeLockSentinel && !wakeLockSentinel.released);
+    const videoOn =
+      keepAwakeVideo instanceof HTMLVideoElement && !keepAwakeVideo.paused;
+    if (nativeOn) {
+      wakeLockStatusText.textContent = 'Đang bật (Screen Wake Lock)';
+      btnEnableWake.textContent = 'Đang giữ sáng';
+    } else if (videoOn || videoKeepAwakeActive) {
+      wakeLockStatusText.textContent = 'Đang bật (chế độ LAN Keep-Awake)';
+      btnEnableWake.textContent = 'Đang giữ sáng';
+    } else {
+      wakeLockStatusText.textContent = 'Chạm nút bất kỳ để kích hoạt';
+      btnEnableWake.textContent = 'Kích hoạt';
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      activateKeepAwakeFromGesture();
+    }
+  });
+
+  // Safari iOS yêu cầu sự kiện touchend hoặc click để mở khóa phát media giữ sáng
+  const unlockEvents = ['touchend', 'click'];
+  const onFirstUserGesture = () => {
+    activateKeepAwakeFromGesture();
+    if (
+      (wakeLockSentinel && !wakeLockSentinel.released) ||
+      (keepAwakeVideo instanceof HTMLVideoElement && !keepAwakeVideo.paused)
+    ) {
+      for (const evt of unlockEvents) {
+        document.removeEventListener(evt, onFirstUserGesture);
+      }
+    }
+  };
+  for (const evt of unlockEvents) {
+    document.addEventListener(evt, onFirstUserGesture, { passive: true });
+  }
+
+  // =========================================================================
+  // SCROLL SHADOWS CHO VÙNG ĐỌC SPEAKER NOTES
+  // =========================================================================
+  function updateNotesScrollShadows() {
+    const top = notesScroller.scrollTop > 6;
+    const bottom =
+      notesScroller.scrollHeight - notesScroller.clientHeight - notesScroller.scrollTop > 6;
+    notesScrollWrap.setAttribute('data-scrolled-top', top ? 'true' : 'false');
+    notesScrollWrap.setAttribute('data-scrolled-bottom', bottom ? 'true' : 'false');
+  }
+
+  notesScroller.addEventListener('scroll', updateNotesScrollShadows, { passive: true });
+  window.addEventListener('resize', updateNotesScrollShadows);
+
+  // =========================================================================
+  // ZERO-CLS IMAGE LOADER KÈM SKELETON SHIMMER
+  // =========================================================================
+  function loadPreviewImage(imgEl, frameEl, skeletonEl, url) {
+    if (imgEl.dataset.loadedUrl === url) {
+      return;
+    }
+    imgEl.dataset.loadedUrl = url;
+    frameEl.setAttribute('aria-busy', 'true');
+    const shimmerTimer = window.setTimeout(() => {
+      skeletonEl.hidden = false;
+    }, 150);
+
+    const done = () => {
+      window.clearTimeout(shimmerTimer);
+      skeletonEl.hidden = true;
+      frameEl.setAttribute('aria-busy', 'false');
+    };
+
+    imgEl.onload = done;
+    imgEl.onerror = done;
+    imgEl.src = url;
+  }
+
+  // =========================================================================
+  // RENDER TRẠNG THÁI PRESENTER
+  // =========================================================================
+  function pad2(n) {
+    return String(Math.max(0, Math.trunc(n))).padStart(2, '0');
+  }
+
+  function formatDuration(totalSeconds) {
+    const abs = Math.max(0, Math.floor(totalSeconds));
+    const hrs = Math.floor(abs / 3600);
+    const mins = Math.floor((abs % 3600) / 60);
+    const secs = abs % 60;
+    if (hrs > 0) {
+      return `${pad2(hrs)}:${pad2(mins)}:${pad2(secs)}`;
+    }
+    return `${pad2(mins)}:${pad2(secs)}`;
+  }
+
+  let currentNoticeAction = null;
+  let currentNoticePendingLabel = 'Đang xử lý…';
+
+  function renderBanner(
+    message,
+    tone = 'warn',
+    actionLabel = '',
+    onAction = null,
+    pendingLabel = 'Đang xử lý…'
+  ) {
+    if (!message) {
+      noticeBanner.hidden = true;
+      noticeText.textContent = '';
+      noticeActionBtn.hidden = true;
+      currentNoticeAction = null;
+      return;
+    }
+    noticeBanner.dataset.tone = tone;
+    noticeText.textContent = message;
+    if (actionLabel && typeof onAction === 'function') {
+      noticeActionBtn.textContent = actionLabel;
+      noticeActionBtn.disabled = false;
+      noticeActionBtn.hidden = false;
+      currentNoticeAction = onAction;
+      currentNoticePendingLabel = pendingLabel;
+    } else {
+      noticeActionBtn.hidden = true;
+      currentNoticeAction = null;
+    }
+    noticeBanner.hidden = false;
+  }
+
+  noticeActionBtn.addEventListener('click', () => {
+    if (typeof currentNoticeAction === 'function') {
+      vibrateHaptic(22);
+      noticeActionBtn.disabled = true;
+      noticeActionBtn.textContent = currentNoticePendingLabel;
+      currentNoticeAction();
+    }
+  });
+
+  function renderPresenterState(state) {
+    presenterState = state;
+    clockOffsetMs = (state.serverTimeMs || Date.now()) - Date.now();
+
+    const total = Math.max(1, state.totalSlides || 1);
+    const currentIdx = Math.min(Math.max(1, state.currentSlide || 1), total);
+    slideCounter.textContent = `${pad2(currentIdx)} / ${pad2(total)}`;
+
+    const ratio = total > 0 ? currentIdx / total : 0;
+    progressFill.style.transform = `scaleX(${Math.min(1, Math.max(0, ratio))})`;
+
+    connDot.dataset.state = state.source === 'demo' ? 'demo' : 'ok';
+
+    btnPrev.disabled = currentIdx <= 1;
+    btnNext.disabled = currentIdx >= total;
+
+    const isBlack = state.screenMode === 'black';
+    btnBlack.setAttribute('aria-pressed', isBlack ? 'true' : 'false');
+
+    const isShowActive =
+      state.source === 'powerpoint-live' && Boolean(state.slideShowActive);
+    const canToggleShow =
+      state.source === 'powerpoint-live' || Boolean(state.canLaunchPowerPoint);
+    btnShowFullscreen.disabled = !canToggleShow;
+    btnShowFullscreen.setAttribute('aria-pressed', isShowActive ? 'true' : 'false');
+    btnShowFullscreen.setAttribute(
+      'aria-label',
+      isShowActive
+        ? 'Tắt full màn hình trình chiếu'
+        : 'Bật full màn hình trình chiếu'
+    );
+    btnShowFullscreen.title = isShowActive
+      ? 'Tắt full màn hình trình chiếu'
+      : 'Bật full màn hình trình chiếu';
+    iconShowEnter.hidden = isShowActive;
+    iconShowExit.hidden = !isShowActive;
+
+    if (!navigator.onLine) {
+      renderBanner('Mất kết nối mạng nội bộ', 'danger');
+    } else if (isBlack) {
+      renderBanner(
+        'Máy chiếu đang ở màn hình đen',
+        'warn',
+        'Chiếu tiếp',
+        () => sendAction({ type: 'toggle_black' }),
+        'Đang bật lại…'
+      );
+    } else if (state.source === 'pptx-file') {
+      renderBanner(
+        'Đang mở tệp độc lập (chưa chiếu trên Mac)',
+        'warn',
+        state.canLaunchPowerPoint ? 'Trình chiếu' : '',
+        state.canLaunchPowerPoint
+          ? () => sendAction({ type: 'start_show', mode: 'fullscreen' })
+          : null,
+        'Đang mở PowerPoint…'
+      );
+    } else if (state.source === 'powerpoint-live' && !state.slideShowActive) {
+      renderBanner(
+        'PowerPoint đang ở màn hình soạn thảo',
+        'warn',
+        'Bật toàn màn hình',
+        () => sendAction({ type: 'start_show', mode: 'fullscreen' }),
+        'Đang mở PowerPoint…'
+      );
+    } else if (state.source === 'demo') {
+      renderBanner(
+        'Đang mở slide mẫu — mở tệp .pptx trên PowerPoint để đồng bộ',
+        'warn'
+      );
+    } else {
+      renderBanner('');
+    }
+
+    const slides = Array.isArray(state.slides) ? state.slides : [];
+    const curSlide =
+      slides.find((s) => s.index === currentIdx) ||
+      slides[currentIdx - 1] || {
+        index: currentIdx,
+        title: `Slide ${currentIdx}`,
+        bodyLines: [],
+        notes: '',
+        previewUrl: `/api/slides/${state.deckId}/${currentIdx}.svg`,
+      };
+    const nextSlide =
+      currentIdx < total
+        ? slides.find((s) => s.index === currentIdx + 1) || slides[currentIdx]
+        : null;
+
+    curPreviewBadge.textContent = `Slide ${currentIdx}`;
+    loadPreviewImage(curPreviewImg, curPreviewFrame, curSkeleton, curSlide.previewUrl);
+
+    if (nextSlide) {
+      nextPreviewBadge.textContent = `Slide ${nextSlide.index}`;
+      nextPreviewImg.hidden = false;
+      nextPreviewEnd.hidden = true;
+      loadPreviewImage(
+        nextPreviewImg,
+        nextPreviewFrame,
+        nextSkeleton,
+        nextSlide.previewUrl
+      );
+      nextCueCaption.textContent = `Tiếp: ${nextSlide.title}`;
+    } else {
+      nextPreviewBadge.textContent = 'Hết bài';
+      nextSkeleton.hidden = true;
+      nextPreviewFrame.setAttribute('aria-busy', 'false');
+      nextPreviewImg.hidden = true;
+      nextPreviewEnd.hidden = false;
+      nextCueCaption.textContent = 'Slide cuối cùng';
+    }
+
+    const slideRenderKey = `${state.deckId}:${currentIdx}:${curSlide.notes.length}:${curSlide.title}`;
+    if (slideRenderKey !== lastRenderedSlideKey) {
+      lastRenderedSlideKey = slideRenderKey;
+      slideTitle.textContent = curSlide.title;
+      notesContent.replaceChildren();
+
+      if (curSlide.notes && curSlide.notes.trim().length > 0) {
+        const paragraphs = curSlide.notes.split(/\n{2,}/);
+        for (const para of paragraphs) {
+          const trimmed = para.trim();
+          if (!trimmed) continue;
+          const p = document.createElement('p');
+          p.className = 'notes-paragraph';
+          const lines = trimmed.split('\n');
+          lines.forEach((line, idx) => {
+            if (idx > 0) p.appendChild(document.createElement('br'));
+            p.appendChild(document.createTextNode(line));
+          });
+          notesContent.appendChild(p);
+        }
+      } else {
+        const heading = document.createElement('p');
+        heading.className = 'notes-fallback-caption';
+        heading.textContent =
+          curSlide.bodyLines && curSlide.bodyLines.length > 0
+            ? 'Slide chưa có ghi chú — nội dung chính:'
+            : 'Slide không có ghi chú diễn giả';
+        notesContent.appendChild(heading);
+
+        if (curSlide.bodyLines && curSlide.bodyLines.length > 0) {
+          const ul = document.createElement('ul');
+          ul.className = 'notes-fallback-list';
+          for (const line of curSlide.bodyLines) {
+            const li = document.createElement('li');
+            li.textContent = line;
+            ul.appendChild(li);
+          }
+          notesContent.appendChild(ul);
+        }
+      }
+
+      notesScroller.scrollTop = 0;
+      window.requestAnimationFrame(updateNotesScrollShadows);
+    }
+
+    if (state.source === 'powerpoint-live') {
+      pptSourceHint.textContent = state.slideShowActive
+        ? `Đang trình chiếu: ${state.deckName}`
+        : `Đang soạn thảo: ${state.deckName}`;
+      btnToggleShow.disabled = false;
+      btnToggleShow.textContent = state.slideShowActive
+        ? 'Tắt toàn màn hình'
+        : 'Bật toàn màn hình';
+    } else if (state.source === 'pptx-file') {
+      pptSourceHint.textContent = `Đã nạp tệp: ${state.deckName}`;
+      btnToggleShow.disabled = !state.canLaunchPowerPoint;
+      btnToggleShow.textContent = state.canLaunchPowerPoint
+        ? 'Mở & trình chiếu'
+        : 'Chưa mở PowerPoint';
+    } else {
+      pptSourceHint.textContent = 'Chưa mở PowerPoint';
+      btnToggleShow.disabled = !state.canLaunchPowerPoint;
+      btnToggleShow.textContent = state.canLaunchPowerPoint
+        ? 'Chiếu slide mẫu'
+        : 'Chưa mở bài';
+    }
+
+    syncDurationSelectValue(state.timer?.targetSeconds || 900);
+    updateTimerTick();
+    if (!slidesBackdrop.hidden) {
+      renderSlidePickerList();
+    }
+  }
+
+  // =========================================================================
+  // ĐỒNG HỒ ĐẾM GIỜ SÂN KHẤU (Cảnh báo 20% còn lại & quá giờ)
+  // =========================================================================
+  function updateTimerTick() {
+    if (!presenterState || !presenterState.timer) return;
+    const t = presenterState.timer;
+    const nowServer = Date.now() + clockOffsetMs;
+    const runningDelta =
+      t.status === 'running' && typeof t.startedAtMs === 'number'
+        ? Math.max(0, nowServer - t.startedAtMs)
+        : 0;
+    const elapsedSec = Math.floor((t.accumulatedMs + runningDelta) / 1000);
+    const targetSec = Math.max(60, t.targetSeconds || 900);
+
+    timerDisplay.textContent = formatDuration(elapsedSec);
+    timerDetailText.textContent = `${formatDuration(elapsedSec)} / ${formatDuration(targetSec)}`;
+
+    if (t.status === 'running') {
+      btnTimerToggle.textContent = 'Tạm dừng';
+    } else if (t.status === 'paused') {
+      btnTimerToggle.textContent = 'Tiếp tục';
+    } else {
+      btnTimerToggle.textContent = 'Bắt đầu';
+    }
+
+    const remainingRatio = (targetSec - elapsedSec) / targetSec;
+    if (elapsedSec >= targetSec) {
+      btnOpenTimer.dataset.urgency = 'overtime';
+    } else if (remainingRatio <= 0.2 && elapsedSec > 0) {
+      btnOpenTimer.dataset.urgency = 'warn';
+    } else {
+      btnOpenTimer.dataset.urgency = 'normal';
+    }
+  }
+
+  window.setInterval(updateTimerTick, 500);
+
+  // =========================================================================
+  // GIAO TIẾP WEBSOCKET & OPTIMISTIC UI
+  // =========================================================================
+  function sendAction(payload) {
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify(payload));
+    }
+  }
+
+  function connectWebSocket() {
+    if (reconnectTimer) {
+      window.clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    const wsProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${wsProto}//${window.location.host}/ws`;
+    socket = new WebSocket(wsUrl);
+
+    socket.addEventListener('open', () => {
+      connDot.dataset.state = presenterState?.source === 'demo' ? 'demo' : 'ok';
+    });
+
+    socket.addEventListener('message', (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        if (data.type === 'state' && data.state) {
+          renderPresenterState(data.state);
+        }
+      } catch {
+        // Bỏ qua gói lỗi
+      }
+    });
+
+    socket.addEventListener('close', (event) => {
+      connDot.dataset.state = 'offline';
+      const delay = event.code === 4001 ? 100 : 1500;
+      reconnectTimer = window.setTimeout(() => {
+        void checkSessionAndConnect();
+      }, delay);
+    });
+  }
+
+  function renderAuthGate(info, keepError = false) {
+    if (!keepError) {
+      pinErrorText.hidden = true;
+    }
+    pinOverlay.hidden = false;
+    if (info.qrScanned) {
+      pinDialogTitle.textContent = 'Nhập mã OTP';
+      pinDialogDesc.textContent =
+        'Nhập mã OTP 6 số hiển thị trên máy Mac để hoàn tất';
+      pinInput.hidden = false;
+      btnSubmitPin.hidden = false;
+      btnRequestOtpDisplay.hidden = false;
+      btnRecheckSession.hidden = true;
+      pinInput.focus();
+    } else {
+      pinDialogTitle.textContent = 'Quét mã QR để kết nối';
+      pinDialogDesc.textContent =
+        'Dùng camera điện thoại quét mã QR trên máy Mac, sau đó nhập mã OTP';
+      pinInput.hidden = true;
+      btnSubmitPin.hidden = true;
+      btnRequestOtpDisplay.hidden = true;
+      btnRecheckSession.hidden = false;
+    }
+  }
+
+  btnRequestOtpDisplay.addEventListener('click', async () => {
+    btnRequestOtpDisplay.disabled = true;
+    try {
+      const res = await fetch('/api/auth/request-otp-display', {
+        method: 'POST',
+        credentials: 'same-origin',
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        pinErrorText.textContent = err.error || 'Cần quét lại mã QR mới trên máy Mac';
+        pinErrorText.hidden = false;
+        if (err.qrRequired) {
+          renderAuthGate({ qrScanned: false }, true);
+        }
+      }
+    } finally {
+      btnRequestOtpDisplay.disabled = false;
+    }
+  });
+
+  btnRecheckSession.addEventListener('click', () => {
+    void checkSessionAndConnect();
+  });
+
+  async function checkSessionAndConnect() {
+    try {
+      const res = await fetch('/api/session', { credentials: 'same-origin' });
+      const info = await res.json();
+      if (!info.authenticated && info.pinRequired) {
+        renderAuthGate(info);
+        return;
+      }
+      pinOverlay.hidden = true;
+      connectWebSocket();
+    } catch {
+      connDot.dataset.state = 'offline';
+      renderBanner('Đang kết nối lại tới máy Mac…', 'danger');
+      reconnectTimer = window.setTimeout(() => {
+        void checkSessionAndConnect();
+      }, 2000);
+    }
+  }
+
+  let otpLockTimer = null;
+
+  function startOtpLockCountdown(seconds) {
+    if (otpLockTimer) {
+      window.clearInterval(otpLockTimer);
+      otpLockTimer = null;
+    }
+    let remaining = Math.max(1, Math.trunc(seconds));
+    btnSubmitPin.disabled = true;
+    pinErrorText.textContent = `Quá số lần thử — thử lại sau ${remaining} giây`;
+    pinErrorText.hidden = false;
+    pinInput.setAttribute('aria-invalid', 'true');
+
+    otpLockTimer = window.setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        window.clearInterval(otpLockTimer);
+        otpLockTimer = null;
+        btnSubmitPin.disabled = false;
+        pinErrorText.hidden = true;
+        pinInput.setAttribute('aria-invalid', 'false');
+        pinInput.focus();
+        return;
+      }
+      pinErrorText.textContent = `Quá số lần thử — thử lại sau ${remaining} giây`;
+    }, 1000);
+  }
+
+  pinForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pinVal = pinInput.value.trim();
+    if (!pinVal) return;
+
+    btnSubmitPin.disabled = true;
+    pinErrorText.hidden = true;
+    pinInput.setAttribute('aria-invalid', 'false');
+
+    try {
+      const res = await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ otp: pinVal }),
+      });
+      if (res.ok) {
+        if (otpLockTimer) {
+          window.clearInterval(otpLockTimer);
+          otpLockTimer = null;
+        }
+        pinInput.value = '';
+        pinOverlay.hidden = true;
+        connectWebSocket();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        if (res.status === 429 && typeof err.retryAfterSeconds === 'number') {
+          startOtpLockCountdown(err.retryAfterSeconds);
+          return;
+        }
+        pinErrorText.textContent = err.error || 'Mã OTP chưa đúng';
+        pinErrorText.hidden = false;
+        pinInput.setAttribute('aria-invalid', 'true');
+        if (err.qrRequired || err.otpExpired || err.pairLocked || err.otpRotated) {
+          renderAuthGate({ qrScanned: false }, true);
+          return;
+        }
+        pinInput.select();
+      }
+    } catch {
+      pinErrorText.textContent = 'Không kết nối được tới máy Mac';
+      pinErrorText.hidden = false;
+    } finally {
+      if (!otpLockTimer) {
+        btnSubmitPin.disabled = false;
+      }
+    }
+  });
+
+  window.addEventListener('offline', () => {
+    connDot.dataset.state = 'offline';
+    renderBanner('Điện thoại đã mất kết nối Wi-Fi / Hotspot', 'danger');
+  });
+
+  window.addEventListener('online', () => {
+    void checkSessionAndConnect();
+  });
+
+  // =========================================================================
+  // CỤM NÚT ĐIỀU KHIỂN SLIDE + HAPTIC (Android Vibration & iOS Taptic)
+  // =========================================================================
+  btnNext.addEventListener('click', () => {
+    vibrateHaptic(22);
+    if (presenterState && presenterState.currentSlide < presenterState.totalSlides) {
+      renderPresenterState({
+        ...presenterState,
+        currentSlide: presenterState.currentSlide + 1,
+      });
+    }
+    sendAction({ type: 'next' });
+  });
+
+  btnPrev.addEventListener('click', () => {
+    vibrateHaptic(18);
+    if (presenterState && presenterState.currentSlide > 1) {
+      renderPresenterState({
+        ...presenterState,
+        currentSlide: presenterState.currentSlide - 1,
+      });
+    }
+    sendAction({ type: 'prev' });
+  });
+
+  btnBlack.addEventListener('click', () => {
+    vibrateHaptic([24, 40, 24]);
+    sendAction({ type: 'toggle_black' });
+  });
+
+  btnShowFullscreen.addEventListener('click', () => {
+    if (!presenterState) return;
+    vibrateHaptic(22);
+    btnShowFullscreen.disabled = true;
+    if (
+      presenterState.source === 'powerpoint-live' &&
+      presenterState.slideShowActive
+    ) {
+      sendAction({ type: 'exit_show' });
+    } else {
+      sendAction({ type: 'start_show', mode: 'fullscreen' });
+    }
+    window.setTimeout(() => {
+      if (presenterState) {
+        const canToggle =
+          presenterState.source === 'powerpoint-live' ||
+          Boolean(presenterState.canLaunchPowerPoint);
+        btnShowFullscreen.disabled = !canToggle;
+      }
+    }, 3000);
+  });
+
+  btnTogglePreview.addEventListener('click', () => {
+    showPreview = !showPreview;
+    applyLocalVisualPrefs();
+    window.requestAnimationFrame(updateNotesScrollShadows);
+  });
+
+  // Xử lý Toàn màn hình: Android/Desktop dùng Fullscreen API; Safari iPhone mở hướng dẫn Standalone PWA
+  function syncFullscreenButtonState() {
+    const active = Boolean(document.fullscreenElement) || isStandalonePwa();
+    btnFullscreen.setAttribute('aria-pressed', active ? 'true' : 'false');
+  }
+
+  btnFullscreen.addEventListener('click', async () => {
+    activateKeepAwakeFromGesture();
+    const canRequestFs =
+      typeof docEl.requestFullscreen === 'function' && !isIosDevice;
+
+    if (canRequestFs) {
+      try {
+        if (!document.fullscreenElement) {
+          await docEl.requestFullscreen();
+        } else {
+          await document.exitFullscreen();
+        }
+        return;
+      } catch {
+        // Rơi xuống hướng dẫn nếu trình duyệt chặn
+      }
+    }
+
+    if (isIosDevice && !isStandalonePwa()) {
+      openDialog(iosGuideBackdrop, iosGuideDialog, btnFullscreen, btnCloseIosGuide);
+    }
+  });
+
+  document.addEventListener('fullscreenchange', syncFullscreenButtonState);
+
+  // =========================================================================
+  // MODAL DIALOGS + FOCUS TRAP + CẤM MODAL CHỒNG MODAL
+  // =========================================================================
+  function getFocusableElements(container) {
+    return Array.from(
+      container.querySelectorAll(
+        'button:not([disabled]), input:not([disabled]):not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter((el) => !el.closest('[hidden]'));
+  }
+
+  function closeAllListboxes() {
+    closeDurationListbox();
+    closeThemeListbox();
+  }
+
+  function closeAllDialogs() {
+    closeAllListboxes();
+    slidesBackdrop.hidden = true;
+    settingsBackdrop.hidden = true;
+    iosGuideBackdrop.hidden = true;
+    if (lastFocusedTrigger && typeof lastFocusedTrigger.focus === 'function') {
+      lastFocusedTrigger.focus();
+      lastFocusedTrigger = null;
+    }
+  }
+
+  function openDialog(backdropEl, dialogEl, triggerEl, initialFocusEl) {
+    closeAllListboxes();
+    slidesBackdrop.hidden = true;
+    settingsBackdrop.hidden = true;
+    iosGuideBackdrop.hidden = true;
+    lastFocusedTrigger = triggerEl;
+    backdropEl.hidden = false;
+    const focusTarget = initialFocusEl || getFocusableElements(dialogEl)[0];
+    if (focusTarget) {
+      window.requestAnimationFrame(() => focusTarget.focus());
+    }
+  }
+
+  document.addEventListener('keydown', (e) => {
+    const activeDialog = !slidesBackdrop.hidden
+      ? slidesDialog
+      : !settingsBackdrop.hidden
+      ? settingsDialog
+      : !iosGuideBackdrop.hidden
+      ? iosGuideDialog
+      : null;
+
+    if (activeDialog) {
+      if (e.key === 'Escape') {
+        if (!durationListbox.hidden) {
+          e.preventDefault();
+          closeDurationListbox();
+          durationTrigger.focus();
+          return;
+        }
+        if (!themeListbox.hidden) {
+          e.preventDefault();
+          closeThemeListbox();
+          themeTrigger.focus();
+          return;
+        }
+        e.preventDefault();
+        closeAllDialogs();
+        return;
+      }
+
+      if (e.key === 'Tab') {
+        const focusables = getFocusableElements(activeDialog);
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+      return;
+    }
+
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      openSlidePicker(btnOpenSlides);
+    } else if (e.key === '/' && document.activeElement?.tagName !== 'INPUT') {
+      e.preventDefault();
+      openSlidePicker(btnOpenSlides);
+    } else if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+      e.preventDefault();
+      btnNext.click();
+    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+      e.preventDefault();
+      btnPrev.click();
+    }
+  });
+
+  for (const backdrop of [slidesBackdrop, settingsBackdrop, iosGuideBackdrop]) {
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) closeAllDialogs();
+    });
+  }
+
+  btnCloseSlides.addEventListener('click', closeAllDialogs);
+  btnCloseSettings.addEventListener('click', closeAllDialogs);
+  btnCloseIosGuide.addEventListener('click', closeAllDialogs);
+
+  // =========================================================================
+  // SLIDE PICKER SHEET + TÌM KIẾM DEBOUNCE 300MS
+  // =========================================================================
+  function openSlidePicker(triggerEl) {
+    renderSlidePickerList();
+    openDialog(slidesBackdrop, slidesDialog, triggerEl, slideSearchInput);
+  }
+
+  function renderSlidePickerList() {
+    slideListContainer.replaceChildren();
+    const slides = presenterState?.slides || [];
+    const q = searchQuery.trim().toLowerCase();
+
+    const filtered = q
+      ? slides.filter(
+          (s) =>
+            String(s.index) === q ||
+            s.title.toLowerCase().includes(q) ||
+            (s.notes && s.notes.toLowerCase().includes(q))
+        )
+      : slides;
+
+    if (filtered.length === 0) {
+      slideSearchEmpty.hidden = false;
+      return;
+    }
+
+    slideSearchEmpty.hidden = true;
+    for (const s of filtered) {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'slide-list-btn';
+      if (presenterState && s.index === presenterState.currentSlide) {
+        btn.setAttribute('aria-current', 'true');
+      }
+
+      const num = document.createElement('span');
+      num.className = 'slide-list-num tabular';
+      num.textContent = pad2(s.index);
+
+      const textWrap = document.createElement('span');
+      textWrap.className = 'slide-list-text';
+
+      const titleSpan = document.createElement('span');
+      titleSpan.className = 'slide-list-title';
+      titleSpan.textContent = s.title;
+
+      const subSpan = document.createElement('span');
+      subSpan.className = 'slide-list-sub';
+      subSpan.textContent = s.notes
+        ? s.notes.replace(/\s+/g, ' ').slice(0, 80)
+        : 'Không có ghi chú';
+
+      textWrap.appendChild(titleSpan);
+      textWrap.appendChild(subSpan);
+      btn.appendChild(num);
+      btn.appendChild(textWrap);
+
+      btn.addEventListener('click', () => {
+        vibrateHaptic(20);
+        sendAction({ type: 'goto', slide: s.index });
+        closeAllDialogs();
+      });
+
+      li.appendChild(btn);
+      slideListContainer.appendChild(li);
+    }
+  }
+
+  btnOpenSlides.addEventListener('click', () => openSlidePicker(btnOpenSlides));
+
+  slideSearchInput.addEventListener('input', () => {
+    const val = slideSearchInput.value;
+    btnClearSearch.hidden = val.length === 0;
+    if (searchDebounceTimer) {
+      window.clearTimeout(searchDebounceTimer);
+    }
+    searchDebounceTimer = window.setTimeout(() => {
+      searchQuery = val;
+      renderSlidePickerList();
+    }, 300);
+  });
+
+  function clearSlideSearch() {
+    slideSearchInput.value = '';
+    searchQuery = '';
+    btnClearSearch.hidden = true;
+    renderSlidePickerList();
+    slideSearchInput.focus();
+  }
+
+  btnClearSearch.addEventListener('click', clearSlideSearch);
+  btnResetSearchEmpty.addEventListener('click', clearSlideSearch);
+
+  // =========================================================================
+  // SETTINGS SHEET & 2 CUSTOM LISTBOXES (WAI-ARIA: Duration & Theme)
+  // =========================================================================
+  btnOpenTimer.addEventListener('click', () =>
+    openDialog(settingsBackdrop, settingsDialog, btnOpenTimer, btnTimerToggle)
+  );
+  btnOpenSettings.addEventListener('click', () =>
+    openDialog(settingsBackdrop, settingsDialog, btnOpenSettings, btnFontLarger)
+  );
+
+  btnTimerToggle.addEventListener('click', () => {
+    vibrateHaptic(18);
+    if (presenterState?.timer?.status === 'running') {
+      sendAction({ type: 'timer_pause' });
+    } else {
+      sendAction({ type: 'timer_start' });
+    }
+  });
+
+  btnTimerReset.addEventListener('click', () => {
+    vibrateHaptic(18);
+    sendAction({ type: 'timer_reset' });
+  });
+
+  btnFontSmaller.addEventListener('click', () => {
+    notesFontSize = Math.max(16, notesFontSize - 2);
+    applyLocalVisualPrefs();
+    updateNotesScrollShadows();
+  });
+
+  btnFontLarger.addEventListener('click', () => {
+    notesFontSize = Math.min(36, notesFontSize + 2);
+    applyLocalVisualPrefs();
+    updateNotesScrollShadows();
+  });
+
+  btnEnableWake.addEventListener('click', () => {
+    activateKeepAwakeFromGesture();
+  });
+
+  btnToggleShow.addEventListener('click', () => {
+    if (!presenterState) return;
+    vibrateHaptic(22);
+    if (
+      presenterState.source === 'powerpoint-live' &&
+      presenterState.slideShowActive
+    ) {
+      sendAction({ type: 'exit_show' });
+    } else {
+      btnToggleShow.disabled = true;
+      btnToggleShow.textContent = 'Đang mở PowerPoint…';
+      sendAction({ type: 'start_show', mode: 'fullscreen' });
+    }
+  });
+
+  function createCheckIcon() {
+    const checkSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    checkSvg.setAttribute('class', 'icon');
+    checkSvg.setAttribute('viewBox', '0 0 24 24');
+    checkSvg.setAttribute('aria-hidden', 'true');
+    const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+    poly.setAttribute('points', '20 6 9 17 4 12');
+    checkSvg.appendChild(poly);
+    return checkSvg;
+  }
+
+  // --- Custom Listbox 1: Thời lượng mục tiêu ---
+  let activeDurationIdx = 2;
+
+  function buildDurationListbox() {
+    durationListbox.replaceChildren();
+    DURATION_OPTIONS.forEach((opt, idx) => {
+      const li = document.createElement('li');
+      li.className = 'custom-select-option tabular';
+      li.id = `dur-opt-${opt.value}`;
+      li.setAttribute('role', 'option');
+      const selected = Number(durationHiddenInput.value) === opt.value;
+      li.setAttribute('aria-selected', selected ? 'true' : 'false');
+
+      const labelSpan = document.createElement('span');
+      labelSpan.textContent = opt.label;
+      li.appendChild(labelSpan);
+      if (selected) li.appendChild(createCheckIcon());
+
+      li.addEventListener('click', () => {
+        selectDurationOption(idx);
+        closeDurationListbox();
+        durationTrigger.focus();
+      });
+
+      durationListbox.appendChild(li);
+    });
+  }
+
+  function syncDurationSelectValue(seconds) {
+    durationHiddenInput.value = String(seconds);
+    const matchIdx = DURATION_OPTIONS.findIndex((o) => o.value === seconds);
+    if (matchIdx >= 0) {
+      activeDurationIdx = matchIdx;
+      durationSelectedText.textContent = DURATION_OPTIONS[matchIdx].label;
+    } else {
+      durationSelectedText.textContent = `${Math.round(seconds / 60)} phút`;
+    }
+    buildDurationListbox();
+  }
+
+  function highlightActiveDurationOption() {
+    const items = Array.from(durationListbox.children);
+    items.forEach((el, idx) => {
+      el.classList.toggle('is-active', idx === activeDurationIdx);
+      if (idx === activeDurationIdx) {
+        durationTrigger.setAttribute('aria-activedescendant', el.id);
+        el.scrollIntoView({ block: 'nearest' });
+      }
+    });
+  }
+
+  function openDurationListbox() {
+    closeThemeListbox();
+    buildDurationListbox();
+    durationListbox.hidden = false;
+    durationTrigger.setAttribute('aria-expanded', 'true');
+    highlightActiveDurationOption();
+  }
+
+  function closeDurationListbox() {
+    durationListbox.hidden = true;
+    durationTrigger.setAttribute('aria-expanded', 'false');
+    durationTrigger.removeAttribute('aria-activedescendant');
+  }
+
+  function selectDurationOption(idx) {
+    const chosen = DURATION_OPTIONS[idx];
+    if (!chosen) return;
+    activeDurationIdx = idx;
+    syncDurationSelectValue(chosen.value);
+    sendAction({ type: 'timer_target', targetSeconds: chosen.value });
+  }
+
+  durationTrigger.addEventListener('click', () => {
+    if (durationListbox.hidden) openDurationListbox();
+    else closeDurationListbox();
+  });
+
+  durationTrigger.addEventListener('keydown', (e) => {
+    if (durationListbox.hidden) {
+      if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) {
+        e.preventDefault();
+        openDurationListbox();
+      }
+      return;
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      activeDurationIdx = (activeDurationIdx + 1) % DURATION_OPTIONS.length;
+      highlightActiveDurationOption();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      activeDurationIdx =
+        (activeDurationIdx - 1 + DURATION_OPTIONS.length) % DURATION_OPTIONS.length;
+      highlightActiveDurationOption();
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      activeDurationIdx = 0;
+      highlightActiveDurationOption();
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      activeDurationIdx = DURATION_OPTIONS.length - 1;
+      highlightActiveDurationOption();
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      selectDurationOption(activeDurationIdx);
+      closeDurationListbox();
+    }
+  });
+
+  // --- Custom Listbox 2: Tông màu tấm nền (IPS / OLED / Light) ---
+  let activeThemeIdx = Math.max(
+    0,
+    THEME_OPTIONS.findIndex((o) => o.value === theme)
+  );
+
+  function buildThemeListbox() {
+    themeListbox.replaceChildren();
+    THEME_OPTIONS.forEach((opt, idx) => {
+      const li = document.createElement('li');
+      li.className = 'custom-select-option';
+      li.id = `theme-opt-${opt.value}`;
+      li.setAttribute('role', 'option');
+      const selected = theme === opt.value;
+      li.setAttribute('aria-selected', selected ? 'true' : 'false');
+
+      const labelSpan = document.createElement('span');
+      labelSpan.textContent = opt.label;
+      li.appendChild(labelSpan);
+      if (selected) li.appendChild(createCheckIcon());
+
+      li.addEventListener('click', () => {
+        theme = opt.value;
+        activeThemeIdx = idx;
+        applyLocalVisualPrefs();
+        closeThemeListbox();
+        themeTrigger.focus();
+      });
+
+      themeListbox.appendChild(li);
+    });
+  }
+
+  function syncThemeSelectUi() {
+    themeHiddenInput.value = theme;
+    const matchIdx = THEME_OPTIONS.findIndex((o) => o.value === theme);
+    if (matchIdx >= 0) {
+      activeThemeIdx = matchIdx;
+      themeSelectedText.textContent = THEME_OPTIONS[matchIdx].label;
+    }
+    buildThemeListbox();
+  }
+
+  function highlightActiveThemeOption() {
+    const items = Array.from(themeListbox.children);
+    items.forEach((el, idx) => {
+      el.classList.toggle('is-active', idx === activeThemeIdx);
+      if (idx === activeThemeIdx) {
+        themeTrigger.setAttribute('aria-activedescendant', el.id);
+        el.scrollIntoView({ block: 'nearest' });
+      }
+    });
+  }
+
+  function openThemeListbox() {
+    closeDurationListbox();
+    buildThemeListbox();
+    themeListbox.hidden = false;
+    themeTrigger.setAttribute('aria-expanded', 'true');
+    highlightActiveThemeOption();
+  }
+
+  function closeThemeListbox() {
+    themeListbox.hidden = true;
+    themeTrigger.setAttribute('aria-expanded', 'false');
+    themeTrigger.removeAttribute('aria-activedescendant');
+  }
+
+  themeTrigger.addEventListener('click', () => {
+    if (themeListbox.hidden) openThemeListbox();
+    else closeThemeListbox();
+  });
+
+  themeTrigger.addEventListener('keydown', (e) => {
+    if (themeListbox.hidden) {
+      if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) {
+        e.preventDefault();
+        openThemeListbox();
+      }
+      return;
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      activeThemeIdx = (activeThemeIdx + 1) % THEME_OPTIONS.length;
+      highlightActiveThemeOption();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      activeThemeIdx =
+        (activeThemeIdx - 1 + THEME_OPTIONS.length) % THEME_OPTIONS.length;
+      highlightActiveThemeOption();
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      const chosen = THEME_OPTIONS[activeThemeIdx];
+      if (chosen) {
+        theme = chosen.value;
+        applyLocalVisualPrefs();
+      }
+      closeThemeListbox();
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!durationListbox.hidden && !durationSelectRoot.contains(e.target)) {
+      closeDurationListbox();
+    }
+    if (!themeListbox.hidden && !themeSelectRoot.contains(e.target)) {
+      closeThemeListbox();
+    }
+  });
+
+  // Khởi động
+  applyLocalVisualPrefs();
+  syncFullscreenButtonState();
+  buildDurationListbox();
+  void checkSessionAndConnect();
+})();

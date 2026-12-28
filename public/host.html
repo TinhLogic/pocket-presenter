@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pocket Presenter — Điều phối trên macOS</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="host-page">
+    <header class="host-header">
+      <div>
+        <h1 class="host-brand">Pocket Presenter</h1>
+        <p class="host-sub">
+          Kết nối điện thoại và điều khiển Microsoft PowerPoint trên macOS
+        </p>
+      </div>
+      <a href="/" class="secondary-btn host-header-link">
+        Mở giao diện điều khiển
+      </a>
+    </header>
+
+    <div class="host-grid">
+      <section class="host-card" aria-labelledby="qrCardHeading">
+        <h2 class="host-card-title" id="qrCardHeading">Quét mã QR bằng điện thoại</h2>
+        <div class="qr-box">
+          <img id="hostQrImg" width="256" height="256" alt="Mã QR kết nối điện thoại" />
+          <div class="qr-locked-panel" id="hostQrLockedPanel" hidden role="status" aria-live="polite">
+            <svg class="icon qr-locked-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="4" y="11" width="16" height="10" rx="2"></rect>
+              <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+            </svg>
+            <strong class="qr-locked-title" id="hostQrLockedTitle">Mã QR đã được quét</strong>
+            <p class="setting-hint qr-locked-desc" id="hostQrLockedDesc">
+              Mã này đã khóa để tránh quét lại
+            </p>
+            <button type="button" class="secondary-btn" id="hostBtnShowOtpModal" hidden>
+              Hiện mã OTP
+            </button>
+            <button type="button" class="secondary-btn primary-action-btn" id="hostBtnCreateQr">
+              Tạo mã QR mới
+            </button>
+          </div>
+        </div>
+
+        <div class="setting-label-group host-net-label">
+          <span class="setting-label" id="netSelectLabel">Mạng kết nối</span>
+        </div>
+        <div class="custom-select host-net-select" id="netSelectRoot">
+          <input type="hidden" id="netHiddenInput" value="" />
+          <button
+            type="button"
+            class="custom-select-trigger"
+            id="netTrigger"
+            role="combobox"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+            aria-labelledby="netSelectLabel"
+            aria-controls="netListbox"
+          >
+            <span id="netSelectedText">Đang dò mạng…</span>
+            <svg class="icon custom-select-chevron" viewBox="0 0 24 24" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+          <ul
+            class="custom-select-listbox"
+            data-placement="down"
+            id="netListbox"
+            role="listbox"
+            aria-labelledby="netSelectLabel"
+            hidden
+          ></ul>
+        </div>
+
+        <div class="host-auth-actions" id="hostAuthActions">
+          <button type="button" class="secondary-btn" id="hostBtnRevokeSessions">
+            Ngắt phiên hiện tại
+          </button>
+        </div>
+      </section>
+
+      <section class="host-card" aria-labelledby="deckCardHeading">
+        <h2 class="host-card-title" id="deckCardHeading">Bài thuyết trình</h2>
+
+        <div class="host-kv-list host-deck-kv-list">
+          <div class="host-kv">
+            <span class="setting-hint">Trạng thái</span>
+            <strong id="hostSourceStatus">Đang kiểm tra…</strong>
+          </div>
+          <div class="host-kv">
+            <span class="setting-hint">Tệp đang mở</span>
+            <strong id="hostDeckName">—</strong>
+          </div>
+          <div class="host-kv">
+            <span class="setting-hint">Slide hiện tại</span>
+            <strong class="tabular" id="hostSlideProgress">0 / 0</strong>
+          </div>
+          <div class="host-kv">
+            <span class="setting-hint">Cáp USB (Android)</span>
+            <code class="host-code">npm run adb:reverse</code>
+          </div>
+        </div>
+
+        <div class="host-deck-actions">
+          <button
+            type="button"
+            class="secondary-btn primary-action-btn"
+            id="hostBtnStartFullscreen"
+          >
+            Trình chiếu toàn màn hình
+          </button>
+          <button
+            type="button"
+            class="secondary-btn"
+            id="hostBtnStartWindow"
+          >
+            Trình chiếu trong cửa sổ
+          </button>
+        </div>
+
+        <div class="dropzone" id="pptxDropzone" tabindex="0" role="button" aria-label="Chọn hoặc kéo thả tệp .pptx để đọc ghi chú và trình chiếu">
+          <p class="dropzone-title">
+            Kéo thả tệp .pptx vào đây hoặc bấm để chọn
+          </p>
+          <p class="setting-hint dropzone-hint" id="uploadStatusText">
+            Hoặc mở trực tiếp trong Microsoft PowerPoint để đồng bộ hai chiều
+          </p>
+          <input type="file" id="pptxFileInput" accept=".pptx" hidden />
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Modal hiển thị mã OTP ở giữa màn hình khi điện thoại quét QR yêu cầu OTP -->
+  <div class="host-otp-modal-backdrop" id="hostOtpModalBackdrop" hidden>
+    <div
+      class="host-otp-modal"
+      id="hostOtpModal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="hostOtpModalTitle"
+      aria-describedby="hostOtpModalDesc"
+    >
+      <div class="host-otp-modal-header">
+        <h2 class="host-otp-modal-title" id="hostOtpModalTitle">
+          Mã OTP kết nối
+        </h2>
+        <button
+          type="button"
+          class="icon-btn"
+          id="hostModalBtnCloseIcon"
+          aria-label="Đóng"
+        >
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <p class="setting-hint host-otp-modal-desc" id="hostOtpModalDesc">
+        Nhập 6 số dưới đây trên điện thoại vừa quét mã QR
+      </p>
+      <div class="host-otp-modal-box">
+        <strong class="tabular host-otp-modal-code" id="hostOtpModalCode" aria-live="polite">
+          ------
+        </strong>
+        <span class="setting-hint tabular" id="hostOtpModalCountdown">
+          Hết hạn sau 05:00
+        </span>
+      </div>
+      <div class="host-otp-modal-actions">
+        <button type="button" class="secondary-btn primary-action-btn" id="hostModalBtnClose">
+          Đóng
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/host.js" defer></script>
+</body>
+</html>
