@@ -718,6 +718,20 @@
     }
   }
 
+  function isVirtualKeyboardOpen() {
+    const viewport = window.visualViewport;
+    return Boolean(viewport) && viewport.height * viewport.scale < window.innerHeight - 120;
+  }
+
+  // iOS/Android chỉ bật bàn phím khi focus nằm trong thao tác chạm. Ô đã được focus tự động
+  // từ trước thì focus() lần nữa không có tác dụng, nên phải blur trước.
+  function openOtpKeyboard() {
+    if (document.activeElement === pinInput && !isVirtualKeyboardOpen()) {
+      pinInput.blur();
+    }
+    focusOtpInput();
+  }
+
   function renderAuthGate(info, keepError = false) {
     if (!keepError) {
       pinErrorText.hidden = true;
@@ -726,7 +740,8 @@
     if (info.qrScanned) {
       pinDialogTitle.textContent = 'Nhập mã OTP';
       pinDialogDesc.textContent =
-        'Nhập mã OTP 6 số hiển thị trên máy Mac để hoàn tất';
+        'Nhập mã OTP 6 số hiển thị trên máy Mac để hoàn tất' +
+        (navigator.maxTouchPoints > 0 ? '. Chạm vào màn hình để mở bàn phím' : '');
       pinInput.hidden = false;
       btnSubmitPin.hidden = false;
       btnRequestOtpDisplay.hidden = false;
@@ -747,15 +762,8 @@
   }
 
   pinOverlay.addEventListener('click', (e) => {
-    if (
-      !pinInput.hidden &&
-      (e.target === pinOverlay ||
-        e.target === pinForm ||
-        e.target === pinDialogTitle ||
-        e.target === pinDialogDesc)
-    ) {
-      focusOtpInput();
-    }
+    if (pinInput.hidden || e.target.closest('button, input')) return;
+    openOtpKeyboard();
   });
 
   btnRequestOtpDisplay.addEventListener('click', async () => {
