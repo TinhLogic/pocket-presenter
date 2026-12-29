@@ -14,6 +14,7 @@ build app:
 	mkdir -p "$(OUTPUT_DIR)"
 	rm -rf "$(OUTPUT_DIR)/$(APP_NAME)"
 	cp -R "$(BUNDLE_DIR)/macos/$(APP_NAME)" "$(OUTPUT_DIR)/$(APP_NAME)"
+	codesign --force --deep --sign - "$(OUTPUT_DIR)/$(APP_NAME)"
 	@echo "✅ Đã xuất ứng dụng tại: $(OUTPUT_DIR)/$(APP_NAME)"
 
 dmg:
@@ -21,6 +22,7 @@ dmg:
 	mkdir -p "$(OUTPUT_DIR)"
 	rm -rf "$(OUTPUT_DIR)/$(APP_NAME)" "$(OUTPUT_DIR)"/*.dmg
 	cp -R "$(BUNDLE_DIR)/macos/$(APP_NAME)" "$(OUTPUT_DIR)/$(APP_NAME)"
+	codesign --force --deep --sign - "$(OUTPUT_DIR)/$(APP_NAME)"
 	cp -f "$(BUNDLE_DIR)/dmg/"*.dmg "$(OUTPUT_DIR)/"
 	@echo "✅ Đã xuất ứng dụng & bộ cài .dmg tại: $(OUTPUT_DIR)/"
 
