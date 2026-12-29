@@ -106,7 +106,7 @@
       if (currentPairingStatus === 'qr_claimed') {
         hostQrLockedTitle.textContent = 'Đã quét QR — chờ nhập OTP';
         hostQrLockedDesc.textContent =
-          'Nhập mã OTP hiển thị trên máy Mac để hoàn tất kết nối';
+          'Nhập mã OTP hiển thị trên máy tính để hoàn tất kết nối';
       } else {
         hostQrLockedTitle.textContent = 'Đã kết nối phiên hiện tại';
         hostQrLockedDesc.textContent =

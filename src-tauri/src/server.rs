@@ -715,14 +715,14 @@ async fn handle_root(
                 ConsumeQrOutcome::AlreadyUsed => qr_rejected_html_response(
                     StatusCode::GONE,
                     "Mã QR đã được quét kết nối",
-                    "Mã QR chỉ dùng một lần và đã có thiết bị quét trước đó. Bấm Tạo mã QR mới trên máy Mac nếu cần kết nối lại",
+                    "Mã QR chỉ dùng một lần và đã có thiết bị quét trước đó. Bấm Tạo mã QR mới trên máy tính nếu cần kết nối lại",
                 ),
                 ConsumeQrOutcome::Expired => {
                     state.notify_host_auth_updated(false).await;
                     qr_rejected_html_response(
                         StatusCode::GONE,
                         "Mã QR đã hết hạn",
-                        "Mã QR này đã hết hiệu lực và máy Mac vừa tạo mã mới. Quét lại mã QR mới để tiếp tục",
+                        "Mã QR này đã hết hiệu lực và máy tính vừa tạo mã mới. Quét lại mã QR mới để tiếp tục",
                     )
                 }
                 ConsumeQrOutcome::Locked {
@@ -744,7 +744,7 @@ async fn handle_root(
                 ConsumeQrOutcome::Invalid => qr_rejected_html_response(
                     StatusCode::FORBIDDEN,
                     "Mã QR không hợp lệ",
-                    "Liên kết QR không khớp với phiên hiện tại hoặc đã bị thay thế trên máy Mac",
+                    "Liên kết QR không khớp với phiên hiện tại hoặc đã bị thay thế trên máy tính",
                 ),
             };
         }
@@ -866,7 +866,7 @@ async fn handle_request_otp_display(
         return json_response(
             StatusCode::FORBIDDEN,
             json!({
-                "error": "Quét mã QR trên máy Mac trước khi yêu cầu hiển thị OTP",
+                "error": "Quét mã QR trên máy tính trước khi yêu cầu hiển thị OTP",
                 "qrRequired": true,
             }),
         );
@@ -961,7 +961,7 @@ async fn handle_api_auth(
         VerifyOtpOutcome::QrRequired => json_response(
             StatusCode::FORBIDDEN,
             json!({
-                "error": "Quét mã QR trên máy Mac trước khi nhập OTP",
+                "error": "Quét mã QR trên máy tính trước khi nhập OTP",
                 "qrRequired": true,
             }),
         ),
@@ -976,21 +976,21 @@ async fn handle_api_auth(
         VerifyOtpOutcome::PairLocked => json_response(
             StatusCode::UNAUTHORIZED,
             json!({
-                "error": "Phiên QR + OTP này đã khóa — tạo mã QR mới trên máy Mac",
+                "error": "Phiên QR + OTP này đã khóa — tạo mã QR mới trên máy tính",
                 "pairLocked": true,
             }),
         ),
         VerifyOtpOutcome::Expired => json_response(
             StatusCode::UNAUTHORIZED,
             json!({
-                "error": "Mã QR & OTP đã hết hạn — quét lại mã mới trên máy Mac",
+                "error": "Mã QR & OTP đã hết hạn — quét lại mã mới trên máy tính",
                 "otpExpired": true,
             }),
         ),
         VerifyOtpOutcome::RotatedAfterFailures => json_response(
             StatusCode::UNAUTHORIZED,
             json!({
-                "error": "OTP đã hủy do nhập sai nhiều lần — quét mã QR mới trên máy Mac",
+                "error": "OTP đã hủy do nhập sai nhiều lần — quét mã QR mới trên máy tính",
                 "otpRotated": true,
             }),
         ),
@@ -1008,7 +1008,7 @@ async fn handle_host_page(ConnectInfo(peer): ConnectInfo<SocketAddr>) -> Respons
     if !is_loopback_addr(peer) {
         return json_response(
             StatusCode::FORBIDDEN,
-            json!({ "error": "Trang điều phối Host chỉ cho phép mở trực tiếp trên máy Mac" }),
+            json!({ "error": "Trang điều phối Host chỉ cho phép mở trực tiếp trên máy tính" }),
         );
     }
     static_asset_response(ASSET_HOST_HTML, "text/html; charset=utf-8")
@@ -1028,7 +1028,7 @@ async fn handle_host_info(
     if !is_loopback_addr(peer) {
         return json_response(
             StatusCode::FORBIDDEN,
-            json!({ "error": "Trang điều phối Host chỉ cho phép mở trực tiếp trên máy Mac" }),
+            json!({ "error": "Trang điều phối Host chỉ cho phép mở trực tiếp trên máy tính" }),
         );
     }
 

@@ -11,7 +11,7 @@ Giao diện điều phối trên Desktop giữ tông tối chuyên dụng (**Liq
 - **Ứng dụng Desktop độc lập (macOS Menu Bar & Windows System Tray)**: Nhấp đúp mở `Pocket Presenter` là tự khởi chạy máy chủ LAN (mặc định cổng `4321`, tự chọn cổng trống nếu bận) lẫn cửa sổ điều phối. Đóng cửa sổ chính chỉ ẩn xuống **Menu Bar** (macOS) hoặc **System Tray** (Windows) để không làm đứt kết nối khi đang thuyết trình; có thể mở lại bảng điều phối, tạo mã QR mới, tạm dừng/bật lại server hoặc thoát hẳn bất cứ lúc nào.
 - **Xác thực 2 lớp (QR dùng 1 lần + OTP 6 số)**:
   - Mã QR tự khóa ngay sau lượt quét đầu tiên (`410 Gone` với mọi thiết bị quét lại).
-  - Sau khi quét QR hợp lệ, máy Mac bật Modal hiển thị **OTP 6 số** (hiệu lực 5 phút, giới hạn 5 lần thử sai/IP khóa 60 giây, tối đa 10 lần sai tự xoay cặp QR + OTP mới).
+  - Sau khi quét QR hợp lệ, máy tính bật Modal hiển thị **OTP 6 số** (hiệu lực 5 phút, giới hạn 5 lần thử sai/IP khóa 60 giây, tối đa 10 lần sai tự xoay cặp QR + OTP mới).
   - Đảm bảo **chỉ duy nhất 1 phiên thiết bị hoạt động** tại một thời điểm (hạn 12 giờ, cookie `HttpOnly; SameSite=Strict`, kiểm tra Origin WebSocket chống CSWSH).
 - **Đồng bộ hai chiều với Microsoft PowerPoint (macOS & Windows)**: Giao tiếp trực tiếp qua AppleEvents gốc (`osascript`) trên macOS và COM Automation (`PowerPoint.Application`) trên Windows nên vẫn chuyển slide mượt mà ngay cả khi cửa sổ PowerPoint không được focus (khi đang họp Zoom / Google Meet), đồng thời tự nhảy lời nhắc trên điện thoại/iPad nếu bạn bấm chuyển slide trực tiếp trên máy tính.
 - **Hỗ trợ nạp tệp `.pptx` độc lập**: Kéo thả trực tiếp tệp `.pptx` vào app để đọc tiêu đề, nội dung chính, ghi chú diễn giả và ảnh xem trước SVG ngay cả khi chưa mở PowerPoint — hoặc bấm **Mở & trình chiếu toàn màn hình** từ app.
@@ -95,7 +95,7 @@ make clean   # Xóa thư mục output/ và cache build trong src-tauri/target/
 1. Tại mục **Mạng kết nối** trên app máy tính, chọn đúng mạng mà thiết bị đang dùng chung (như **Wi-Fi / LAN chính**, **Hotspot / USB macOS**, **Hotspot Windows**, hoặc **Hotspot USB (iPhone / iPad)**).
 2. Dùng camera mặc định trên iPhone, iPad Gen 11 hoặc Android quét **mã QR** trên màn hình máy tính rồi mở liên kết.
 3. Ngay khi quét xong, màn hình máy tính sẽ bật hộp thoại hiển thị **mã OTP 6 số** (hiệu lực 5 phút). Nhập 6 số này trên điện thoại / iPad và bấm **Kết nối**.
-   - Nếu lỡ đóng hộp thoại OTP, bấm **Hiện lại OTP trên máy Mac** ngay trên màn hình thiết bị hoặc nút **Hiện mã OTP** trên app máy tính.
+   - Nếu lỡ đóng hộp thoại OTP, bấm **Hiện lại OTP trên máy tính** ngay trên màn hình thiết bị hoặc nút **Hiện mã OTP** trên app máy tính.
    - Để ngắt thiết bị hiện tại và ghép nối lại máy khác, bấm **Ngắt phiên hiện tại** / **Tạo mã QR mới** (hoặc chọn **Tạo mã QR mới** từ icon trên **Menu Bar** / **System Tray**).
 
 ### Bước 3: Điều khiển trên điện thoại / iPad khi thuyết trình

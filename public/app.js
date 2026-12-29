@@ -464,7 +464,7 @@
       );
     } else if (state.source === 'pptx-file') {
       renderBanner(
-        'Đang mở tệp độc lập (chưa chiếu trên Mac)',
+        'Đang mở tệp độc lập (chưa chiếu trên máy tính)',
         'warn',
         state.canLaunchPowerPoint ? 'Trình chiếu' : '',
         state.canLaunchPowerPoint
@@ -482,7 +482,7 @@
       );
     } else if (state.source === 'empty' || !hasSlides) {
       renderBanner(
-        'Chưa có bài thuyết trình — mở tệp .pptx trên Mac để bắt đầu',
+        'Chưa có bài thuyết trình — mở tệp .pptx trên máy tính để bắt đầu',
         'warn'
       );
     } else {
@@ -524,7 +524,7 @@
       nextPreviewImg.hidden = true;
       nextPreviewImg.removeAttribute('src');
       nextPreviewEnd.hidden = true;
-      nextCueCaption.textContent = 'Mở tệp .pptx trên máy Mac';
+      nextCueCaption.textContent = 'Mở tệp .pptx trên máy tính';
     } else {
       curPreviewBadge.textContent = `Slide ${currentIdx}`;
       curPreviewImg.hidden = false;
@@ -576,7 +576,7 @@
         heading.className = 'notes-fallback-caption';
         if (!hasSlides) {
           heading.textContent =
-            'Mở tệp trong PowerPoint hoặc kéo thả tệp .pptx trên máy Mac để xem ghi chú';
+            'Mở tệp trong PowerPoint hoặc kéo thả tệp .pptx trên máy tính để xem ghi chú';
         } else {
           heading.textContent =
             curSlide.bodyLines && curSlide.bodyLines.length > 0
@@ -740,7 +740,7 @@
     if (info.qrScanned) {
       pinDialogTitle.textContent = 'Nhập mã OTP';
       pinDialogDesc.textContent =
-        'Nhập mã OTP 6 số hiển thị trên máy Mac để hoàn tất' +
+        'Nhập mã OTP 6 số hiển thị trên máy tính để hoàn tất' +
         (navigator.maxTouchPoints > 0 ? '. Chạm vào màn hình để mở bàn phím' : '');
       pinInput.hidden = false;
       btnSubmitPin.hidden = false;
@@ -752,8 +752,8 @@
     } else {
       pinDialogTitle.textContent = 'Quét mã QR để kết nối';
       pinDialogDesc.textContent = info.networkMismatch
-        ? 'Thiết bị vừa đổi IP/mạng sau khi quét QR — tạo và quét lại mã QR mới trên máy Mac'
-        : 'Mở camera quét mã QR trên máy Mac, sau đó nhập mã OTP';
+        ? 'Thiết bị vừa đổi IP/mạng sau khi quét QR — tạo và quét lại mã QR mới trên máy tính'
+        : 'Mở camera quét mã QR trên máy tính, sau đó nhập mã OTP';
       pinInput.hidden = true;
       btnSubmitPin.hidden = true;
       btnRequestOtpDisplay.hidden = true;
@@ -775,7 +775,7 @@
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        pinErrorText.textContent = err.error || 'Cần quét lại mã QR mới trên máy Mac';
+        pinErrorText.textContent = err.error || 'Cần quét lại mã QR mới trên máy tính';
         pinErrorText.hidden = false;
         if (err.qrRequired) {
           renderAuthGate({ qrScanned: false }, true);
@@ -802,7 +802,7 @@
       connectWebSocket();
     } catch {
       connDot.dataset.state = 'offline';
-      renderBanner('Đang kết nối lại tới máy Mac…', 'danger');
+      renderBanner('Đang kết nối lại tới máy tính…', 'danger');
       reconnectTimer = window.setTimeout(() => {
         void checkSessionAndConnect();
       }, 2000);
@@ -877,7 +877,7 @@
         pinInput.select();
       }
     } catch {
-      pinErrorText.textContent = 'Không kết nối được tới máy Mac';
+      pinErrorText.textContent = 'Không kết nối được tới máy tính';
       pinErrorText.hidden = false;
     } finally {
       if (!otpLockTimer) {
