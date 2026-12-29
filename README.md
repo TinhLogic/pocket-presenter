@@ -144,7 +144,9 @@ pocket-presenter/
 │   ├── index.html / app.js         # Giao diện điều khiển & nhắc bài trên điện thoại / iPad
 │   ├── styles.css                  # Hệ thống theme IPS / OLED / Light, Desktop & tablet layout
 │   ├── icon.svg                    # Icon vector cho trình duyệt & PWA
+│   ├── favicon-32x32.png           # Favicon PNG cỡ 32×32 cho tab trình duyệt
 │   ├── apple-touch-icon.png        # Icon màn hình chính iOS / iPadOS (180×180)
+│   ├── icon-192.png / icon-512.png # Bộ icon PWA cho Android (any & maskable)
 │   ├── manifest.webmanifest        # Cấu hình Standalone PWA
 │   └── keepawake.mp4               # Video câm 1.5 KB giữ sáng màn hình qua HTTP LAN
 ├── samples/                        # Tệp .pptx mẫu để thử nghiệm nhanh
@@ -153,7 +155,7 @@ pocket-presenter/
     ├── tauri.macos.conf.json       # Cấu hình cửa sổ Liquid Glass / Overlay dành riêng cho macOS
     ├── tauri.windows.conf.json     # Cấu hình cửa sổ nền tối dành riêng cho Windows 10/11
     ├── Info.plist                  # Mô tả quyền Automation (PowerPoint) & Local Network (macOS)
-    ├── icons/                      # Bộ icon .icns, .ico, PNG và tray-template.png
+    ├── icons/                      # Bộ icon .icns, .ico, PNG, tray-template.png & tray-windows.png
     ├── src/
     │   ├── lib.rs                  # Khởi tạo Tauri App, Tray/Menu Bar icon & vòng đời server
     │   ├── server.rs               # Máy chủ HTTP/WebSocket Axum & phục vụ tài nguyên tĩnh

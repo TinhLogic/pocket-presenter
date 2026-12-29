@@ -148,7 +148,9 @@ pocket-presenter/
 │   ├── index.html / app.js         # Remote control & speaker notes UI for phone / iPad
 │   ├── styles.css                  # IPS / OLED / Light themes, desktop & tablet layouts
 │   ├── icon.svg                    # Vector icon for browsers & PWA
+│   ├── favicon-32x32.png           # 32×32 PNG favicon for browser tabs
 │   ├── apple-touch-icon.png        # iOS / iPadOS home screen icon (180×180)
+│   ├── icon-192.png / icon-512.png # Android PWA icon set (any & maskable)
 │   ├── manifest.webmanifest        # Standalone PWA settings
 │   └── keepawake.mp4               # Silent 1.5 KB video that keeps the screen on over LAN HTTP
 ├── samples/                        # Sample .pptx file for quick testing
@@ -157,7 +159,7 @@ pocket-presenter/
     ├── tauri.macos.conf.json       # macOS-only Liquid Glass / Overlay window config
     ├── tauri.windows.conf.json     # Windows 10/11-only dark window config
     ├── Info.plist                  # Automation (PowerPoint) & Local Network permission text (macOS)
-    ├── icons/                      # .icns, .ico, PNG icons and tray-template.png
+    ├── icons/                      # .icns, .ico, PNG icons, tray-template.png & tray-windows.png
     ├── src/
     │   ├── lib.rs                  # Tauri app setup, tray / menu bar icon & server lifecycle
     │   ├── server.rs               # Axum HTTP/WebSocket server & static assets
