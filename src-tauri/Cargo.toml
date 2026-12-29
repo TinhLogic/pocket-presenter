@@ -29,6 +29,7 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 regex = "1"
 roxmltree = "0.21"
 get_if_addrs = "0.5"
+sys-locale = "0.3"
 urlencoding = "2.1"
 
 [dev-dependencies]

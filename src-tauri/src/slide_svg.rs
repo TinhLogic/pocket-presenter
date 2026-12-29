@@ -1,3 +1,4 @@
+use crate::i18n::Lang;
 use crate::types::SlideData;
 
 fn escape_xml(text: &str) -> String {
@@ -67,7 +68,12 @@ fn wrap_text_lines(text: &str, max_chars_per_line: usize, max_lines: usize) -> V
     lines
 }
 
-pub fn render_slide_preview_svg(slide: &SlideData, total_slides: usize, deck_name: &str) -> String {
+pub fn render_slide_preview_svg(
+    slide: &SlideData,
+    total_slides: usize,
+    deck_name: &str,
+    lang: Lang,
+) -> String {
     let title_lines = wrap_text_lines(&slide.title, 34, 2);
     let bullets: Vec<&String> = slide.body_lines.iter().take(4).collect();
 
@@ -109,9 +115,9 @@ pub fn render_slide_preview_svg(slide: &SlideData, total_slides: usize, deck_nam
 
     if body_chunks.is_empty() {
         let note_hint = if !slide.notes.trim().is_empty() {
-            "Slide có ghi chú diễn giả"
+            lang.slide_has_notes()
         } else {
-            "Slide không có văn bản phụ"
+            lang.slide_no_text()
         };
         body_chunks.push(format!(
             r##"<text x="64" y="{}" fill="#6E7785" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="24">{}</text>"##,

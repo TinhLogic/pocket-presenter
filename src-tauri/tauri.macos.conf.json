@@ -28,5 +28,13 @@
         }
       }
     ]
+  },
+  "bundle": {
+    "macOS": {
+      "files": {
+        "Resources/en.lproj/InfoPlist.strings": "macos/en.lproj/InfoPlist.strings",
+        "Resources/vi.lproj/InfoPlist.strings": "macos/vi.lproj/InfoPlist.strings"
+      }
+    }
   }
 }

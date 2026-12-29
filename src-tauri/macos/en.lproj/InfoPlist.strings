@@ -1,0 +1,2 @@
+"NSAppleEventsUsageDescription" = "Pocket Presenter needs to control Microsoft PowerPoint to keep slides and speaker notes in sync both ways.";
+"NSLocalNetworkUsageDescription" = "Pocket Presenter opens a local network connection so your phone or iPad can scan the QR code and control slides wirelessly.";

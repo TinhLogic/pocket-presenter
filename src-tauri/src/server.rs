@@ -2,6 +2,7 @@ use crate::auth::{
     now_unix_ms, AuthConfig, AuthManager, AuthSnapshot, ConsumeQrOutcome, PairingStatus,
     VerifyOtpOutcome,
 };
+use crate::i18n::Lang;
 use crate::network::{discover_network_endpoints, NetworkEndpoint};
 use crate::powerpoint_bridge::MacPowerPointBridge;
 use crate::pptx_parser::parse_pptx_bytes;
@@ -34,7 +35,7 @@ use std::{
     path::PathBuf,
     sync::{
         atomic::{AtomicBool, AtomicU64, Ordering},
-        Arc,
+        Arc, RwLock,
     },
     time::Duration,
 };
@@ -49,10 +50,11 @@ const QR_CHALLENGE_COOKIE_NAME: &str = "pp_qr_challenge";
 const MAX_UPLOAD_BYTES: usize = 80 * 1024 * 1024;
 
 // Nhúng toàn bộ giao diện tĩnh public/* và bài mẫu .pptx thẳng vào file binary Rust
-const ASSET_INDEX_HTML: &[u8] = include_bytes!("../../public/index.html");
-const ASSET_HOST_HTML: &[u8] = include_bytes!("../../public/host.html");
+const ASSET_INDEX_HTML: &str = include_str!("../../public/index.html");
+const ASSET_HOST_HTML: &str = include_str!("../../public/host.html");
 const ASSET_STYLES_CSS: &[u8] = include_bytes!("../../public/styles.css");
 const ASSET_APP_JS: &[u8] = include_bytes!("../../public/app.js");
+const ASSET_I18N_JS: &[u8] = include_bytes!("../../public/i18n.js");
 const ASSET_HOST_JS: &[u8] = include_bytes!("../../public/host.js");
 const ASSET_MANIFEST: &[u8] = include_bytes!("../../public/manifest.webmanifest");
 const ASSET_ICON_SVG: &[u8] = include_bytes!("../../public/icon.svg");
@@ -70,6 +72,9 @@ pub struct ServerOptions {
     pub cache_dir: PathBuf,
     pub clock_fn: Option<Arc<dyn Fn() -> u64 + Send + Sync>>,
     pub on_quit_requested: Option<Arc<dyn Fn() + Send + Sync>>,
+    /// Ngôn ngữ của app trên máy tính; thiết bị điều khiển tự theo `Accept-Language` của nó.
+    pub language: Lang,
+    pub on_language_changed: Option<Arc<dyn Fn(Lang) + Send + Sync>>,
 }
 
 impl Default for ServerOptions {
@@ -82,6 +87,8 @@ impl Default for ServerOptions {
             cache_dir,
             clock_fn: None,
             on_quit_requested: None,
+            language: Lang::default(),
+            on_language_changed: None,
         }
     }
 }
@@ -134,7 +141,7 @@ const MAX_SLIDE_VISUAL_CACHE_BYTES: usize = 64 * 1024 * 1024;
 struct SlideVisualCache {
     deck_id: String,
     bytes: usize,
-    slides: HashMap<usize, Option<Bytes>>,
+    slides: HashMap<(usize, Lang), Option<Bytes>>,
 }
 
 enum WsOut {
@@ -156,19 +163,33 @@ pub struct AppState {
     device_sockets: Mutex<HashMap<u64, mpsc::UnboundedSender<WsOut>>>,
     clock_fn: Arc<dyn Fn() -> u64 + Send + Sync>,
     on_quit_requested: Option<Arc<dyn Fn() + Send + Sync>>,
+    host_language: RwLock<Lang>,
+    on_language_changed: Option<Arc<dyn Fn(Lang) + Send + Sync>>,
 }
 
 impl AppState {
+    fn host_lang(&self) -> Lang {
+        *self.host_language.read().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Ngôn ngữ của thiết bị gửi request, mặc định theo app trên máy tính.
+    fn request_lang(&self, headers: &HeaderMap) -> Lang {
+        let accept = headers
+            .get(header::ACCEPT_LANGUAGE)
+            .and_then(|v| v.to_str().ok());
+        Lang::from_accept_language(accept, self.host_lang())
+    }
+
     fn now_ms(&self) -> u64 {
         (self.clock_fn)()
     }
 
     /// Dựng slide từ tệp .pptx gốc (có cache). Trả `None` khi không có tệp hoặc không dựng được.
-    async fn slide_visual(&self, deck_id: &str, slide_idx: usize) -> Option<Bytes> {
+    async fn slide_visual(&self, deck_id: &str, slide_idx: usize, lang: Lang) -> Option<Bytes> {
         {
             let cache = self.slide_visuals.lock().await;
             if cache.deck_id == deck_id {
-                if let Some(hit) = cache.slides.get(&slide_idx) {
+                if let Some(hit) = cache.slides.get(&(slide_idx, lang)) {
                     return hit.clone();
                 }
             }
@@ -186,7 +207,7 @@ impl AppState {
         };
         let svg = tokio::task::spawn_blocking(move || {
             let file = std::fs::File::open(source_path).ok()?;
-            render_pptx_slide_svg(std::io::BufReader::new(file), slide_idx)
+            render_pptx_slide_svg(std::io::BufReader::new(file), slide_idx, lang)
         })
         .await
         .ok()
@@ -202,7 +223,7 @@ impl AppState {
             };
         }
         cache.bytes += added;
-        cache.slides.insert(slide_idx, svg.clone());
+        cache.slides.insert((slide_idx, lang), svg.clone());
         svg
     }
 
@@ -647,10 +668,17 @@ fn json_response(status: StatusCode, value: serde_json::Value) -> Response {
     res
 }
 
-fn qr_rejected_html_response(status: StatusCode, title: &str, description: &str) -> Response {
+fn qr_rejected_html_response(
+    status: StatusCode,
+    lang: Lang,
+    title: &str,
+    description: &str,
+) -> Response {
+    let lang_code = lang.as_str();
+    let open_otp = lang.qr_open_otp();
     let html = format!(
         r#"<!DOCTYPE html>
-<html lang="vi" data-theme="dark">
+<html lang="{lang_code}" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -663,7 +691,7 @@ fn qr_rejected_html_response(status: StatusCode, title: &str, description: &str)
       <h1 class="pin-title">{title}</h1>
       <p class="pin-desc">{description}</p>
       <a href="/" class="ctrl-btn ctrl-btn-next pin-submit-btn" style="text-decoration:none">
-        Mở màn hình nhập OTP
+        {open_otp}
       </a>
     </div>
   </div>
@@ -688,6 +716,25 @@ fn static_asset_response(bytes: &'static [u8], content_type: &'static str) -> Re
     headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
     headers.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    res
+}
+
+/// Trang HTML gốc viết bằng tiếng Việt; `i18n.js` dịch theo thuộc tính `lang` gắn tại đây.
+fn html_page_response(html: &'static str, lang: Lang) -> Response {
+    let body = html.replacen(
+        r#"<html lang="vi""#,
+        &format!(r#"<html lang="{}""#, lang.as_str()),
+        1,
+    );
+    let mut res = (StatusCode::OK, body).into_response();
+    let headers = res.headers_mut();
+    insert_security_headers(headers);
+    headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("text/html; charset=utf-8"),
+    );
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    headers.insert(header::VARY, HeaderValue::from_static("Accept-Language"));
     res
 }
 
@@ -726,8 +773,10 @@ async fn handle_root(
     State(state): State<Arc<AppState>>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
     method: Method,
+    headers: HeaderMap,
     Query(query): Query<RootQuery>,
 ) -> Response {
+    let lang = state.request_lang(&headers);
     if let Some(auth_token) = query.auth {
         if method == Method::HEAD {
             let used = {
@@ -772,15 +821,17 @@ async fn handle_root(
                 }
                 ConsumeQrOutcome::AlreadyUsed => qr_rejected_html_response(
                     StatusCode::GONE,
-                    "Mã QR đã được quét kết nối",
-                    "Mã QR chỉ dùng một lần và đã có thiết bị quét trước đó. Bấm Tạo mã QR mới trên máy tính nếu cần kết nối lại",
+                    lang,
+                    lang.qr_used_title(),
+                    lang.qr_used_desc(),
                 ),
                 ConsumeQrOutcome::Expired => {
                     state.notify_host_auth_updated(false).await;
                     qr_rejected_html_response(
                         StatusCode::GONE,
-                        "Mã QR đã hết hạn",
-                        "Mã QR này đã hết hiệu lực và máy tính vừa tạo mã mới. Quét lại mã QR mới để tiếp tục",
+                        lang,
+                        lang.qr_expired_title(),
+                        lang.qr_expired_desc(),
                     )
                 }
                 ConsumeQrOutcome::Locked {
@@ -788,11 +839,9 @@ async fn handle_root(
                 } => {
                     let mut res = qr_rejected_html_response(
                         StatusCode::TOO_MANY_REQUESTS,
-                        "Tạm khóa truy cập QR",
-                        &format!(
-                            "Quá nhiều lượt thử mã QR không hợp lệ — thử lại sau {} giây",
-                            retry_after_seconds
-                        ),
+                        lang,
+                        lang.qr_locked_title(),
+                        &lang.qr_locked_desc(retry_after_seconds),
                     );
                     if let Ok(hv) = HeaderValue::from_str(&retry_after_seconds.to_string()) {
                         res.headers_mut().insert(header::RETRY_AFTER, hv);
@@ -801,14 +850,15 @@ async fn handle_root(
                 }
                 ConsumeQrOutcome::Invalid => qr_rejected_html_response(
                     StatusCode::FORBIDDEN,
-                    "Mã QR không hợp lệ",
-                    "Liên kết QR không khớp với phiên hiện tại hoặc đã bị thay thế trên máy tính",
+                    lang,
+                    lang.qr_invalid_title(),
+                    lang.qr_invalid_desc(),
                 ),
             };
         }
     }
 
-    static_asset_response(ASSET_INDEX_HTML, "text/html; charset=utf-8")
+    html_page_response(ASSET_INDEX_HTML, lang)
 }
 
 async fn handle_keepawake_mp4(headers: HeaderMap) -> Response {
@@ -924,7 +974,7 @@ async fn handle_request_otp_display(
         return json_response(
             StatusCode::FORBIDDEN,
             json!({
-                "error": "Quét mã QR trên máy tính trước khi yêu cầu hiển thị OTP",
+                "error": state.request_lang(&headers).err_scan_before_showing_otp(),
                 "qrRequired": true,
             }),
         );
@@ -945,16 +995,17 @@ async fn handle_api_auth(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
+    let lang = state.request_lang(&headers);
     if body.len() > 4096 {
         return json_response(
             StatusCode::BAD_REQUEST,
-            json!({ "error": "Dữ liệu không hợp lệ" }),
+            json!({ "error": lang.err_invalid_data() }),
         );
     }
     let Ok(parsed) = serde_json::from_slice::<AuthRequestBody>(&body) else {
         return json_response(
             StatusCode::BAD_REQUEST,
-            json!({ "error": "Dữ liệu không hợp lệ" }),
+            json!({ "error": lang.err_invalid_data() }),
         );
     };
     let submitted = parsed
@@ -968,7 +1019,7 @@ async fn handle_api_auth(
     if enabled && submitted.is_empty() {
         return json_response(
             StatusCode::BAD_REQUEST,
-            json!({ "error": "Vui lòng nhập mã OTP" }),
+            json!({ "error": lang.err_enter_otp() }),
         );
     }
 
@@ -1007,7 +1058,7 @@ async fn handle_api_auth(
             let mut res = json_response(
                 StatusCode::TOO_MANY_REQUESTS,
                 json!({
-                    "error": format!("Quá số lần thử — thử lại sau {} giây", retry_after_seconds),
+                    "error": lang.err_too_many_attempts(retry_after_seconds),
                     "retryAfterSeconds": retry_after_seconds,
                 }),
             );
@@ -1019,14 +1070,14 @@ async fn handle_api_auth(
         VerifyOtpOutcome::QrRequired => json_response(
             StatusCode::FORBIDDEN,
             json!({
-                "error": "Quét mã QR trên máy tính trước khi nhập OTP",
+                "error": lang.err_scan_before_otp(),
                 "qrRequired": true,
             }),
         ),
         VerifyOtpOutcome::NetworkMismatch => json_response(
             StatusCode::FORBIDDEN,
             json!({
-                "error": "OTP phải nhập trên đúng thiết bị và mạng đã quét mã QR",
+                "error": lang.err_network_mismatch(),
                 "qrRequired": true,
                 "networkMismatch": true,
             }),
@@ -1034,42 +1085,46 @@ async fn handle_api_auth(
         VerifyOtpOutcome::PairLocked => json_response(
             StatusCode::UNAUTHORIZED,
             json!({
-                "error": "Phiên QR + OTP này đã khóa — tạo mã QR mới trên máy tính",
+                "error": lang.err_pair_locked(),
                 "pairLocked": true,
             }),
         ),
         VerifyOtpOutcome::Expired => json_response(
             StatusCode::UNAUTHORIZED,
             json!({
-                "error": "Mã QR & OTP đã hết hạn — quét lại mã mới trên máy tính",
+                "error": lang.err_pair_expired(),
                 "otpExpired": true,
             }),
         ),
         VerifyOtpOutcome::RotatedAfterFailures => json_response(
             StatusCode::UNAUTHORIZED,
             json!({
-                "error": "OTP đã hủy do nhập sai nhiều lần — quét mã QR mới trên máy tính",
+                "error": lang.err_otp_rotated(),
                 "otpRotated": true,
             }),
         ),
         VerifyOtpOutcome::Invalid { remaining_attempts } => json_response(
             StatusCode::UNAUTHORIZED,
             json!({
-                "error": format!("Mã OTP chưa đúng (còn {} lần thử)", remaining_attempts),
+                "error": lang.err_wrong_otp(remaining_attempts),
                 "remainingAttempts": remaining_attempts,
             }),
         ),
     }
 }
 
-async fn handle_host_page(ConnectInfo(peer): ConnectInfo<SocketAddr>) -> Response {
+async fn handle_host_page(
+    State(state): State<Arc<AppState>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> Response {
     if !is_loopback_addr(peer) {
         return json_response(
             StatusCode::FORBIDDEN,
-            json!({ "error": "Trang điều phối Host chỉ cho phép mở trực tiếp trên máy tính" }),
+            json!({ "error": state.request_lang(&headers).err_host_only() }),
         );
     }
-    static_asset_response(ASSET_HOST_HTML, "text/html; charset=utf-8")
+    html_page_response(ASSET_HOST_HTML, state.host_lang())
 }
 
 #[derive(Deserialize, Default)]
@@ -1081,12 +1136,13 @@ struct HostInfoQuery {
 async fn handle_host_info(
     State(state): State<Arc<AppState>>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     Query(query): Query<HostInfoQuery>,
 ) -> Response {
     if !is_loopback_addr(peer) {
         return json_response(
             StatusCode::FORBIDDEN,
-            json!({ "error": "Trang điều phối Host chỉ cho phép mở trực tiếp trên máy tính" }),
+            json!({ "error": state.request_lang(&headers).err_host_only() }),
         );
     }
 
@@ -1101,7 +1157,8 @@ async fn handle_host_info(
     }
 
     let protocol = "http";
-    let endpoints: Vec<NetworkEndpoint> = discover_network_endpoints(state.actual_port, protocol);
+    let endpoints: Vec<NetworkEndpoint> =
+        discover_network_endpoints(state.actual_port, protocol, state.host_lang());
     // Chỉ giữ baseUrl do giao diện Host chọn nếu card mạng đó vẫn còn hoạt động
     let selected_base_url = query
         .base_url
@@ -1208,6 +1265,38 @@ async fn handle_host_revoke_sessions(
     )
 }
 
+#[derive(Deserialize)]
+struct HostLanguageBody {
+    language: String,
+}
+
+async fn handle_host_language(
+    State(state): State<Arc<AppState>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    body: Bytes,
+) -> Response {
+    if !is_loopback_addr(peer) {
+        return json_response(StatusCode::FORBIDDEN, json!({ "error": "Forbidden" }));
+    }
+    let chosen = serde_json::from_slice::<HostLanguageBody>(&body)
+        .ok()
+        .and_then(|b| Lang::parse_exact(&b.language));
+    let Some(lang) = chosen else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({ "error": state.host_lang().err_invalid_data() }),
+        );
+    };
+    *state
+        .host_language
+        .write()
+        .unwrap_or_else(|e| e.into_inner()) = lang;
+    if let Some(ref cb) = state.on_language_changed {
+        cb(lang);
+    }
+    json_response(StatusCode::OK, json!({ "language": lang.as_str() }))
+}
+
 async fn handle_host_quit_app(
     State(state): State<Arc<AppState>>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -1251,7 +1340,7 @@ async fn handle_host_upload_pptx(
         _ => {
             return json_response(
                 StatusCode::BAD_REQUEST,
-                json!({ "error": "Không đọc được tệp .pptx này" }),
+                json!({ "error": state.host_lang().err_unreadable_pptx() }),
             );
         }
     };
@@ -1339,8 +1428,9 @@ async fn handle_slide_preview(
         return (StatusCode::NOT_FOUND, "Not found").into_response();
     };
     let slide_idx = idx_str.parse::<usize>().unwrap_or(1);
+    let lang = state.request_lang(&headers);
 
-    if let Some(svg) = state.slide_visual(&deck_id, slide_idx).await {
+    if let Some(svg) = state.slide_visual(&deck_id, slide_idx, lang).await {
         // deck_id đổi theo nội dung tệp nên trình duyệt được phép giữ lại ảnh
         return slide_svg_response(svg, "private, max-age=3600");
     }
@@ -1365,7 +1455,7 @@ async fn handle_slide_preview(
         return (StatusCode::NOT_FOUND, "Slide not found").into_response();
     };
 
-    let svg_str = render_slide_preview_svg(&slide, total_slides, &deck_name);
+    let svg_str = render_slide_preview_svg(&slide, total_slides, &deck_name, lang);
     slide_svg_response(Bytes::from(svg_str), "no-cache")
 }
 
@@ -1381,6 +1471,7 @@ fn slide_svg_response(svg: Bytes, cache_control: &'static str) -> Response {
         HeaderValue::from_static("default-src 'none'; style-src 'unsafe-inline'; img-src data:"),
     );
     h.insert(header::CACHE_CONTROL, HeaderValue::from_static(cache_control));
+    h.insert(header::VARY, HeaderValue::from_static("Accept-Language"));
     res
 }
 
@@ -1392,7 +1483,7 @@ async fn handle_api_state(
     if !is_loopback_addr(peer) && !is_authenticated_request(&state, &headers, peer).await {
         return json_response(
             StatusCode::UNAUTHORIZED,
-            json!({ "error": "Chưa xác thực phiên" }),
+            json!({ "error": state.request_lang(&headers).err_not_authenticated() }),
         );
     }
     let st = { state.core.lock().await.current_state.clone() };
@@ -1595,6 +1686,8 @@ pub async fn start_presenter_server(
         device_sockets: Mutex::new(HashMap::new()),
         clock_fn,
         on_quit_requested: options.on_quit_requested,
+        host_language: RwLock::new(options.language),
+        on_language_changed: options.on_language_changed,
     });
 
     app_state.sync_presenter_state(true).await;
@@ -1609,6 +1702,12 @@ pub async fn start_presenter_server(
             "/app.js",
             get(|| async {
                 static_asset_response(ASSET_APP_JS, "application/javascript; charset=utf-8")
+            }),
+        )
+        .route(
+            "/i18n.js",
+            get(|| async {
+                static_asset_response(ASSET_I18N_JS, "application/javascript; charset=utf-8")
             }),
         )
         .route(
@@ -1657,6 +1756,7 @@ pub async fn start_presenter_server(
         .route("/api/host/rotate-qr", post(handle_host_rotate_pairing))
         .route("/api/host/rotate-otp", post(handle_host_rotate_pairing))
         .route("/api/host/revoke-sessions", post(handle_host_revoke_sessions))
+        .route("/api/host/language", post(handle_host_language))
         .route("/api/host/quit-app", post(handle_host_quit_app))
         .route(
             "/api/host/upload-pptx",

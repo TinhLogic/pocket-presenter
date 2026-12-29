@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod i18n;
 pub mod network;
 pub mod powerpoint_bridge;
 pub mod pptx_parser;
@@ -8,6 +9,7 @@ pub mod slide_svg;
 pub mod types;
 
 use auth::AuthConfig;
+use i18n::Lang;
 use server::{start_presenter_server, RunningPresenterServer, ServerOptions};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -22,8 +24,52 @@ struct ManagedServerState {
     running: Mutex<Option<RunningPresenterServer>>,
     cache_dir: PathBuf,
     status_item: MenuItem<Wry>,
+    show_item: MenuItem<Wry>,
     toggle_item: MenuItem<Wry>,
     new_qr_item: MenuItem<Wry>,
+    quit_item: MenuItem<Wry>,
+}
+
+impl ManagedServerState {
+    /// Ghi lại toàn bộ chữ trên menu. `port` là `None` khi server đang tạm dừng.
+    fn relabel_menu(&self, lang: Lang, port: Option<u16>) {
+        let (status, toggle) = match port {
+            Some(p) => (lang.tray_running(p), lang.tray_pause_server()),
+            None => (lang.tray_paused().to_string(), lang.tray_resume_server()),
+        };
+        let _ = self.status_item.set_text(status);
+        let _ = self.toggle_item.set_text(toggle);
+        let _ = self.show_item.set_text(lang.tray_open_panel());
+        let _ = self.new_qr_item.set_text(lang.tray_new_qr());
+        let _ = self.quit_item.set_text(lang.tray_quit());
+    }
+}
+
+fn language_file(app_handle: &AppHandle) -> Option<PathBuf> {
+    let dir = app_handle.path().app_config_dir().ok()?;
+    Some(dir.join("language"))
+}
+
+/// Ngôn ngữ người dùng đã chọn, chưa chọn thì theo hệ điều hành.
+fn load_language(app_handle: &AppHandle) -> Lang {
+    language_file(app_handle)
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|code| Lang::parse_exact(&code))
+        .unwrap_or_else(|| {
+            sys_locale::get_locale().map_or(Lang::En, |tag| Lang::from_tag(&tag))
+        })
+}
+
+fn save_language(app_handle: &AppHandle, lang: Lang) {
+    let Some(path) = language_file(app_handle) else {
+        return;
+    };
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    if let Err(e) = std::fs::write(&path, lang.as_str()) {
+        eprintln!("Failed to save language: {e}");
+    }
 }
 
 async fn boot_embedded_server(
@@ -35,6 +81,19 @@ async fn boot_embedded_server(
         quit_handle.exit(0);
     });
 
+    let language = load_language(app_handle);
+    let lang_handle = app_handle.clone();
+    let on_language_changed: Arc<dyn Fn(Lang) + Send + Sync> = Arc::new(move |lang| {
+        save_language(&lang_handle, lang);
+        let h = lang_handle.clone();
+        tauri::async_runtime::spawn(async move {
+            if let Some(st) = h.try_state::<Arc<ManagedServerState>>() {
+                let port = st.running.lock().await.as_ref().map(|s| s.port);
+                st.relabel_menu(lang, port);
+            }
+        });
+    });
+
     let opts_primary = ServerOptions {
         port: 4321,
         auth_config: AuthConfig::default(),
@@ -42,6 +101,8 @@ async fn boot_embedded_server(
         cache_dir: cache_dir.clone(),
         clock_fn: None,
         on_quit_requested: Some(on_quit.clone()),
+        language,
+        on_language_changed: Some(on_language_changed.clone()),
     };
 
     match start_presenter_server(opts_primary).await {
@@ -54,6 +115,8 @@ async fn boot_embedded_server(
                 cache_dir,
                 clock_fn: None,
                 on_quit_requested: Some(on_quit),
+                language,
+                on_language_changed: Some(on_language_changed),
             };
             start_presenter_server(opts_fallback).await
         }
@@ -95,22 +158,20 @@ pub fn run() {
             ))
             .map_err(|e| std::io::Error::other(format!("Failed to start server: {}", e)))?;
             let initial_port = server.port;
+            let lang = load_language(&app_handle);
 
-            let status_item = MenuItemBuilder::with_id(
-                "status",
-                format!("Đang chạy — cổng {}", initial_port),
-            )
-            .enabled(false)
-            .build(app)?;
+            let status_item = MenuItemBuilder::with_id("status", lang.tray_running(initial_port))
+                .enabled(false)
+                .build(app)?;
             let show_item =
-                MenuItemBuilder::with_id("show_host", "Mở bảng điều phối").build(app)?;
+                MenuItemBuilder::with_id("show_host", lang.tray_open_panel()).build(app)?;
             let toggle_item =
-                MenuItemBuilder::with_id("toggle_server", "Tạm dừng Server").build(app)?;
+                MenuItemBuilder::with_id("toggle_server", lang.tray_pause_server()).build(app)?;
             let new_qr_item =
-                MenuItemBuilder::with_id("new_qr", "Tạo mã QR mới").build(app)?;
+                MenuItemBuilder::with_id("new_qr", lang.tray_new_qr()).build(app)?;
             let sep = PredefinedMenuItem::separator(app)?;
             let quit_item =
-                MenuItemBuilder::with_id("quit", "Tắt hẳn & Thoát").build(app)?;
+                MenuItemBuilder::with_id("quit", lang.tray_quit()).build(app)?;
 
             let tray_menu = MenuBuilder::new(app)
                 .items(&[
@@ -128,8 +189,10 @@ pub fn run() {
                 running: Mutex::new(Some(server)),
                 cache_dir,
                 status_item,
+                show_item,
                 toggle_item,
                 new_qr_item,
+                quit_item,
             });
             app.manage(managed.clone());
 
@@ -174,8 +237,7 @@ pub fn run() {
                                 let existing = st.running.lock().await.take();
                                 if let Some(srv) = existing {
                                     srv.stop().await;
-                                    let _ = st.status_item.set_text("Server đang tạm dừng");
-                                    let _ = st.toggle_item.set_text("Bật lại Server");
+                                    st.relabel_menu(load_language(&h), None);
                                     let _ = st.new_qr_item.set_enabled(false);
                                     if let Some(win) = h.get_webview_window("main") {
                                         let _ = win.hide();
@@ -185,10 +247,7 @@ pub fn run() {
                                 {
                                     let port = new_srv.port;
                                     *st.running.lock().await = Some(new_srv);
-                                    let _ = st
-                                        .status_item
-                                        .set_text(format!("Đang chạy — cổng {}", port));
-                                    let _ = st.toggle_item.set_text("Tạm dừng Server");
+                                    st.relabel_menu(load_language(&h), Some(port));
                                     let _ = st.new_qr_item.set_enabled(true);
                                     show_host_window(&h, Some(port));
                                 }

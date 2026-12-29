@@ -1,3 +1,4 @@
+use crate::i18n::Lang;
 use get_if_addrs::{get_if_addrs, IfAddr};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -21,7 +22,11 @@ fn should_skip_interface(name: &str) -> bool {
         || lower.starts_with("stf")
 }
 
-pub fn classify_interface_label(iface_name: &str, ip_str: &str) -> (&'static str, usize) {
+pub fn classify_interface_label(
+    iface_name: &str,
+    ip_str: &str,
+    lang: Lang,
+) -> (&'static str, usize) {
     let lower = iface_name.to_ascii_lowercase();
     if lower.starts_with("bridge") {
         ("Hotspot / USB macOS", 0)
@@ -34,17 +39,17 @@ pub fn classify_interface_label(iface_name: &str, ip_str: &str) -> (&'static str
         // Dải 192.168.137.x là dải mặc định của Mobile Hotspot trên Windows
         ("Hotspot Windows", 0)
     } else if iface_name == "en0" || lower.contains("wi-fi") || lower.contains("wlan") {
-        ("Wi-Fi / LAN chính", 1)
+        (lang.net_main(), 1)
     } else if lower.starts_with("en") || lower.contains("ethernet") {
-        ("Mạng LAN", 2)
+        (lang.net_lan(), 2)
     } else if lower.starts_with("utun") || lower.contains("vpn") || lower.contains("tap") {
         ("VPN / Tunnel", 3)
     } else {
-        ("Mạng nội bộ", 4)
+        (lang.net_other(), 4)
     }
 }
 
-pub fn discover_network_endpoints(port: u16, protocol: &str) -> Vec<NetworkEndpoint> {
+pub fn discover_network_endpoints(port: u16, protocol: &str, lang: Lang) -> Vec<NetworkEndpoint> {
     let Ok(ifaces) = get_if_addrs() else {
         return Vec::new();
     };
@@ -63,7 +68,7 @@ pub fn discover_network_endpoints(port: u16, protocol: &str) -> Vec<NetworkEndpo
         }
 
         // Nhãn hiển thị không kèm tên card mạng (en0, bridge100...) để tránh lộ thông tin khi trình chiếu
-        let (label_base, priority) = classify_interface_label(&iface.name, &ip_str);
+        let (label_base, priority) = classify_interface_label(&iface.name, &ip_str, lang);
 
         tagged_endpoints.push((
             priority,
