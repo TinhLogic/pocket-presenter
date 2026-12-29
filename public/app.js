@@ -64,7 +64,6 @@
   const btnOpenTimer = document.getElementById('btnOpenTimer');
   const timerDisplay = document.getElementById('timerDisplay');
   const btnTogglePreview = document.getElementById('btnTogglePreview');
-  const btnFullscreen = document.getElementById('btnFullscreen');
   const btnOpenSettings = document.getElementById('btnOpenSettings');
   const noticeBanner = document.getElementById('noticeBanner');
   const noticeText = document.getElementById('noticeText');
@@ -87,6 +86,9 @@
   const notesScroller = document.getElementById('notesScroller');
   const notesContent = document.getElementById('notesContent');
 
+  const thumbBar = document.querySelector('.thumb-bar');
+  const dockTooltip = document.getElementById('dockTooltip');
+  const ctrlHoldSlots = Array.from(document.querySelectorAll('.ctrl-hold-slot'));
   const btnPrev = document.getElementById('btnPrev');
   const btnBlack = document.getElementById('btnBlack');
   const btnShowFullscreen = document.getElementById('btnShowFullscreen');
@@ -119,10 +121,6 @@
   const btnEnableWake = document.getElementById('btnEnableWake');
   const pptSourceHint = document.getElementById('pptSourceHint');
   const btnToggleShow = document.getElementById('btnToggleShow');
-
-  const iosGuideBackdrop = document.getElementById('iosGuideBackdrop');
-  const iosGuideDialog = document.getElementById('iosGuideDialog');
-  const btnCloseIosGuide = document.getElementById('btnCloseIosGuide');
 
   // Custom Select 1: Duration
   const durationSelectRoot = document.getElementById('durationSelectRoot');
@@ -439,12 +437,9 @@
     btnShowFullscreen.setAttribute(
       'aria-label',
       isShowActive
-        ? 'Tắt full màn hình trình chiếu'
-        : 'Bật full màn hình trình chiếu'
+        ? 'Thoát trình chiếu toàn màn hình'
+        : 'Mở trình chiếu toàn màn hình'
     );
-    btnShowFullscreen.title = isShowActive
-      ? 'Tắt full màn hình trình chiếu'
-      : 'Bật full màn hình trình chiếu';
     iconShowEnter.hidden = isShowActive;
     iconShowExit.hidden = !isShowActive;
 
@@ -705,6 +700,15 @@
     });
   }
 
+  function focusOtpInput() {
+    if (pinOverlay.hidden || pinInput.hidden || pinInput.disabled) return;
+    try {
+      pinInput.focus({ preventScroll: true });
+    } catch {
+      pinInput.focus();
+    }
+  }
+
   function renderAuthGate(info, keepError = false) {
     if (!keepError) {
       pinErrorText.hidden = true;
@@ -718,7 +722,9 @@
       btnSubmitPin.hidden = false;
       btnRequestOtpDisplay.hidden = false;
       btnRecheckSession.hidden = true;
-      pinInput.focus();
+      focusOtpInput();
+      window.requestAnimationFrame(focusOtpInput);
+      window.setTimeout(focusOtpInput, 80);
     } else {
       pinDialogTitle.textContent = 'Quét mã QR để kết nối';
       pinDialogDesc.textContent =
@@ -729,6 +735,18 @@
       btnRecheckSession.hidden = false;
     }
   }
+
+  pinOverlay.addEventListener('click', (e) => {
+    if (
+      !pinInput.hidden &&
+      (e.target === pinOverlay ||
+        e.target === pinForm ||
+        e.target === pinDialogTitle ||
+        e.target === pinDialogDesc)
+    ) {
+      focusOtpInput();
+    }
+  });
 
   btnRequestOtpDisplay.addEventListener('click', async () => {
     btnRequestOtpDisplay.disabled = true;
@@ -911,42 +929,136 @@
     }, 3000);
   });
 
+  // =========================================================================
+  // TOOLTIP KHI NHẤN GIỮ (LONG-PRESS) 2 NÚT GIỮA TRÊN THANH CÔNG CỤ DƯỚI
+  // =========================================================================
+  const HOLD_TOOLTIP_DELAY_MS = 420;
+  let dockTooltipHideTimer = 0;
+
+  function hideDockTooltip() {
+    if (dockTooltipHideTimer) {
+      window.clearTimeout(dockTooltipHideTimer);
+      dockTooltipHideTimer = 0;
+    }
+    if (dockTooltip) {
+      dockTooltip.hidden = true;
+      dockTooltip.textContent = '';
+    }
+  }
+
+  function getDockTooltipText(kind) {
+    const hasDeck = Boolean(presenterState && (presenterState.totalSlides || 0) > 0);
+    if (kind === 'black') {
+      if (!hasDeck) return 'Che đen màn hình chiếu (khi có bài)';
+      return presenterState.screenMode === 'black'
+        ? 'Đang che đen — chạm để chiếu lại'
+        : 'Che đen màn hình máy chiếu';
+    }
+    if (kind === 'show') {
+      if (!hasDeck) return 'Mở trình chiếu toàn màn hình (khi có bài)';
+      return presenterState.source === 'powerpoint-live' &&
+        presenterState.slideShowActive
+        ? 'Thoát trình chiếu toàn màn hình'
+        : 'Mở trình chiếu toàn màn hình';
+    }
+    return '';
+  }
+
+  function showDockTooltip(slotEl, kind) {
+    if (!thumbBar || !dockTooltip) return;
+    const text = getDockTooltipText(kind);
+    if (!text) return;
+    if (dockTooltipHideTimer) {
+      window.clearTimeout(dockTooltipHideTimer);
+      dockTooltipHideTimer = 0;
+    }
+    dockTooltip.textContent = text;
+    dockTooltip.hidden = false;
+
+    const barRect = thumbBar.getBoundingClientRect();
+    const slotRect = slotEl.getBoundingClientRect();
+    const tipWidth = dockTooltip.offsetWidth;
+    const minLeft = 12;
+    const maxLeft = Math.max(minLeft, barRect.width - tipWidth - 12);
+    const rawCenter = slotRect.left - barRect.left + slotRect.width / 2 - tipWidth / 2;
+    const clampedLeft = Math.min(maxLeft, Math.max(minLeft, rawCenter));
+    dockTooltip.style.transform = `translateX(${Math.round(clampedLeft)}px)`;
+  }
+
+  for (const slot of ctrlHoldSlots) {
+    const kind = slot.dataset.tooltipKind || '';
+    let holdTimer = 0;
+    let startX = 0;
+    let startY = 0;
+    let suppressNextClick = false;
+
+    const cancelPendingHold = () => {
+      if (holdTimer) {
+        window.clearTimeout(holdTimer);
+        holdTimer = 0;
+      }
+    };
+
+    slot.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      cancelPendingHold();
+      suppressNextClick = false;
+      startX = e.clientX;
+      startY = e.clientY;
+      holdTimer = window.setTimeout(() => {
+        holdTimer = 0;
+        suppressNextClick = true;
+        vibrateHaptic(14);
+        showDockTooltip(slot, kind);
+      }, HOLD_TOOLTIP_DELAY_MS);
+    });
+
+    slot.addEventListener('pointermove', (e) => {
+      if (!holdTimer) return;
+      if (Math.abs(e.clientX - startX) > 14 || Math.abs(e.clientY - startY) > 14) {
+        cancelPendingHold();
+      }
+    });
+
+    const onRelease = () => {
+      cancelPendingHold();
+      if (suppressNextClick) {
+        dockTooltipHideTimer = window.setTimeout(() => {
+          hideDockTooltip();
+          suppressNextClick = false;
+        }, 2200);
+      }
+    };
+
+    slot.addEventListener('pointerup', onRelease);
+    slot.addEventListener('pointercancel', onRelease);
+    slot.addEventListener('contextmenu', (e) => e.preventDefault());
+    slot.addEventListener(
+      'click',
+      (e) => {
+        if (suppressNextClick) {
+          e.preventDefault();
+          e.stopPropagation();
+          suppressNextClick = false;
+        } else {
+          hideDockTooltip();
+        }
+      },
+      true
+    );
+  }
+
+  document.addEventListener('pointerdown', (e) => {
+    if (dockTooltip && !dockTooltip.hidden && !thumbBar?.contains(e.target)) {
+      hideDockTooltip();
+    }
+  });
+
   btnTogglePreview.addEventListener('click', () => {
     showPreview = !showPreview;
     applyLocalVisualPrefs();
     window.requestAnimationFrame(updateNotesScrollShadows);
   });
-
-  // Xử lý Toàn màn hình: Android/Desktop dùng Fullscreen API; Safari iPhone mở hướng dẫn Standalone PWA
-  function syncFullscreenButtonState() {
-    const active = Boolean(document.fullscreenElement) || isStandalonePwa();
-    btnFullscreen.setAttribute('aria-pressed', active ? 'true' : 'false');
-  }
-
-  btnFullscreen.addEventListener('click', async () => {
-    activateKeepAwakeFromGesture();
-    const canRequestFs =
-      typeof docEl.requestFullscreen === 'function' && !isIosDevice;
-
-    if (canRequestFs) {
-      try {
-        if (!document.fullscreenElement) {
-          await docEl.requestFullscreen();
-        } else {
-          await document.exitFullscreen();
-        }
-        return;
-      } catch {
-        // Rơi xuống hướng dẫn nếu trình duyệt chặn
-      }
-    }
-
-    if (isIosDevice && !isStandalonePwa()) {
-      openDialog(iosGuideBackdrop, iosGuideDialog, btnFullscreen, btnCloseIosGuide);
-    }
-  });
-
-  document.addEventListener('fullscreenchange', syncFullscreenButtonState);
 
   // =========================================================================
   // MODAL DIALOGS + FOCUS TRAP + CẤM MODAL CHỒNG MODAL
@@ -968,7 +1080,6 @@
     closeAllListboxes();
     slidesBackdrop.hidden = true;
     settingsBackdrop.hidden = true;
-    iosGuideBackdrop.hidden = true;
     if (lastFocusedTrigger && typeof lastFocusedTrigger.focus === 'function') {
       lastFocusedTrigger.focus();
       lastFocusedTrigger = null;
@@ -979,7 +1090,6 @@
     closeAllListboxes();
     slidesBackdrop.hidden = true;
     settingsBackdrop.hidden = true;
-    iosGuideBackdrop.hidden = true;
     lastFocusedTrigger = triggerEl;
     backdropEl.hidden = false;
     const focusTarget = initialFocusEl || getFocusableElements(dialogEl)[0];
@@ -989,12 +1099,14 @@
   }
 
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && dockTooltip && !dockTooltip.hidden) {
+      hideDockTooltip();
+    }
+
     const activeDialog = !slidesBackdrop.hidden
       ? slidesDialog
       : !settingsBackdrop.hidden
       ? settingsDialog
-      : !iosGuideBackdrop.hidden
-      ? iosGuideDialog
       : null;
 
     if (activeDialog) {
@@ -1047,7 +1159,7 @@
     }
   });
 
-  for (const backdrop of [slidesBackdrop, settingsBackdrop, iosGuideBackdrop]) {
+  for (const backdrop of [slidesBackdrop, settingsBackdrop]) {
     backdrop.addEventListener('click', (e) => {
       if (e.target === backdrop) closeAllDialogs();
     });
@@ -1055,7 +1167,6 @@
 
   btnCloseSlides.addEventListener('click', closeAllDialogs);
   btnCloseSettings.addEventListener('click', closeAllDialogs);
-  btnCloseIosGuide.addEventListener('click', closeAllDialogs);
 
   // =========================================================================
   // SLIDE PICKER SHEET + TÌM KIẾM DEBOUNCE 300MS
@@ -1440,7 +1551,6 @@
 
   // Khởi động
   applyLocalVisualPrefs();
-  syncFullscreenButtonState();
   buildDurationListbox();
   void checkSessionAndConnect();
 })();

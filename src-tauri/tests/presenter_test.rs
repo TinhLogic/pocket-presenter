@@ -767,6 +767,9 @@ async fn macos_host_vibrancy_isolated_from_phone_black_theme() {
     let phone_html = phone_res.text().await.unwrap();
     assert!(!phone_html.contains("data-macos-vibrancy"));
     assert!(!phone_html.contains("hostTitlebarDrag"));
+    assert!(!phone_html.contains("id=\"btnFullscreen\""));
+    assert!(phone_html.contains("id=\"dockTooltip\""));
+    assert!(phone_html.contains("id=\"pinInput\"") && phone_html.contains("autofocus"));
 
     let app_js = client
         .get(format!("{}/app.js", base_url))
@@ -779,6 +782,8 @@ async fn macos_host_vibrancy_isolated_from_phone_black_theme() {
     assert!(app_js.contains("oled: '#000000'"));
     assert!(app_js.contains("dark: '#111316'"));
     assert!(!app_js.contains("data-macos-vibrancy"));
+    assert!(app_js.contains("focusOtpInput"));
+    assert!(app_js.contains("showDockTooltip"));
 
     // 2. Trang điều phối trên Mac (/host) chỉ bật data-macos-vibrancy khi có ?desktop=1
     let host_html = client

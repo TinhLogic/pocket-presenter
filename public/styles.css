@@ -634,6 +634,7 @@ button,
    THUMB ZONE — Cụm nút điều khiển cầm 1 tay (tránh Home Indicator trên iPhone 15 / 17 Pro)
    ========================================================================== */
 .thumb-bar {
+  position: relative;
   display: flex;
   align-items: stretch;
   gap: var(--space-2);
@@ -644,6 +645,31 @@ button,
   background-color: var(--bg-surface);
   border-block-start: 1px solid var(--border-subtle);
   flex-shrink: 0;
+}
+
+.dock-tooltip {
+  position: absolute;
+  bottom: calc(100% + var(--space-2));
+  left: 0;
+  width: max-content;
+  max-width: calc(100vw - var(--space-6));
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: center;
+  pointer-events: none;
+  z-index: 40;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.ctrl-hold-slot {
+  display: flex;
+  flex: 0 0 auto;
 }
 
 .ctrl-btn {
@@ -663,6 +689,7 @@ button,
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
   transition: transform 80ms var(--ease-standard), background-color 120ms var(--ease-standard);
 }
 
@@ -1116,17 +1143,6 @@ button,
 .custom-select-option[aria-selected="true"] {
   color: var(--cue-accent);
   font-weight: 600;
-}
-
-.ios-guide-steps {
-  margin: 0;
-  padding-inline-start: var(--space-5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  color: var(--text-primary);
-  font-size: 14px;
-  line-height: 1.55;
 }
 
 /* ==========================================================================
