@@ -14,11 +14,11 @@
       <aside class="host-card host-sidebar" aria-labelledby="qrCardHeading">
         <div class="host-sidebar-brand">
           <h1 class="host-brand">Pocket Presenter</h1>
-          <p class="host-card-title" id="qrCardHeading">Quét bằng điện thoại</p>
+          <p class="host-card-title" id="qrCardHeading">Quét mã để kết nối</p>
         </div>
 
         <div class="qr-box">
-          <img id="hostQrImg" width="256" height="256" alt="Mã QR kết nối điện thoại" />
+          <img id="hostQrImg" width="256" height="256" alt="Mã QR kết nối thiết bị" />
           <div class="qr-locked-panel" id="hostQrLockedPanel" hidden role="status" aria-live="polite">
             <svg class="icon qr-locked-icon" viewBox="0 0 24 24" aria-hidden="true">
               <rect x="4" y="11" width="16" height="10" rx="2"></rect>
@@ -66,7 +66,6 @@
               hidden
             ></ul>
           </div>
-
           <div class="host-auth-actions" id="hostAuthActions">
             <button type="button" class="secondary-btn" id="hostBtnRevokeSessions">
               Ngắt phiên hiện tại
@@ -132,16 +131,11 @@
           </p>
           <input type="file" id="pptxFileInput" accept=".pptx" hidden />
         </div>
-
-        <div class="host-meta-bar">
-          <span class="setting-hint">Cáp USB Android</span>
-          <code class="host-code" id="hostAdbCommand">adb reverse tcp:4321 tcp:4321</code>
-        </div>
       </main>
     </div>
   </div>
 
-  <!-- Modal hiển thị mã OTP ở giữa màn hình khi điện thoại quét QR yêu cầu OTP -->
+  <!-- Modal hiển thị mã OTP ở giữa màn hình khi điện thoại / iPad quét QR yêu cầu OTP -->
   <div class="host-otp-modal-backdrop" id="hostOtpModalBackdrop" hidden>
     <div
       class="host-otp-modal"
@@ -168,7 +162,7 @@
         </button>
       </div>
       <p class="setting-hint host-otp-modal-desc" id="hostOtpModalDesc">
-        Nhập 6 số dưới đây trên điện thoại vừa quét mã QR
+        Nhập 6 số dưới đây trên thiết bị vừa quét mã
       </p>
       <div class="host-otp-modal-box">
         <strong class="tabular host-otp-modal-code" id="hostOtpModalCode" aria-live="polite">

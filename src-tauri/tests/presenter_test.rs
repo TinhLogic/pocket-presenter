@@ -1,6 +1,10 @@
 use futures_util::{SinkExt, StreamExt};
 use pocket_presenter_lib::{
-    auth::{generate_otp_code, AuthConfig, PairingStatus},
+    auth::{
+        generate_otp_code, AuthConfig, AuthManager, ConsumeQrOutcome, PairingStatus,
+        VerifyOtpOutcome,
+    },
+    network::{classify_interface_label, discover_network_endpoints},
     pptx_parser::parse_pptx_bytes,
     server::{start_presenter_server, ServerOptions},
     slide_svg::render_slide_preview_svg,
@@ -784,6 +788,10 @@ async fn macos_host_vibrancy_isolated_from_phone_black_theme() {
     assert!(!app_js.contains("data-macos-vibrancy"));
     assert!(app_js.contains("focusOtpInput"));
     assert!(app_js.contains("showDockTooltip"));
+    assert!(app_js.contains("isIpadDevice"));
+    assert!(app_js.contains("maxTouchPoints"));
+    assert!(app_js.contains("isIosDevice && !isIpadDevice ? 'oled' : 'dark'"));
+    assert!(app_js.contains("if (!pinOverlay.hidden)"));
 
     // 2. Trang điều phối trên Mac (/host) chỉ bật data-macos-vibrancy khi có ?desktop=1
     let host_html = client
@@ -801,7 +809,9 @@ async fn macos_host_vibrancy_isolated_from_phone_black_theme() {
     assert!(host_html.contains("id=\"hostSourceStatus\""));
     assert!(!host_html.contains("hostStatusDot"));
     assert!(!host_html.contains("hostBtnQuitApp"));
-    assert!(host_html.contains("adb reverse tcp:4321 tcp:4321"));
+    assert!(!host_html.contains("adb reverse"));
+    assert!(!host_html.contains("hostAdbCommand"));
+    assert!(!host_html.contains("usbStatusHint"));
 
     let host_js = client
         .get(format!("{}/host.js", base_url))
@@ -813,6 +823,16 @@ async fn macos_host_vibrancy_isolated_from_phone_black_theme() {
         .unwrap();
     assert!(host_js.contains("get('desktop') === '1'"));
     assert!(host_js.contains("setAttribute('data-macos-vibrancy', 'true')"));
+    assert!(!host_js.contains("adb reverse"));
+    assert!(!host_js.contains("${ep.url}"));
+    assert!(!host_js.contains("Cáp USB"));
+
+    // 3. Kiểm tra danh sách mạng không lộ tên interface kỹ thuật (en0, bridge...)
+    for ep in discover_network_endpoints(4321, "http") {
+        assert!(!ep.label.contains("(en0)"));
+        assert!(!ep.label.contains("(bridge"));
+        assert!(!ep.label.contains(":4321"));
+    }
 
     // 3. CSS áp dụng Đen khói trung tính + Vàng hổ phách (#D4A048) trên lưới 4px
     let styles_css = client
@@ -828,6 +848,191 @@ async fn macos_host_vibrancy_isolated_from_phone_black_theme() {
     assert!(styles_css.contains("html[data-macos-vibrancy=\"true\"] .host-sidebar"));
     assert!(styles_css.contains("html[data-macos-vibrancy=\"true\"] .qr-box"));
     assert!(styles_css.contains("prefers-reduced-transparency: reduce"));
+    assert!(styles_css.contains("@media (min-width: 768px) and (min-height: 521px)"));
+    assert!(styles_css.contains("@media (orientation: landscape) and (min-width: 768px) and (min-height: 521px)"));
+
+    let manifest = client
+        .get(format!("{}/manifest.webmanifest", base_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(manifest.contains("iPad"));
+
+    assert_eq!(
+        classify_interface_label("bridge100", "192.168.2.1"),
+        ("Hotspot / USB macOS", 0)
+    );
+    assert_eq!(
+        classify_interface_label("en7", "172.20.10.2"),
+        ("Hotspot USB (iPhone / iPad)", 0)
+    );
+    assert_eq!(
+        classify_interface_label("en0", "192.168.1.10"),
+        ("Wi-Fi / LAN chính", 1)
+    );
+
+    server.stop().await;
+    let _ = std::fs::remove_dir_all(cache_dir);
+}
+
+#[test]
+fn auth_binds_otp_and_session_to_client_ip_and_challenge_timestamp() {
+    let t0 = 1_700_000_000_000u64;
+    let mut mgr = AuthManager::new(
+        AuthConfig {
+            initial_otp: Some("135790".to_string()),
+            otp_ttl_ms: 5 * 60 * 1000,
+            ..AuthConfig::default()
+        },
+        t0,
+    );
+
+    let (snap_init, _) = mgr.get_snapshot(t0);
+    let challenge = match mgr.consume_qr_token(&snap_init.qr_token, "10.97.45.10", t0 + 1_000) {
+        (
+            ConsumeQrOutcome::Success {
+                challenge_token: Some(tok),
+                ..
+            },
+            false,
+        ) => tok,
+        other => panic!("Expected QR consume success, got {:?}", other),
+    };
+
+    // Cửa sổ OTP sau khi quét QR bị giới hạn 3 phút kể từ lúc quét (t0 + 1s + 180s)
+    let (snap_claimed, rotated) = mgr.get_snapshot(t0 + 1_000);
+    assert!(!rotated);
+    assert_eq!(snap_claimed.otp_expires_at_ms, t0 + 1_000 + 3 * 60 * 1000);
+
+    // IP khác dù có cookie challenge & OTP đúng vẫn bị chặn NetworkMismatch
+    assert!(!mgr
+        .has_active_qr_challenge(Some(&challenge), "10.97.45.99", t0 + 2_000)
+        .0);
+    match mgr.verify_otp("135790", Some(&challenge), "10.97.45.99", t0 + 2_000) {
+        (VerifyOtpOutcome::NetworkMismatch, false) => {}
+        other => panic!("Expected NetworkMismatch from different IP, got {:?}", other),
+    }
+
+    // Đúng IP nhưng vượt quá cửa sổ timestamp 3 phút -> Expired + xoay cặp mới
+    let mut mgr_expired = AuthManager::new(
+        AuthConfig {
+            initial_otp: Some("246810".to_string()),
+            otp_ttl_ms: 5 * 60 * 1000,
+            ..AuthConfig::default()
+        },
+        t0,
+    );
+    let qr_exp = mgr_expired.get_snapshot(t0).0.qr_token;
+    let ch_exp = match mgr_expired.consume_qr_token(&qr_exp, "10.97.45.10", t0 + 1_000) {
+        (
+            ConsumeQrOutcome::Success {
+                challenge_token: Some(tok),
+                ..
+            },
+            false,
+        ) => tok,
+        other => panic!("Expected QR consume success, got {:?}", other),
+    };
+    match mgr_expired.verify_otp(
+        "246810",
+        Some(&ch_exp),
+        "10.97.45.10",
+        t0 + 1_000 + 3 * 60 * 1000,
+    ) {
+        (VerifyOtpOutcome::Expired, true) => {}
+        other => panic!("Expected challenge window Expired, got {:?}", other),
+    }
+
+    // Đúng IP + trong cửa sổ thời gian -> cấp session gắn chặt IP đó
+    let session_tok = match mgr.verify_otp("135790", Some(&challenge), "10.97.45.10", t0 + 5_000) {
+        (VerifyOtpOutcome::Success { session_token, .. }, true) => session_token,
+        other => panic!("Expected OTP success, got {:?}", other),
+    };
+    assert!(mgr.verify_session_token(Some(&session_tok), "10.97.45.10", t0 + 6_000));
+    assert!(!mgr.verify_session_token(Some(&session_tok), "10.97.45.99", t0 + 6_000));
+
+    // Quét QR sát thời điểm hết hạn 5 phút vẫn phải gia hạn đủ 3 phút nhập OTP
+    let mut mgr_late = AuthManager::new(
+        AuthConfig {
+            initial_otp: Some("987654".to_string()),
+            otp_ttl_ms: 5 * 60 * 1000,
+            ..AuthConfig::default()
+        },
+        t0,
+    );
+    let qr_late = mgr_late.get_snapshot(t0).0.qr_token;
+    let scan_late_at = t0 + 4 * 60 * 1000 + 58_000;
+    let ch_late = match mgr_late.consume_qr_token(&qr_late, "10.97.45.10", scan_late_at) {
+        (
+            ConsumeQrOutcome::Success {
+                challenge_token: Some(tok),
+                ..
+            },
+            false,
+        ) => tok,
+        other => panic!("Expected late QR consume success, got {:?}", other),
+    };
+    let (snap_late, rotated_late) = mgr_late.get_snapshot(t0 + 5 * 60 * 1000 + 5_000);
+    assert!(!rotated_late);
+    assert_eq!(snap_late.pairing_status, PairingStatus::QrClaimed);
+    assert_eq!(snap_late.otp_expires_at_ms, scan_late_at + 3 * 60 * 1000);
+    match mgr_late.verify_otp(
+        "987654",
+        Some(&ch_late),
+        "10.97.45.10",
+        t0 + 5 * 60 * 1000 + 10_000,
+    ) {
+        (VerifyOtpOutcome::Success { .. }, true) => {}
+        other => panic!("Expected OTP success within extended window, got {:?}", other),
+    }
+}
+
+#[tokio::test]
+async fn server_qr_uses_high_contrast_and_ignores_stale_base_url() {
+    use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, Engine as _};
+
+    let cache_dir = std::env::temp_dir().join(format!("pp-rust-qr-{}", std::process::id()));
+    let server = start_presenter_server(ServerOptions {
+        port: 0,
+        auth_config: AuthConfig {
+            initial_otp: Some("112233".to_string()),
+            ..AuthConfig::default()
+        },
+        enable_powerpoint_polling: false,
+        cache_dir: cache_dir.clone(),
+        clock_fn: None,
+        on_quit_requested: None,
+    })
+    .await
+    .expect("start qr test server");
+
+    let base_url = format!("http://127.0.0.1:{}", server.port);
+    let client = Client::new();
+
+    // baseUrl giả / card mạng cũ đã mất phải rơi về endpoint thực tế đang hoạt động
+    let info: Value = client
+        .get(format!(
+            "{}/api/host/info?baseUrl=http://192.0.2.250:4321",
+            base_url
+        ))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let selected = info["selectedBaseUrl"].as_str().unwrap();
+    assert!(!selected.contains("192.0.2.250"));
+
+    // QR SVG chuẩn module tối (#141210) trên nền sáng (#F5F3EE)
+    let qr_data_url = info["qrDataUrl"].as_str().unwrap();
+    let b64 = qr_data_url.strip_prefix("data:image/svg+xml;base64,").unwrap();
+    let svg_str = String::from_utf8(BASE64_STANDARD.decode(b64).unwrap()).unwrap();
+    assert!(svg_str.contains("#141210"));
+    assert!(svg_str.contains("#F5F3EE"));
 
     server.stop().await;
     let _ = std::fs::remove_dir_all(cache_dir);

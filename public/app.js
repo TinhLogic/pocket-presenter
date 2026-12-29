@@ -23,7 +23,11 @@
     light: '#f4f5f7',
   };
 
-  const isIosDevice = /iPhone|iPod|iPad/i.test(navigator.userAgent);
+  // iPadOS Safari mặc định gửi User-Agent dạng Macintosh nên kết hợp maxTouchPoints > 1 để nhận diện đúng iPad Gen 11
+  const isIpadDevice =
+    /iPad/i.test(navigator.userAgent) ||
+    (/Macintosh/i.test(navigator.userAgent) && (navigator.maxTouchPoints || 0) > 1);
+  const isIosDevice = /iPhone|iPod/i.test(navigator.userAgent) || isIpadDevice;
   const isStandalonePwa = () =>
     Boolean('standalone' in navigator && navigator.standalone) ||
     window.matchMedia('(display-mode: standalone)').matches;
@@ -39,9 +43,10 @@
   let searchDebounceTimer = null;
 
   // Đọc cấu hình hiển thị từ URL query params (Deep Linking)
-  // Mặc định tự chọn Đen tuyền OLED (#000000) trên iPhone 15 / 17 Pro, và Tối dịu IPS (#111316) trên Xperia XZ2
+  // Mặc định chọn Đen tuyền OLED (#000000) trên iPhone 15 / 17 Pro, và Tối dịu IPS (#111316) trên Xperia XZ2 & iPad Gen 11 (IPS LCD)
   const initialParams = new URLSearchParams(window.location.search);
-  const defaultDeviceTheme = isIosDevice ? 'oled' : 'dark';
+  const defaultDeviceTheme = isIosDevice && !isIpadDevice ? 'oled' : 'dark';
+  const defaultNotesFontSize = isIpadDevice ? 24 : 22;
   const rawThemeParam = initialParams.get('theme');
   let theme =
     rawThemeParam === 'oled' || rawThemeParam === 'light' || rawThemeParam === 'dark'
@@ -50,7 +55,11 @@
   let showPreview = initialParams.get('preview') !== '0';
   let notesFontSize = Math.min(
     36,
-    Math.max(16, Number.parseInt(initialParams.get('font') || '22', 10) || 22)
+    Math.max(
+      16,
+      Number.parseInt(initialParams.get('font') || String(defaultNotesFontSize), 10) ||
+        defaultNotesFontSize
+    )
   );
 
   // Tham chiếu DOM
@@ -157,7 +166,7 @@
     } else {
       params.set('preview', '0');
     }
-    if (notesFontSize === 22) {
+    if (notesFontSize === defaultNotesFontSize) {
       params.delete('font');
     } else {
       params.set('font', String(notesFontSize));
@@ -199,11 +208,11 @@
         // Rơi xuống nhánh fallback
       }
     }
-    if (isIosDevice && iosHapticLabel) {
+    if (isIosDevice && !isIpadDevice && iosHapticLabel) {
       try {
         iosHapticLabel.click();
       } catch {
-        // Bỏ qua trên phiên bản iOS cũ hơn không hỗ trợ switch haptics
+        // Bỏ qua trên phiên bản iOS cũ hơn hoặc iPad không có Taptic Engine
       }
     }
   }
@@ -727,8 +736,9 @@
       window.setTimeout(focusOtpInput, 80);
     } else {
       pinDialogTitle.textContent = 'Quét mã QR để kết nối';
-      pinDialogDesc.textContent =
-        'Dùng camera điện thoại quét mã QR trên máy Mac, sau đó nhập mã OTP';
+      pinDialogDesc.textContent = info.networkMismatch
+        ? 'Thiết bị vừa đổi IP/mạng sau khi quét QR — tạo và quét lại mã QR mới trên máy Mac'
+        : 'Mở camera quét mã QR trên máy Mac, sau đó nhập mã OTP';
       pinInput.hidden = true;
       btnSubmitPin.hidden = true;
       btnRequestOtpDisplay.hidden = true;
@@ -1144,12 +1154,22 @@
       return;
     }
 
+    if (!pinOverlay.hidden) {
+      return;
+    }
+
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       openSlidePicker(btnOpenSlides);
     } else if (e.key === '/' && document.activeElement?.tagName !== 'INPUT') {
       e.preventDefault();
       openSlidePicker(btnOpenSlides);
+    } else if (
+      (e.key === 'b' || e.key === 'B') &&
+      document.activeElement?.tagName !== 'INPUT'
+    ) {
+      e.preventDefault();
+      btnBlack.click();
     } else if (e.key === 'ArrowRight' || e.key === 'PageDown') {
       e.preventDefault();
       btnNext.click();

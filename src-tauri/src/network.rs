@@ -1,5 +1,6 @@
 use get_if_addrs::{get_if_addrs, IfAddr};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -15,8 +16,26 @@ fn should_skip_interface(name: &str) -> bool {
     lower.starts_with("awdl")
         || lower.starts_with("llw")
         || lower.starts_with("anpi")
+        || lower.starts_with("anri")
         || lower.starts_with("gif")
         || lower.starts_with("stf")
+}
+
+pub fn classify_interface_label(iface_name: &str, ip_str: &str) -> (&'static str, usize) {
+    if iface_name.starts_with("bridge") {
+        ("Hotspot / USB macOS", 0)
+    } else if iface_name != "en0" && iface_name.starts_with("en") && ip_str.starts_with("172.20.10.") {
+        // Dải IP mặc định của Điểm truy cập cá nhân qua cáp USB trên iPhone / iPad
+        ("Hotspot USB (iPhone / iPad)", 0)
+    } else if iface_name == "en0" {
+        ("Wi-Fi / LAN chính", 1)
+    } else if iface_name.starts_with("en") {
+        ("Mạng LAN", 2)
+    } else if iface_name.starts_with("utun") {
+        ("VPN / Tunnel", 3)
+    } else {
+        ("Mạng nội bộ", 4)
+    }
 }
 
 pub fn discover_network_endpoints(port: u16, protocol: &str) -> Vec<NetworkEndpoint> {
@@ -24,7 +43,7 @@ pub fn discover_network_endpoints(port: u16, protocol: &str) -> Vec<NetworkEndpo
         return Vec::new();
     };
 
-    let mut endpoints = Vec::new();
+    let mut tagged_endpoints = Vec::new();
     for iface in ifaces {
         if iface.is_loopback() || should_skip_interface(&iface.name) {
             continue;
@@ -37,37 +56,32 @@ pub fn discover_network_endpoints(port: u16, protocol: &str) -> Vec<NetworkEndpo
             continue;
         }
 
-        let label = if iface.name.starts_with("bridge") {
-            format!("Hotspot macOS ({})", iface.name)
-        } else if iface.name == "en0" {
-            "Wi-Fi / LAN chính (en0)".to_string()
-        } else if iface.name.starts_with("en") {
-            format!("Mạng LAN ({})", iface.name)
-        } else if iface.name.starts_with("utun") {
-            format!("VPN / Tunnel ({})", iface.name)
-        } else {
-            format!("Mạng nội bộ ({})", iface.name)
-        };
+        // Nhãn hiển thị không kèm tên card mạng (en0, bridge100...) để tránh lộ thông tin khi trình chiếu
+        let (label_base, priority) = classify_interface_label(&iface.name, &ip_str);
 
-        endpoints.push(NetworkEndpoint {
-            interface_name: iface.name,
-            label,
-            url: format!("{}://{}:{}", protocol, ip_str, port),
-            address: ip_str,
-        });
+        tagged_endpoints.push((
+            priority,
+            NetworkEndpoint {
+                interface_name: iface.name,
+                label: label_base.to_string(),
+                url: format!("{}://{}:{}", protocol, ip_str, port),
+                address: ip_str,
+            },
+        ));
     }
 
-    endpoints.sort_by_key(|ep| {
-        if ep.interface_name.starts_with("bridge") {
-            0usize
-        } else if ep.interface_name == "en0" {
-            1usize
-        } else if ep.interface_name.starts_with("en") {
-            2usize
-        } else {
-            3usize
+    tagged_endpoints.sort_by_key(|(priority, _)| *priority);
+    let mut endpoints: Vec<NetworkEndpoint> = tagged_endpoints.into_iter().map(|(_, ep)| ep).collect();
+
+    // Đánh số các nhãn trùng (ví dụ 2 card LAN) để vẫn phân biệt được mà không lộ tên card mạng
+    let mut seen: HashMap<String, usize> = HashMap::new();
+    for ep in endpoints.iter_mut() {
+        let count = seen.entry(ep.label.clone()).or_insert(0);
+        *count += 1;
+        if *count > 1 {
+            ep.label = format!("{} {}", ep.label, count);
         }
-    });
+    }
 
     endpoints
 }

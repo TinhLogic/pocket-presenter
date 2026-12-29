@@ -1,8 +1,8 @@
 # Pocket Presenter
 
-Ứng dụng điều khiển slide và màn hình nhắc bài (Presenter View) không dây giữa điện thoại và **macOS** — viết **100% thuần Rust (`Tauri v2` + `Axum`)**, đóng gói gọn thành một ứng dụng Desktop + Menu Bar duy nhất (`Pocket Presenter.app`, ~15 MB), không cần mở Terminal hay cài Node.js khi sử dụng.
+Ứng dụng điều khiển slide và màn hình nhắc bài (Presenter View) không dây giữa điện thoại / **iPad** và **macOS** — viết **100% thuần Rust (`Tauri v2` + `Axum`)**, đóng gói gọn thành một ứng dụng Desktop + Menu Bar duy nhất (`Pocket Presenter.app`, ~15 MB), không cần mở Terminal hay cài Node.js khi sử dụng.
 
-Giao diện điều phối trên macOS sử dụng nền kính **Liquid Glass** (macOS 26+) / **Vibrancy** (macOS 12–15), trong khi giao diện trên điện thoại giữ nguyên nền đen chuyên dụng (**Đen tuyền OLED `#000000`** trên iPhone và **Tối dịu IPS `#111316`** trên Android) để không hất sáng lên mặt người thuyết trình trong khán phòng tối.
+Giao diện điều phối trên macOS sử dụng nền kính **Liquid Glass** (macOS 26+) / **Vibrancy** (macOS 12–15), trong khi giao diện trên thiết bị trình chiếu giữ nguyên nền đen chuyên dụng (**Đen tuyền OLED `#000000`** trên iPhone và **Tối dịu IPS `#111316`** trên Android / iPad) để không hất sáng lên mặt người thuyết trình trong khán phòng tối.
 
 ---
 
@@ -16,13 +16,14 @@ Giao diện điều phối trên macOS sử dụng nền kính **Liquid Glass** 
 - **Đồng bộ hai chiều với Microsoft PowerPoint trên macOS**: Giao tiếp trực tiếp qua AppleEvents gốc (`osascript`) nên vẫn chuyển slide mượt mà ngay cả khi cửa sổ PowerPoint không được focus (khi đang họp Zoom / Google Meet), đồng thời tự nhảy lời nhắc trên điện thoại nếu bạn bấm chuyển slide trên MacBook.
 - **Hỗ trợ nạp tệp `.pptx` độc lập**: Kéo thả trực tiếp tệp `.pptx` vào app để đọc tiêu đề, nội dung chính, ghi chú diễn giả và ảnh xem trước SVG ngay cả khi chưa mở PowerPoint — hoặc bấm **Mở & trình chiếu toàn màn hình** từ app.
 - **Chống tự tắt màn hình trên Safari iOS và Chrome Android**: Kết hợp `Screen Wake Lock API` và luồng video câm `1.5 KB` (`/keepawake.mp4`, hỗ trợ `206 Partial Content`) kích hoạt từ cú chạm đầu tiên qua mạng LAN HTTP.
-- **Tối ưu riêng theo thiết bị di động**:
+- **Tối ưu riêng theo thiết bị di động & máy tính bảng**:
 
 | Thiết bị | Kích thước & Tấm nền | Viewport CSS | Chế độ tối ưu tự động |
 | :--- | :--- | :--- | :--- |
 | **Sony Xperia XZ2** | 5.7" IPS LCD (18:9, `1080×2160`) | `360 × 720 pt` (`@3x`) | Nền **Tối dịu IPS (`#111316`)**, chống lóa chữ, rung `Vibration API`, Fullscreen API gốc |
 | **iPhone 15** | 6.1" Super Retina XDR OLED (19.5:9, `1179×2556`) | `393 × 852 pt` (`@3x`) | Nền **Đen tuyền OLED (`#000000`)**, đệm Safe Area 4 cạnh tránh **Dynamic Island & Home Indicator**, rung **Taptic Engine** (iOS 18+) |
 | **iPhone 17 Pro** | 6.3" Super Retina XDR OLED 120Hz (19.5:9, `1206×2622`) | `402 × 874 pt` (`@3x`) | Nền **Đen tuyền OLED (`#000000`)**, bố cục rộng rãi theo chiều cao `874 pt`, Safe Area 4 cạnh dọc/ngang, rung **Taptic Engine** |
+| **iPad Gen 11 (A16)** | 11" Liquid Retina IPS LCD (`2360×1640`, 264 ppi) | `820 × 1180 pt` (dọc) / `1180 × 820 pt` (ngang, `@2x`) | Nhận diện iPadOS Safari (`Macintosh` + cảm ứng đa điểm), nền **Tối dịu IPS (`#111316`)**, bố cục 2 cột ngang cho bục giảng, cỡ chữ mặc định `24 px`, phím tắt bàn phím ngoài (`←`/`→`, `B`, `/`, `Cmd+K`), giữ sáng LAN Keep-Awake |
 
 ---
 
@@ -80,36 +81,33 @@ make clean   # Xóa thư mục output/ và cache build trong src-tauri/target/
    - **Đồng bộ trực tiếp**: Mở sẵn tệp bài giảng trong **Microsoft PowerPoint** — app tự động phát hiện và đồng bộ 2 chiều.
    - **Nạp tệp độc lập**: Kéo thả tệp `.pptx` vào khung Dropzone trên bảng điều phối (hoặc bấm để chọn tệp), sau đó bấm **Mở & trình chiếu toàn màn hình** hoặc **Trình chiếu trong cửa sổ** khi sẵn sàng.
 
-### Bước 2: Kết nối điện thoại qua QR + OTP 6 số
+### Bước 2: Kết nối điện thoại / iPad qua QR + OTP 6 số
 
-1. Tại mục **Mạng kết nối** trên app Mac, chọn đúng card mạng mà điện thoại đang dùng chung (Wi-Fi / LAN `en0`, Hotspot macOS `bridge*`, hoặc cáp USB).
-2. Dùng camera mặc định trên iPhone hoặc Android quét **mã QR** trên màn hình Mac rồi mở liên kết.
-3. Ngay khi quét xong, màn hình Mac sẽ bật hộp thoại hiển thị **mã OTP 6 số** (hiệu lực 5 phút). Nhập 6 số này trên điện thoại và bấm **Kết nối**.
-   - Nếu lỡ đóng hộp thoại OTP trên Mac, bấm **Hiện lại OTP trên máy Mac** ngay trên màn hình điện thoại hoặc nút **Hiện mã OTP** trên Mac.
+1. Tại mục **Mạng kết nối** trên app Mac, chọn đúng mạng mà thiết bị đang dùng chung (như **Wi-Fi / LAN chính**, **Hotspot / USB macOS**, hoặc **Hotspot USB (iPhone / iPad)**).
+2. Dùng camera mặc định trên iPhone, iPad Gen 11 hoặc Android quét **mã QR** trên màn hình Mac rồi mở liên kết.
+3. Ngay khi quét xong, màn hình Mac sẽ bật hộp thoại hiển thị **mã OTP 6 số** (hiệu lực 5 phút). Nhập 6 số này trên điện thoại / iPad và bấm **Kết nối**.
+   - Nếu lỡ đóng hộp thoại OTP trên Mac, bấm **Hiện lại OTP trên máy Mac** ngay trên màn hình thiết bị hoặc nút **Hiện mã OTP** trên Mac.
    - Để ngắt thiết bị hiện tại và ghép nối lại máy khác, bấm **Ngắt phiên hiện tại** / **Tạo mã QR mới** (hoặc chọn **Tạo mã QR mới** từ icon trên **Menu Bar**).
 
-### Bước 3: Điều khiển trên điện thoại khi thuyết trình
+### Bước 3: Điều khiển trên điện thoại / iPad khi thuyết trình
 
 - **Thanh công cụ phía trên**:
   - **Nút số trang (`01 / 01`)**: Mở danh sách toàn bộ slide kèm thanh tìm kiếm nhanh theo số trang, tiêu đề hoặc ghi chú (hỗ trợ phím tắt `/` hoặc `Cmd+K` / `Ctrl+K`).
   - **Đồng hồ (`00:00`)**: Bấm để bắt đầu / tạm dừng / đặt lại thời gian nói và chọn thời lượng mục tiêu (`5`–`60 phút`). Đồng hồ chuyển vàng khi còn `20%` thời lượng và chuyển đỏ khi quá giờ.
   - **Ẩn / hiện ảnh xem trước**: Thu gọn dải ảnh slide hiện tại & slide kế tiếp để dành tối đa diện tích cho lời nhắc diễn giả.
-  - **Toàn màn hình**: Bật chế độ toàn màn hình trên Android; riêng trên Safari iPhone sẽ mở hướng dẫn **Share -> Add to Home Screen** để mở dưới dạng Standalone PWA (ẩn hoàn toàn thanh địa chỉ Safari).
   - **Tùy chỉnh**: Chỉnh cỡ chữ lời nhắc (`16–36 px`), chuyển tông màu màn hình (**Tối dịu (IPS)** / **Đen tuyền (OLED)** / **Sáng (Phòng họp)**), bật giữ màn hình sáng thủ công và bật/tắt trình chiếu PowerPoint.
 - **Cụm nút thao tác 1 tay phía dưới (Thumb Bar)**:
   - **Trước / Tiếp theo**: Lùi hoặc sang slide kế tiếp (có phản hồi rung xúc giác nhẹ và đồng bộ tức thì qua WebSocket).
-  - **Màn hình đen**: Chuyển màn hình máy chiếu sang đen tuyền khi cần thu hút sự chú ý của khán giả về phía diễn giả, bấm lại để chiếu tiếp.
-  - **Toàn màn hình trình chiếu**: Bật hoặc thoát chế độ Slide Show trên PowerPoint.
+  - **Màn hình đen** & **Toàn màn hình trình chiếu** (2 nút ở giữa): Bấm nhanh để che đen máy chiếu hoặc bật/thoát Slide Show; nhấn giữ để xem chú thích chức năng.
 
 ### Khi đi thuyết trình thực tế (Wi-Fi hội trường bật Client Isolation)
 
 Nhiều mạng Wi-Fi công cộng/hội trường chặn các thiết bị trong cùng mạng nhìn thấy nhau:
 
-- **Kết nối không dây (iPhone & Android)**: Bật **Điểm truy cập cá nhân (Personal Hotspot)** trên điện thoại, cho MacBook kết nối vào Hotspot đó, chọn dải mạng tương ứng trong mục **Mạng kết nối** trên `Pocket Presenter.app` rồi quét mã QR.
-- **Kết nối qua cáp USB (Android)**: Cắm cáp USB từ điện thoại vào máy Mac (đã bật USB Debugging), chạy lệnh dưới đây rồi chọn mục **`Cáp USB (adb reverse)`** để lấy mã QR / mở `http://localhost:4321` trên Chrome điện thoại:
-  ```bash
-  adb reverse tcp:4321 tcp:4321
-  ```
+- **Kết nối không dây (iPhone, iPad & Android)**: Bật **Điểm truy cập cá nhân (Personal Hotspot)** trên điện thoại (hoặc iPad bản Cellular), cho MacBook (và iPad Wi-Fi nếu dùng iPad) kết nối chung vào Hotspot đó, chọn mạng tương ứng trong mục **Mạng kết nối** trên `Pocket Presenter.app` rồi quét mã QR.
+- **Kết nối có dây qua USB-C với iPad Gen 11**:
+  - **iPad Gen 11 bản Wi-Fi + Cellular**: Cắm cáp USB-C vào MacBook, bật **Điểm truy cập cá nhân** trên iPad rồi chọn **Hotspot USB (iPhone / iPad)** trên app Mac và quét mã QR.
+  - **iPad Gen 11 bản Wi-Fi**: Cắm cáp USB-C vào MacBook, vào **System Settings -> General -> Sharing -> Internet Sharing**, chọn chia sẻ tới **iPad USB** và bật Internet Sharing, sau đó chọn **Hotspot / USB macOS** trên app Mac và quét mã QR.
 
 ---
 
