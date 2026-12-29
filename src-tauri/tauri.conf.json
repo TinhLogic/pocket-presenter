@@ -19,19 +19,7 @@
         "fullscreen": false,
         "dragDropEnabled": false,
         "visible": false,
-        "transparent": true,
-        "theme": "Dark",
-        "titleBarStyle": "Overlay",
-        "hiddenTitle": true,
-        "trafficLightPosition": {
-          "x": 20,
-          "y": 22
-        },
-        "windowEffects": {
-          "effects": ["liquidGlassRegular", "hudWindow"],
-          "state": "active",
-          "interactive": true
-        }
+        "theme": "Dark"
       }
     ],
     "security": {
@@ -40,16 +28,21 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["app", "dmg"],
+    "targets": ["app", "dmg", "nsis"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
-      "icons/icon.png"
+      "icons/icon.ico"
     ],
     "macOS": {
       "minimumSystemVersion": "12.0"
+    },
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/icon.ico"
+      }
     }
   }
 }

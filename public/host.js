@@ -24,10 +24,16 @@
 
   const isDesktopApp =
     new URLSearchParams(window.location.search).get('desktop') === '1';
+  const isWindowsDesktop =
+    isDesktopApp && /Windows/i.test(navigator.userAgent);
   if (isDesktopApp) {
-    document.documentElement.setAttribute('data-macos-vibrancy', 'true');
-    if (hostTitlebarDrag) {
-      hostTitlebarDrag.hidden = false;
+    if (isWindowsDesktop) {
+      document.documentElement.setAttribute('data-desktop-platform', 'windows');
+    } else {
+      document.documentElement.setAttribute('data-macos-vibrancy', 'true');
+      if (hostTitlebarDrag) {
+        hostTitlebarDrag.hidden = false;
+      }
     }
   }
 

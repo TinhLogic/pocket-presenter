@@ -823,6 +823,7 @@ async fn macos_host_vibrancy_isolated_from_phone_black_theme() {
         .unwrap();
     assert!(host_js.contains("get('desktop') === '1'"));
     assert!(host_js.contains("setAttribute('data-macos-vibrancy', 'true')"));
+    assert!(host_js.contains("setAttribute('data-desktop-platform', 'windows')"));
     assert!(!host_js.contains("adb reverse"));
     assert!(!host_js.contains("${ep.url}"));
     assert!(!host_js.contains("Cáp USB"));
@@ -844,6 +845,7 @@ async fn macos_host_vibrancy_isolated_from_phone_black_theme() {
         .await
         .unwrap();
     assert!(styles_css.contains("html[data-macos-vibrancy=\"true\"]"));
+    assert!(styles_css.contains("html[data-desktop-platform=\"windows\"]"));
     assert!(styles_css.contains("--cue-accent: #d4a048;"));
     assert!(styles_css.contains("html[data-macos-vibrancy=\"true\"] .host-sidebar"));
     assert!(styles_css.contains("html[data-macos-vibrancy=\"true\"] .qr-box"));
@@ -868,6 +870,14 @@ async fn macos_host_vibrancy_isolated_from_phone_black_theme() {
     assert_eq!(
         classify_interface_label("en7", "172.20.10.2"),
         ("Hotspot USB (iPhone / iPad)", 0)
+    );
+    assert_eq!(
+        classify_interface_label("Local Area Connection* 10", "192.168.137.1"),
+        ("Hotspot Windows", 0)
+    );
+    assert_eq!(
+        classify_interface_label("Wi-Fi", "192.168.1.50"),
+        ("Wi-Fi / LAN chính", 1)
     );
     assert_eq!(
         classify_interface_label("en0", "192.168.1.10"),

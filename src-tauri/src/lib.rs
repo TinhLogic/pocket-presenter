@@ -132,11 +132,21 @@ pub fn run() {
             });
             app.manage(managed.clone());
 
-            let tray_builder = TrayIconBuilder::new()
+            let mut tray_builder = TrayIconBuilder::new()
                 .menu(&tray_menu)
                 .tooltip("Pocket Presenter")
-                .show_menu_on_left_click(true)
-                .icon_templated(tauri::include_image!("./icons/tray-template.png"));
+                .show_menu_on_left_click(true);
+
+            #[cfg(target_os = "macos")]
+            {
+                tray_builder = tray_builder
+                    .icon_templated(tauri::include_image!("./icons/tray-template.png"));
+            }
+            #[cfg(not(target_os = "macos"))]
+            {
+                tray_builder = tray_builder
+                    .icon(tauri::include_image!("./icons/32x32.png"));
+            }
 
             let state_for_menu = managed.clone();
             let _tray = tray_builder

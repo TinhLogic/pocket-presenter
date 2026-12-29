@@ -22,16 +22,22 @@ fn should_skip_interface(name: &str) -> bool {
 }
 
 pub fn classify_interface_label(iface_name: &str, ip_str: &str) -> (&'static str, usize) {
-    if iface_name.starts_with("bridge") {
+    let lower = iface_name.to_ascii_lowercase();
+    if lower.starts_with("bridge") {
         ("Hotspot / USB macOS", 0)
-    } else if iface_name != "en0" && iface_name.starts_with("en") && ip_str.starts_with("172.20.10.") {
+    } else if iface_name != "en0" && lower.starts_with("en") && ip_str.starts_with("172.20.10.") {
         // Dải IP mặc định của Điểm truy cập cá nhân qua cáp USB trên iPhone / iPad
         ("Hotspot USB (iPhone / iPad)", 0)
-    } else if iface_name == "en0" {
+    } else if ip_str.starts_with("192.168.137.")
+        || (lower.contains("wi-fi direct") && lower.contains("virtual"))
+    {
+        // Dải 192.168.137.x là dải mặc định của Mobile Hotspot trên Windows
+        ("Hotspot Windows", 0)
+    } else if iface_name == "en0" || lower.contains("wi-fi") || lower.contains("wlan") {
         ("Wi-Fi / LAN chính", 1)
-    } else if iface_name.starts_with("en") {
+    } else if lower.starts_with("en") || lower.contains("ethernet") {
         ("Mạng LAN", 2)
-    } else if iface_name.starts_with("utun") {
+    } else if lower.starts_with("utun") || lower.contains("vpn") || lower.contains("tap") {
         ("VPN / Tunnel", 3)
     } else {
         ("Mạng nội bộ", 4)

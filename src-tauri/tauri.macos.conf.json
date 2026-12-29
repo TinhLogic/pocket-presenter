@@ -1,0 +1,32 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Pocket Presenter",
+        "width": 960,
+        "height": 640,
+        "minWidth": 760,
+        "minHeight": 540,
+        "resizable": true,
+        "fullscreen": false,
+        "dragDropEnabled": false,
+        "visible": false,
+        "transparent": true,
+        "theme": "Dark",
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": {
+          "x": 20,
+          "y": 22
+        },
+        "windowEffects": {
+          "effects": ["liquidGlassRegular", "hudWindow"],
+          "state": "active",
+          "interactive": true
+        }
+      }
+    ]
+  }
+}

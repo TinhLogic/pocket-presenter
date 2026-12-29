@@ -1607,7 +1607,8 @@ button,
   -webkit-user-select: none;
 }
 
-html[data-macos-vibrancy="true"] {
+html[data-macos-vibrancy="true"],
+html[data-desktop-platform="windows"] {
   color-scheme: dark;
   --bg-canvas: transparent;
   --glass-stage: rgba(14, 13, 12, 0.48);
@@ -1636,6 +1637,13 @@ html[data-macos-vibrancy="true"] {
   --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+html[data-desktop-platform="windows"] {
+  --bg-canvas: #12110f;
+  --glass-stage: #12110f;
+  --glass-sidebar: #161513;
+  --glass-content: #12110f;
+}
+
 html[data-macos-vibrancy="true"],
 html[data-macos-vibrancy="true"] body {
   background-color: transparent;
@@ -1643,7 +1651,15 @@ html[data-macos-vibrancy="true"] body {
   color: var(--text-primary);
 }
 
-html[data-macos-vibrancy="true"] .host-page {
+html[data-desktop-platform="windows"],
+html[data-desktop-platform="windows"] body {
+  background-color: #12110f;
+  background-image: none;
+  color: var(--text-primary);
+}
+
+html[data-macos-vibrancy="true"] .host-page,
+html[data-desktop-platform="windows"] .host-page {
   height: 100vh;
   max-width: none;
   margin: 0;
@@ -1651,7 +1667,8 @@ html[data-macos-vibrancy="true"] .host-page {
   background-color: var(--glass-stage);
 }
 
-html[data-macos-vibrancy="true"] .host-grid {
+html[data-macos-vibrancy="true"] .host-grid,
+html[data-desktop-platform="windows"] .host-grid {
   display: grid;
   grid-template-columns: 304px 1fr;
   gap: 0;
@@ -1660,18 +1677,21 @@ html[data-macos-vibrancy="true"] .host-grid {
 }
 
 @media (max-width: 820px) {
-  html[data-macos-vibrancy="true"] .host-page {
+  html[data-macos-vibrancy="true"] .host-page,
+  html[data-desktop-platform="windows"] .host-page {
     height: auto;
     min-height: 100vh;
   }
 
-  html[data-macos-vibrancy="true"] .host-grid {
+  html[data-macos-vibrancy="true"] .host-grid,
+  html[data-desktop-platform="windows"] .host-grid {
     grid-template-columns: 1fr;
   }
 }
 
-/* Tầng 1: Full-bleed Left Glass Sidebar bám sát mép trên/trái/dưới cửa sổ macOS */
-html[data-macos-vibrancy="true"] .host-sidebar {
+/* Tầng 1: Full-bleed Left Glass Sidebar bám sát mép trên/trái/dưới cửa sổ desktop */
+html[data-macos-vibrancy="true"] .host-sidebar,
+html[data-desktop-platform="windows"] .host-sidebar {
   display: flex;
   flex-direction: column;
   padding: 52px 20px 20px;
@@ -1686,21 +1706,30 @@ html[data-macos-vibrancy="true"] .host-sidebar {
   overflow: visible;
 }
 
+html[data-desktop-platform="windows"] .host-sidebar {
+  padding-top: 24px;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 @media (max-width: 820px) {
-  html[data-macos-vibrancy="true"] .host-sidebar {
+  html[data-macos-vibrancy="true"] .host-sidebar,
+  html[data-desktop-platform="windows"] .host-sidebar {
     border-right: 0;
     border-bottom: 1px solid var(--border-subtle);
   }
 }
 
-html[data-macos-vibrancy="true"] .host-sidebar-brand {
+html[data-macos-vibrancy="true"] .host-sidebar-brand,
+html[data-desktop-platform="windows"] .host-sidebar-brand {
   display: flex;
   flex-direction: column;
   gap: 4px;
   margin-block-end: 0;
 }
 
-html[data-macos-vibrancy="true"] .host-brand {
+html[data-macos-vibrancy="true"] .host-brand,
+html[data-desktop-platform="windows"] .host-brand {
   margin: 0;
   font-size: 16px;
   font-weight: 500;
@@ -1708,7 +1737,8 @@ html[data-macos-vibrancy="true"] .host-brand {
   letter-spacing: 0;
 }
 
-html[data-macos-vibrancy="true"] .host-sidebar .host-card-title {
+html[data-macos-vibrancy="true"] .host-sidebar .host-card-title,
+html[data-desktop-platform="windows"] .host-sidebar .host-card-title {
   margin: 0;
   font-size: 13px;
   font-weight: 400;
@@ -1716,7 +1746,8 @@ html[data-macos-vibrancy="true"] .host-sidebar .host-card-title {
   color: var(--text-secondary);
 }
 
-html[data-macos-vibrancy="true"] .qr-box {
+html[data-macos-vibrancy="true"] .qr-box,
+html[data-desktop-platform="windows"] .qr-box {
   min-height: 224px;
   max-width: 264px;
   padding: 8px;
@@ -1727,38 +1758,45 @@ html[data-macos-vibrancy="true"] .qr-box {
   box-shadow: none;
 }
 
-html[data-macos-vibrancy="true"] .qr-box.is-locked {
+html[data-macos-vibrancy="true"] .qr-box.is-locked,
+html[data-desktop-platform="windows"] .qr-box.is-locked {
   background-color: var(--glass-surface);
   border: 1px solid var(--border-subtle);
 }
 
-html[data-macos-vibrancy="true"] .qr-box img {
+html[data-macos-vibrancy="true"] .qr-box img,
+html[data-desktop-platform="windows"] .qr-box img {
   border-radius: 4px;
 }
 
-html[data-macos-vibrancy="true"] .host-sidebar-controls {
+html[data-macos-vibrancy="true"] .host-sidebar-controls,
+html[data-desktop-platform="windows"] .host-sidebar-controls {
   margin-top: auto;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-html[data-macos-vibrancy="true"] .host-net-label {
+html[data-macos-vibrancy="true"] .host-net-label,
+html[data-desktop-platform="windows"] .host-net-label {
   margin-block-end: 0;
 }
 
-html[data-macos-vibrancy="true"] .host-net-label .setting-label {
+html[data-macos-vibrancy="true"] .host-net-label .setting-label,
+html[data-desktop-platform="windows"] .host-net-label .setting-label {
   font-size: 13px;
   font-weight: 500;
   color: var(--text-secondary);
 }
 
-html[data-macos-vibrancy="true"] .host-auth-actions {
+html[data-macos-vibrancy="true"] .host-auth-actions,
+html[data-desktop-platform="windows"] .host-auth-actions {
   margin-block-start: 0;
 }
 
 /* Tầng 2: Content Stage đen khói mờ sâu để chữ và trạng thái luôn sắc nét trên mọi nền */
-html[data-macos-vibrancy="true"] .host-content {
+html[data-macos-vibrancy="true"] .host-content,
+html[data-desktop-platform="windows"] .host-content {
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -1771,7 +1809,13 @@ html[data-macos-vibrancy="true"] .host-content {
   box-shadow: none;
 }
 
-html[data-macos-vibrancy="true"] .host-header {
+html[data-desktop-platform="windows"] .host-content {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+html[data-macos-vibrancy="true"] .host-header,
+html[data-desktop-platform="windows"] .host-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1781,7 +1825,8 @@ html[data-macos-vibrancy="true"] .host-header {
   border-block-end: 0;
 }
 
-html[data-macos-vibrancy="true"] .host-content-title {
+html[data-macos-vibrancy="true"] .host-content-title,
+html[data-desktop-platform="windows"] .host-content-title {
   margin: 0;
   font-size: 20px;
   font-weight: 500;
@@ -1790,7 +1835,8 @@ html[data-macos-vibrancy="true"] .host-content-title {
   color: var(--text-primary);
 }
 
-html[data-macos-vibrancy="true"] .host-sub {
+html[data-macos-vibrancy="true"] .host-sub,
+html[data-desktop-platform="windows"] .host-sub {
   margin: 4px 0 0 0;
   font-size: 13px;
   font-weight: 400;
@@ -1798,7 +1844,8 @@ html[data-macos-vibrancy="true"] .host-sub {
   color: var(--text-secondary);
 }
 
-html[data-macos-vibrancy="true"] .host-deck-kv-list {
+html[data-macos-vibrancy="true"] .host-deck-kv-list,
+html[data-desktop-platform="windows"] .host-deck-kv-list {
   gap: 0;
   background-color: var(--glass-surface);
   border: 1px solid var(--border-subtle);
@@ -1806,7 +1853,8 @@ html[data-macos-vibrancy="true"] .host-deck-kv-list {
   overflow: hidden;
 }
 
-html[data-macos-vibrancy="true"] .host-kv {
+html[data-macos-vibrancy="true"] .host-kv,
+html[data-desktop-platform="windows"] .host-kv {
   min-height: 44px;
   padding: 12px 16px;
   background-color: transparent;
@@ -1814,25 +1862,30 @@ html[data-macos-vibrancy="true"] .host-kv {
   border-radius: 0;
 }
 
-html[data-macos-vibrancy="true"] .host-kv + .host-kv {
+html[data-macos-vibrancy="true"] .host-kv + .host-kv,
+html[data-desktop-platform="windows"] .host-kv + .host-kv {
   border-top: 1px solid var(--border-subtle);
 }
 
-html[data-macos-vibrancy="true"] .host-kv strong {
+html[data-macos-vibrancy="true"] .host-kv strong,
+html[data-desktop-platform="windows"] .host-kv strong {
   font-weight: 500;
 }
 
-html[data-macos-vibrancy="true"] .host-kv .setting-hint {
+html[data-macos-vibrancy="true"] .host-kv .setting-hint,
+html[data-desktop-platform="windows"] .host-kv .setting-hint {
   font-size: 13px;
   color: var(--text-secondary);
 }
 
-html[data-macos-vibrancy="true"] .host-deck-actions {
+html[data-macos-vibrancy="true"] .host-deck-actions,
+html[data-desktop-platform="windows"] .host-deck-actions {
   margin-block-start: 0;
   gap: 12px;
 }
 
-html[data-macos-vibrancy="true"] .secondary-btn {
+html[data-macos-vibrancy="true"] .secondary-btn,
+html[data-desktop-platform="windows"] .secondary-btn {
   min-height: 40px;
   padding-inline: 16px;
   border-radius: 8px;
@@ -1845,34 +1898,40 @@ html[data-macos-vibrancy="true"] .secondary-btn {
   transition: background-color 140ms var(--ease-standard), border-color 140ms var(--ease-standard), color 140ms var(--ease-standard), transform 140ms var(--ease-standard);
 }
 
-html[data-macos-vibrancy="true"] .secondary-btn:hover:not(:disabled) {
+html[data-macos-vibrancy="true"] .secondary-btn:hover:not(:disabled),
+html[data-desktop-platform="windows"] .secondary-btn:hover:not(:disabled) {
   background-color: var(--glass-surface-hover);
   border-color: var(--border-strong);
 }
 
-html[data-macos-vibrancy="true"] .secondary-btn:active:not(:disabled) {
+html[data-macos-vibrancy="true"] .secondary-btn:active:not(:disabled),
+html[data-desktop-platform="windows"] .secondary-btn:active:not(:disabled) {
   background-color: var(--glass-surface-active);
   transform: scale(0.98);
 }
 
-html[data-macos-vibrancy="true"] .primary-action-btn {
+html[data-macos-vibrancy="true"] .primary-action-btn,
+html[data-desktop-platform="windows"] .primary-action-btn {
   background-color: var(--btn-primary-bg);
   color: var(--btn-primary-fg);
   border: 1px solid transparent;
   box-shadow: none;
 }
 
-html[data-macos-vibrancy="true"] .primary-action-btn:hover:not(:disabled) {
+html[data-macos-vibrancy="true"] .primary-action-btn:hover:not(:disabled),
+html[data-desktop-platform="windows"] .primary-action-btn:hover:not(:disabled) {
   background-color: var(--cue-accent-hover);
   border-color: transparent;
 }
 
-html[data-macos-vibrancy="true"] .primary-action-btn:active:not(:disabled) {
+html[data-macos-vibrancy="true"] .primary-action-btn:active:not(:disabled),
+html[data-desktop-platform="windows"] .primary-action-btn:active:not(:disabled) {
   background-color: var(--cue-accent-active);
   transform: scale(0.98);
 }
 
-html[data-macos-vibrancy="true"] .custom-select-trigger {
+html[data-macos-vibrancy="true"] .custom-select-trigger,
+html[data-desktop-platform="windows"] .custom-select-trigger {
   min-height: 40px;
   padding-inline: 12px;
   border-radius: 8px;
@@ -1883,12 +1942,14 @@ html[data-macos-vibrancy="true"] .custom-select-trigger {
   transition: background-color 140ms var(--ease-standard), border-color 140ms var(--ease-standard);
 }
 
-html[data-macos-vibrancy="true"] .custom-select-trigger:hover {
+html[data-macos-vibrancy="true"] .custom-select-trigger:hover,
+html[data-desktop-platform="windows"] .custom-select-trigger:hover {
   background-color: var(--glass-surface-hover);
   border-color: var(--border-strong);
 }
 
-html[data-macos-vibrancy="true"] .custom-select-listbox {
+html[data-macos-vibrancy="true"] .custom-select-listbox,
+html[data-desktop-platform="windows"] .custom-select-listbox {
   background-color: var(--glass-popover);
   -webkit-backdrop-filter: blur(24px) saturate(140%);
   backdrop-filter: blur(24px) saturate(140%);
@@ -1897,7 +1958,8 @@ html[data-macos-vibrancy="true"] .custom-select-listbox {
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.42);
 }
 
-html[data-macos-vibrancy="true"] .dropzone {
+html[data-macos-vibrancy="true"] .dropzone,
+html[data-desktop-platform="windows"] .dropzone {
   margin-block-start: 0;
   padding: 24px 20px;
   display: flex;
@@ -1912,39 +1974,46 @@ html[data-macos-vibrancy="true"] .dropzone {
   transition: background-color 140ms var(--ease-standard), border-color 140ms var(--ease-standard);
 }
 
-html[data-macos-vibrancy="true"] .dropzone-icon {
+html[data-macos-vibrancy="true"] .dropzone-icon,
+html[data-desktop-platform="windows"] .dropzone-icon {
   width: 18px;
   height: 18px;
   color: var(--text-secondary);
 }
 
-html[data-macos-vibrancy="true"] .dropzone-title {
+html[data-macos-vibrancy="true"] .dropzone-title,
+html[data-desktop-platform="windows"] .dropzone-title {
   margin: 0;
   font-size: 14px;
   font-weight: 500;
 }
 
-html[data-macos-vibrancy="true"] .dropzone-hint {
+html[data-macos-vibrancy="true"] .dropzone-hint,
+html[data-desktop-platform="windows"] .dropzone-hint {
   margin: 0;
   font-size: 12px;
 }
 
-html[data-macos-vibrancy="true"] .dropzone:hover {
+html[data-macos-vibrancy="true"] .dropzone:hover,
+html[data-desktop-platform="windows"] .dropzone:hover {
   background-color: var(--glass-surface-hover);
   border-color: var(--cue-accent);
 }
 
-html[data-macos-vibrancy="true"] .dropzone.is-dragover {
+html[data-macos-vibrancy="true"] .dropzone.is-dragover,
+html[data-desktop-platform="windows"] .dropzone.is-dragover {
   background-color: var(--cue-accent-soft);
   border-color: var(--cue-accent);
 }
 
-html[data-macos-vibrancy="true"] .host-otp-modal-backdrop {
+html[data-macos-vibrancy="true"] .host-otp-modal-backdrop,
+html[data-desktop-platform="windows"] .host-otp-modal-backdrop {
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
 }
 
-html[data-macos-vibrancy="true"] .host-otp-modal {
+html[data-macos-vibrancy="true"] .host-otp-modal,
+html[data-desktop-platform="windows"] .host-otp-modal {
   padding: 20px;
   background-color: var(--glass-popover);
   -webkit-backdrop-filter: blur(28px) saturate(150%);
@@ -1954,17 +2023,20 @@ html[data-macos-vibrancy="true"] .host-otp-modal {
   box-shadow: 0 20px 44px rgba(0, 0, 0, 0.48);
 }
 
-html[data-macos-vibrancy="true"] .host-otp-modal-title {
+html[data-macos-vibrancy="true"] .host-otp-modal-title,
+html[data-desktop-platform="windows"] .host-otp-modal-title {
   font-weight: 500;
 }
 
-html[data-macos-vibrancy="true"] .host-otp-modal-box {
+html[data-macos-vibrancy="true"] .host-otp-modal-box,
+html[data-desktop-platform="windows"] .host-otp-modal-box {
   background-color: var(--glass-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
 }
 
-html[data-macos-vibrancy="true"] .host-otp-modal-code {
+html[data-macos-vibrancy="true"] .host-otp-modal-code,
+html[data-desktop-platform="windows"] .host-otp-modal-code {
   font-weight: 500;
 }
 

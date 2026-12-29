@@ -1,11 +1,14 @@
 CARGO_BIN := $(HOME)/.cargo/bin
-export PATH := $(CARGO_BIN):$(PATH)
+LLVM_BIN  := /opt/homebrew/opt/llvm/bin
+export PATH := $(CARGO_BIN):$(LLVM_BIN):$(PATH)
 
 OUTPUT_DIR := $(CURDIR)/output
 BUNDLE_DIR := $(CURDIR)/src-tauri/target/release/bundle
+WIN_TARGET := x86_64-pc-windows-msvc
+WIN_NSIS_DIR := $(CURDIR)/src-tauri/target/$(WIN_TARGET)/release/bundle/nsis
 APP_NAME   := Pocket Presenter.app
 
-.PHONY: all build app dmg dev test install clean
+.PHONY: all build app dmg exe windows dev test install clean
 
 all: build
 
@@ -25,6 +28,13 @@ dmg:
 	codesign --force --deep --sign - "$(OUTPUT_DIR)/$(APP_NAME)"
 	cp -f "$(BUNDLE_DIR)/dmg/"*.dmg "$(OUTPUT_DIR)/"
 	@echo "✅ Đã xuất ứng dụng & bộ cài .dmg tại: $(OUTPUT_DIR)/"
+
+exe windows:
+	cd src-tauri && cargo tauri build --runner cargo-xwin --target $(WIN_TARGET) --bundles nsis
+	mkdir -p "$(OUTPUT_DIR)"
+	rm -f "$(OUTPUT_DIR)"/*-setup.exe
+	cp -f "$(WIN_NSIS_DIR)"/*-setup.exe "$(OUTPUT_DIR)/"
+	@echo "✅ Đã xuất bộ cài Windows (.exe) tại: $(OUTPUT_DIR)/"
 
 dev:
 	cd src-tauri && cargo tauri dev
