@@ -56,7 +56,10 @@ const ASSET_APP_JS: &[u8] = include_bytes!("../../public/app.js");
 const ASSET_HOST_JS: &[u8] = include_bytes!("../../public/host.js");
 const ASSET_MANIFEST: &[u8] = include_bytes!("../../public/manifest.webmanifest");
 const ASSET_ICON_SVG: &[u8] = include_bytes!("../../public/icon.svg");
+const ASSET_FAVICON_32: &[u8] = include_bytes!("../../public/favicon-32x32.png");
 const ASSET_APPLE_ICON: &[u8] = include_bytes!("../../public/apple-touch-icon.png");
+const ASSET_ICON_192: &[u8] = include_bytes!("../../public/icon-192.png");
+const ASSET_ICON_512: &[u8] = include_bytes!("../../public/icon-512.png");
 const ASSET_KEEPAWAKE_MP4: &[u8] = include_bytes!("../../public/keepawake.mp4");
 
 #[derive(Clone)]
@@ -1627,8 +1630,20 @@ pub async fn start_presenter_server(
             }),
         )
         .route(
+            "/favicon-32x32.png",
+            get(|| async { static_asset_response(ASSET_FAVICON_32, "image/png") }),
+        )
+        .route(
             "/apple-touch-icon.png",
             get(|| async { static_asset_response(ASSET_APPLE_ICON, "image/png") }),
+        )
+        .route(
+            "/icon-192.png",
+            get(|| async { static_asset_response(ASSET_ICON_192, "image/png") }),
+        )
+        .route(
+            "/icon-512.png",
+            get(|| async { static_asset_response(ASSET_ICON_512, "image/png") }),
         )
         .route("/keepawake.mp4", get(handle_keepawake_mp4))
         .route("/api/session", get(handle_api_session))

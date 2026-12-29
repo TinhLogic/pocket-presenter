@@ -1,47 +1,56 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="128" height="128">
   <defs>
-    <linearGradient id="bgWhite" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#FFFFFF" />
-      <stop offset="100%" stop-color="#EEF1F6" />
+    <linearGradient id="bg" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#FCF8F1"/>
+      <stop offset="100%" stop-color="#EFE5D5"/>
     </linearGradient>
-    <linearGradient id="cardBack" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#8F9BB0" />
-      <stop offset="100%" stop-color="#576173" />
+    <linearGradient id="beam" x1="0.5" y1="1" x2="0.5" y2="0">
+      <stop offset="0%" stop-color="#F28A42"/>
+      <stop offset="100%" stop-color="#FFE6AF"/>
     </linearGradient>
-    <linearGradient id="cardFront" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#252A35" />
-      <stop offset="100%" stop-color="#0E1015" />
+    <linearGradient id="screenLeft" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFAB7D"/>
+      <stop offset="100%" stop-color="#EC6240"/>
     </linearGradient>
-    <linearGradient id="amberStroke" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="rgba(255, 255, 255, 0.24)" />
-      <stop offset="100%" stop-color="rgba(255, 255, 255, 0.08)" />
+    <linearGradient id="screenRight" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#E65336"/>
+      <stop offset="100%" stop-color="#C43828"/>
     </linearGradient>
-    <linearGradient id="playFill" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#FFFFFF" />
-      <stop offset="100%" stop-color="#E3EAF5" />
+    <radialGradient id="spotWash" cx="50%" cy="94%" r="70%">
+      <stop offset="0%" stop-color="#FFEBBF" stop-opacity="0.72"/>
+      <stop offset="52%" stop-color="#FFB475" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#EE6644" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="foldRidge" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="rgba(255,244,230,0.42)"/>
+      <stop offset="55%" stop-color="rgba(255,244,230,0.70)"/>
+      <stop offset="100%" stop-color="rgba(255,244,230,0.22)"/>
     </linearGradient>
-    <linearGradient id="wifiBlue" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0%" stop-color="#007AFF" />
-      <stop offset="100%" stop-color="#38BDF8" />
-    </linearGradient>
+    <clipPath id="screenClip">
+      <path d="M174 314 C174 252 224 206 286 212 C436 226 588 226 738 212 C800 206 850 252 850 314 L850 532 C850 594 800 640 738 634 C588 620 436 620 286 634 C224 640 174 594 174 532 Z"/>
+    </clipPath>
+    <filter id="shGroup" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="30" stdDeviation="30" flood-color="#8C3B22" flood-opacity="0.21"/>
+    </filter>
+    <filter id="shScreen" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#6B1D13" flood-opacity="0.26"/>
+    </filter>
   </defs>
 
-  <rect width="128" height="128" rx="28" fill="url(#bgWhite)" />
-  <rect x="0.75" y="0.75" width="126.5" height="126.5" rx="27.25" fill="none" stroke="rgba(0, 0, 0, 0.08)" stroke-width="1.5" />
+  <rect width="1024" height="1024" rx="228" fill="url(#bg)"/>
+  <rect x="4" y="4" width="1016" height="1016" rx="224" fill="none" stroke="rgba(120,75,40,0.08)" stroke-width="8"/>
 
-  <!-- Thẻ slide phía sau -->
-  <rect x="12" y="34" width="84" height="60" rx="10" fill="url(#cardBack)" stroke="rgba(255, 255, 255, 0.35)" stroke-width="1" />
-
-  <!-- Thẻ slide chính phía trước -->
-  <rect x="18" y="42" width="86" height="62" rx="11" fill="url(#cardFront)" stroke="url(#amberStroke)" stroke-width="1.4" />
-
-  <!-- Biểu tượng Next Slide (▶|) trắng sứ -->
-  <path d="M46 60.5 C46 58.8 47.9 57.7 49.4 58.7 L67.6 70.7 C69 71.6 69 73.6 67.6 74.5 L49.4 86.5 C47.9 87.5 46 86.4 46 84.7 Z" fill="url(#playFill)" />
-  <rect x="72" y="59" width="5.5" height="27.2" rx="2.75" fill="url(#playFill)" />
-
-  <!-- 2 vạch sóng Wi-Fi xanh Cupertino ôm góc trên phải -->
-  <g fill="none" stroke="url(#wifiBlue)" stroke-linecap="round" stroke-width="4.4">
-    <path d="M95 25 A17 17 0 0 1 112 42" />
-    <path d="M95 17 A25 25 0 0 1 120 42" />
+  <g filter="url(#shGroup)">
+    <!-- Luồng chiếu hắt sáng ấm từ dưới lên -->
+    <path d="M436 814 C410 814 396 792 410 760 L482 592 L542 592 L614 760 C628 792 614 814 588 814 Z" fill="url(#beam)"/>
+    <!-- Màn chiếu cong mềm có nếp gấp origami chéo & quầng hắt sáng -->
+    <g clip-path="url(#screenClip)" filter="url(#shScreen)">
+      <rect x="166" y="200" width="692" height="448" fill="url(#screenRight)"/>
+      <path d="M166 200 L740 200 L380 650 L166 650 Z" fill="url(#screenLeft)"/>
+      <ellipse cx="512" cy="602" rx="330" ry="285" fill="url(#spotWash)"/>
+      <path d="M702 212 L396 632" stroke="url(#foldRidge)" stroke-width="6.5" stroke-linecap="round"/>
+    </g>
+    <!-- Viền sáng mảnh dọc đỉnh màn chiếu -->
+    <path d="M250 223 C416 234 608 234 774 223" fill="none" stroke="rgba(255,244,230,0.45)" stroke-width="6" stroke-linecap="round"/>
   </g>
 </svg>

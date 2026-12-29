@@ -146,7 +146,7 @@ pub fn run() {
             #[cfg(not(target_os = "macos"))]
             {
                 tray_builder = tray_builder
-                    .icon(tauri::include_image!("./icons/32x32.png"));
+                    .icon(tauri::include_image!("./icons/tray-windows.png"));
             }
 
             let state_for_menu = managed.clone();

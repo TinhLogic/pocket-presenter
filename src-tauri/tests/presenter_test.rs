@@ -482,8 +482,17 @@ async fn server_2fa_qr_otp_pairing_range_206_and_websocket_sync() {
         .unwrap();
     assert_eq!(svg_icon_res.status(), StatusCode::OK);
     let svg_icon_text = svg_icon_res.text().await.unwrap();
-    assert!(svg_icon_text.contains("amberStroke"));
-    assert!(svg_icon_text.contains("playFill"));
+    assert!(svg_icon_text.contains("<svg"));
+    assert!(svg_icon_text.contains("id=\"screenClip\""));
+    assert!(svg_icon_text.contains("id=\"beam\""));
+
+    for png_path in ["/favicon-32x32.png", "/icon-192.png", "/icon-512.png"] {
+        let res = client.get(format!("{}{}", base_url, png_path)).send().await.unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        assert_eq!(res.headers().get("content-type").unwrap(), "image/png");
+        let bytes = res.bytes().await.unwrap();
+        assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"));
+    }
 
     // 6. Upload .pptx và kiểm tra đồng bộ điều khiển slide qua WebSocket
     let sample_pptx = build_minimal_pptx(&[
