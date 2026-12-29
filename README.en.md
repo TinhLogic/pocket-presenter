@@ -174,4 +174,4 @@ pocket-presenter/
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) (in Vietnamese) for how to report bugs, run the project locally and send pull requests.
+See [CONTRIBUTING.en.md](CONTRIBUTING.en.md) for how to report bugs, run the project locally and send pull requests.

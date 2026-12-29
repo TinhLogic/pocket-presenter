@@ -1,4 +1,8 @@
-# Đóng góp cho Pocket Presenter
+<h1 align="center">Đóng góp cho Pocket Presenter</h1>
+
+<p align="center">
+  <b>Tiếng Việt</b> | <a href="CONTRIBUTING.en.md">English</a>
+</p>
 
 Cảm ơn bạn đã quan tâm. Tài liệu này hướng dẫn cách báo lỗi, chạy dự án trên máy và gửi thay đổi.
 
@@ -42,7 +46,7 @@ Không cần Node.js. Muốn build bộ cài Windows từ macOS (`make exe`), xe
 - **Giao diện được nhúng vào app.** Các tệp trong `public/` được đưa vào binary bằng `include_bytes!`, nên phải build lại mới thấy thay đổi. Thêm tệp mới thì cần khai báo và tạo route trong `src-tauri/src/server.rs`.
 - **Giao diện là HTML/CSS/JS thuần**, không dùng framework hay bước build. CSP chỉ cho phép script từ chính app, nên không dùng script nội tuyến hoặc CDN.
 - **App chạy trên cả macOS và Windows.** Code riêng cho từng hệ điều hành đặt sau `#[cfg(target_os = "...")]`. Chữ hiển thị chung dùng "máy tính", không dùng "máy Mac".
-- **Chữ trên giao diện viết bằng tiếng Việt.**
+- **Chữ trên giao diện viết bằng tiếng Việt.** Nếu không viết được tiếng Việt, hãy ghi chữ tiếng Anh trong pull request và nhờ dịch giúp.
 - **Dữ liệu từ `.pptx` là dữ liệu không tin cậy.** Mọi chuỗi đưa vào SVG/HTML phải được escape, và cần có giới hạn kích thước khi đọc tệp.
 - **Không nới lỏng xác thực** (QR dùng một lần, OTP, gắn IP, một phiên thiết bị, kiểm tra Origin) nếu chưa trao đổi trước trong issue.
 
@@ -87,4 +91,4 @@ iOS and Android only show the virtual keyboard when focus happens inside a user 
 1. Với thay đổi lớn, mở issue trao đổi hướng làm trước.
 2. Giữ pull request nhỏ, tập trung vào một mục tiêu.
 3. Mô tả vấn đề, cách giải quyết và cách bạn đã kiểm tra. Thay đổi giao diện thì kèm ảnh trước và sau.
-4. Cập nhật cả `README.md` và `README.en.md` nếu thay đổi cách cài đặt, cách dùng hoặc giới hạn của app.
+4. Cập nhật cả `README.md` và `README.en.md` nếu thay đổi cách cài đặt, cách dùng hoặc giới hạn của app. Nếu thay đổi quy trình đóng góp, cập nhật cả `CONTRIBUTING.md` và `CONTRIBUTING.en.md`.
