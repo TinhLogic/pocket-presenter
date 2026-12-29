@@ -1,7 +1,7 @@
 {
   "name": "Pocket Presenter",
   "short_name": "Presenter",
-  "description": "Màn hình nhắc bài và điều khiển slide cho Sony Xperia XZ2",
+  "description": "Điều khiển slide và màn hình nhắc bài không dây cho iPhone & Android",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#111316",
@@ -12,6 +12,11 @@
       "src": "/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
     }
   ]
 }
