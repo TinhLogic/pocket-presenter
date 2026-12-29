@@ -48,7 +48,7 @@ You don't need Node.js. To build the Windows installer from macOS (`make exe`), 
 - **The UI is embedded in the app.** Files in `public/` are compiled into the binary with `include_bytes!`, so you need to rebuild to see changes. New files must be declared and given a route in `src-tauri/src/server.rs`.
 - **The UI is plain HTML/CSS/JS**, with no framework or build step. The CSP only allows scripts from the app itself, so don't use inline scripts or CDNs.
 - **The app runs on both macOS and Windows.** Put platform-specific code behind `#[cfg(target_os = "...")]`. In shared UI text, say "máy tính" (computer), not "máy Mac" (Mac).
-- **UI text is written in Vietnamese.** If you don't write Vietnamese, put the English text in your pull request and ask for help with the translation.
+- **UI text needs both Vietnamese and English.** Write the Vietnamese directly in the HTML/JS (in JS, wrap it in `t('…')` and use `{name}` for the parts that change), then add the English to `public/i18n.js`. Text produced by Rust goes in `src-tauri/src/i18n.rs`. `make test` fails if a translation is missing. If you only write one of the two languages, say so in your pull request and ask for help with the other.
 - **Treat `.pptx` data as untrusted.** Escape every string that goes into SVG/HTML, and limit sizes when reading files.
 - **Don't loosen authentication** (single-use QR, OTP, IP binding, one device session, Origin check) without discussing it in an issue first.
 
@@ -65,7 +65,7 @@ make test
   - Scan the QR code, enter the OTP, then drop the network and reconnect
   - Change slides from both the phone and PowerPoint
   - Enlarge a slide in portrait and landscape
-  - The soft dark (Tối dịu), black (Đen tuyền) and light (Sáng) themes
+  - The soft dark, black and light themes
 
 ## Branches and commits
 
