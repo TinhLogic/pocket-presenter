@@ -8,6 +8,8 @@
   <a href="README.md">Tiếng Việt</a> | <b>English</b>
 </p>
 
+> This page was automatically translated from Vietnamese by AI. If anything is unclear or differs, the [Vietnamese version](README.md) takes precedence.
+
 A wireless slide remote and Presenter View that connects your phone or **iPad** to **macOS / Windows**. It is written **entirely in Rust (`Tauri v2` + `Axum`)** and ships as a single desktop + system tray / menu bar app (`Pocket Presenter.app` on macOS, a `-setup.exe` installer on Windows). You don't need a terminal or Node.js to use it.
 
 The desktop control panel uses a dark interface (**Liquid Glass** / **Vibrancy** on macOS, a matching dark UI on Windows). The phone and tablet interface keeps a black or near-black background (**OLED black `#000000`** on iPhone, **soft IPS dark `#111316`** on Android / iPad), so the screen doesn't light up the presenter's face in a dark room.

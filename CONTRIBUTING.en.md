@@ -4,6 +4,8 @@
   <a href="CONTRIBUTING.md">Tiếng Việt</a> | <b>English</b>
 </p>
 
+> This page was automatically translated from Vietnamese by AI. If anything is unclear or differs, the [Vietnamese version](CONTRIBUTING.md) takes precedence.
+
 Thanks for your interest. This guide explains how to report bugs, run the project locally and send changes.
 
 For features, system requirements and the folder structure, see [README.en.md](README.en.md).
