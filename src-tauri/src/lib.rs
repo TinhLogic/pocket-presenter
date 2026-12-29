@@ -1,5 +1,4 @@
 pub mod auth;
-pub mod demo_deck;
 pub mod network;
 pub mod powerpoint_bridge;
 pub mod pptx_parser;
@@ -133,14 +132,11 @@ pub fn run() {
             });
             app.manage(managed.clone());
 
-            let mut tray_builder = TrayIconBuilder::new()
+            let tray_builder = TrayIconBuilder::new()
                 .menu(&tray_menu)
                 .tooltip("Pocket Presenter")
-                .show_menu_on_left_click(true);
-
-            if let Some(default_icon) = app.default_window_icon() {
-                tray_builder = tray_builder.icon(default_icon.clone());
-            }
+                .show_menu_on_left_click(true)
+                .icon_templated(tauri::include_image!("./icons/tray-template.png"));
 
             let state_for_menu = managed.clone();
             let _tray = tray_builder

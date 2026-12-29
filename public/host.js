@@ -1,6 +1,7 @@
 (() => {
   'use strict';
 
+  const hostQrBox = document.querySelector('.qr-box');
   const hostQrImg = document.getElementById('hostQrImg');
   const hostQrLockedPanel = document.getElementById('hostQrLockedPanel');
   const hostQrLockedTitle = document.getElementById('hostQrLockedTitle');
@@ -17,19 +18,18 @@
   const hostSourceStatus = document.getElementById('hostSourceStatus');
   const hostDeckName = document.getElementById('hostDeckName');
   const hostSlideProgress = document.getElementById('hostSlideProgress');
+  const hostAdbCommand = document.getElementById('hostAdbCommand');
   const hostBtnStartFullscreen = document.getElementById('hostBtnStartFullscreen');
   const hostBtnStartWindow = document.getElementById('hostBtnStartWindow');
-  const hostBtnQuitApp = document.getElementById('hostBtnQuitApp');
+  const hostTitlebarDrag = document.getElementById('hostTitlebarDrag');
 
   const isDesktopApp =
     new URLSearchParams(window.location.search).get('desktop') === '1';
-  if (isDesktopApp && hostBtnQuitApp) {
-    hostBtnQuitApp.hidden = false;
-    hostBtnQuitApp.addEventListener('click', async () => {
-      hostBtnQuitApp.disabled = true;
-      hostBtnQuitApp.textContent = 'Đang tắt…';
-      await fetch('/api/host/quit-app', { method: 'POST' }).catch(() => {});
-    });
+  if (isDesktopApp) {
+    document.documentElement.setAttribute('data-macos-vibrancy', 'true');
+    if (hostTitlebarDrag) {
+      hostTitlebarDrag.hidden = false;
+    }
   }
 
   const netSelectRoot = document.getElementById('netSelectRoot');
@@ -49,6 +49,7 @@
   let otpEnabled = true;
   let currentPairingStatus = 'active';
   let lastPairingStatus = '';
+  let showActionResetTimer = 0;
   let otpModalDismissed = false;
 
   function openHostOtpModal() {
@@ -93,6 +94,7 @@
     currentPairingStatus = data.pairingStatus || 'active';
 
     if (data.qrUsed) {
+      hostQrBox?.classList.add('is-locked');
       hostQrImg.hidden = true;
       hostQrImg.removeAttribute('src');
       hostQrLockedPanel.hidden = false;
@@ -106,6 +108,7 @@
           'Mã QR đã khóa để không thể quét lại';
       }
     } else {
+      hostQrBox?.classList.remove('is-locked');
       hostQrLockedPanel.hidden = true;
       hostQrImg.hidden = false;
       if (data.qrDataUrl) {
@@ -136,11 +139,18 @@
     hostAuthActions.hidden = !otpEnabled;
     hostBtnRevokeSessions.disabled =
       sessionCount === 0 && currentPairingStatus === 'active';
+    if (hostAdbCommand && data.port) {
+      hostAdbCommand.textContent = `adb reverse tcp:${data.port} tcp:${data.port}`;
+    }
     updateOtpCountdown();
 
     const st = data.state;
     if (st) {
-      hostDeckName.textContent = st.deckName;
+      if (showActionResetTimer) {
+        clearTimeout(showActionResetTimer);
+        showActionResetTimer = 0;
+      }
+      hostDeckName.textContent = st.deckName || '—';
       hostSlideProgress.textContent = `${st.currentSlide} / ${st.totalSlides}`;
 
       if (st.source === 'powerpoint-live' && st.slideShowActive) {
@@ -148,6 +158,7 @@
         hostBtnStartFullscreen.textContent = 'Tắt toàn màn hình';
         hostBtnStartFullscreen.dataset.action = 'exit_show';
         hostBtnStartWindow.hidden = true;
+        hostBtnStartWindow.textContent = 'Trình chiếu trong cửa sổ';
       } else {
         hostBtnStartFullscreen.disabled = !st.canLaunchPowerPoint;
         hostBtnStartFullscreen.textContent =
@@ -157,17 +168,19 @@
         hostBtnStartFullscreen.dataset.action = 'start_fullscreen';
         hostBtnStartWindow.hidden = !st.canLaunchPowerPoint;
         hostBtnStartWindow.disabled = !st.canLaunchPowerPoint;
+        hostBtnStartWindow.textContent = 'Trình chiếu trong cửa sổ';
       }
 
       if (st.source === 'powerpoint-live') {
         hostSourceStatus.textContent = st.slideShowActive
           ? 'Đang trình chiếu trên PowerPoint'
-          : 'Đã kết nối PowerPoint (màn hình soạn thảo)';
+          : 'Đã kết nối PowerPoint — đang soạn thảo';
       } else if (st.source === 'pptx-file') {
-        hostSourceStatus.textContent =
-          'Đã nạp tệp .pptx (chưa mở PowerPoint)';
+        hostSourceStatus.textContent = 'Đã nạp tệp .pptx — chưa trình chiếu';
       } else {
-        hostSourceStatus.textContent = 'Đang dùng bộ slide mẫu';
+        hostSourceStatus.textContent = st.powerpointRunning
+          ? 'Chưa mở bài trong PowerPoint'
+          : 'Chưa có bài thuyết trình';
       }
     }
 
@@ -270,6 +283,16 @@
     void resetSessionAndCreateQr(hostBtnRevokeSessions);
   });
 
+  function scheduleShowActionReset() {
+    if (showActionResetTimer) {
+      clearTimeout(showActionResetTimer);
+    }
+    showActionResetTimer = setTimeout(() => {
+      showActionResetTimer = 0;
+      void refreshHostInfo();
+    }, 4500);
+  }
+
   hostBtnStartFullscreen.addEventListener('click', () => {
     if (ws.readyState !== WebSocket.OPEN) return;
     hostBtnStartFullscreen.disabled = true;
@@ -280,6 +303,7 @@
       hostBtnStartFullscreen.textContent = 'Đang mở PowerPoint…';
       ws.send(JSON.stringify({ type: 'start_show', mode: 'fullscreen' }));
     }
+    scheduleShowActionReset();
   });
 
   hostBtnStartWindow.addEventListener('click', () => {
@@ -287,6 +311,7 @@
     hostBtnStartWindow.disabled = true;
     hostBtnStartWindow.textContent = 'Đang mở cửa sổ…';
     ws.send(JSON.stringify({ type: 'start_show', mode: 'window' }));
+    scheduleShowActionReset();
   });
 
   async function uploadPptxFile(file) {

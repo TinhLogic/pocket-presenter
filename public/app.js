@@ -411,17 +411,21 @@
     presenterState = state;
     clockOffsetMs = (state.serverTimeMs || Date.now()) - Date.now();
 
-    const total = Math.max(1, state.totalSlides || 1);
-    const currentIdx = Math.min(Math.max(1, state.currentSlide || 1), total);
+    const total = Math.max(0, state.totalSlides || 0);
+    const hasSlides = total > 0;
+    const currentIdx = hasSlides
+      ? Math.min(Math.max(1, state.currentSlide || 1), total)
+      : 0;
     slideCounter.textContent = `${pad2(currentIdx)} / ${pad2(total)}`;
 
     const ratio = total > 0 ? currentIdx / total : 0;
     progressFill.style.transform = `scaleX(${Math.min(1, Math.max(0, ratio))})`;
 
-    connDot.dataset.state = state.source === 'demo' ? 'demo' : 'ok';
+    connDot.dataset.state = state.source === 'empty' ? 'demo' : 'ok';
 
-    btnPrev.disabled = currentIdx <= 1;
-    btnNext.disabled = currentIdx >= total;
+    btnPrev.disabled = !hasSlides || currentIdx <= 1;
+    btnNext.disabled = !hasSlides || currentIdx >= total;
+    btnBlack.disabled = !hasSlides;
 
     const isBlack = state.screenMode === 'black';
     btnBlack.setAttribute('aria-pressed', isBlack ? 'true' : 'false');
@@ -472,9 +476,9 @@
         () => sendAction({ type: 'start_show', mode: 'fullscreen' }),
         'Đang mở PowerPoint…'
       );
-    } else if (state.source === 'demo') {
+    } else if (state.source === 'empty' || !hasSlides) {
       renderBanner(
-        'Đang mở slide mẫu — mở tệp .pptx trên PowerPoint để đồng bộ',
+        'Chưa có bài thuyết trình — mở tệp .pptx trên Mac để bắt đầu',
         'warn'
       );
     } else {
@@ -482,41 +486,65 @@
     }
 
     const slides = Array.isArray(state.slides) ? state.slides : [];
-    const curSlide =
-      slides.find((s) => s.index === currentIdx) ||
-      slides[currentIdx - 1] || {
-        index: currentIdx,
-        title: `Slide ${currentIdx}`,
-        bodyLines: [],
-        notes: '',
-        previewUrl: `/api/slides/${state.deckId}/${currentIdx}.svg`,
-      };
+    const curSlide = hasSlides
+      ? slides.find((s) => s.index === currentIdx) ||
+        slides[currentIdx - 1] || {
+          index: currentIdx,
+          title: `Slide ${currentIdx}`,
+          bodyLines: [],
+          notes: '',
+          previewUrl: `/api/slides/${state.deckId}/${currentIdx}.svg`,
+        }
+      : {
+          index: 0,
+          title: 'Chưa có bài thuyết trình',
+          bodyLines: [],
+          notes: '',
+          previewUrl: '',
+        };
     const nextSlide =
-      currentIdx < total
+      hasSlides && currentIdx < total
         ? slides.find((s) => s.index === currentIdx + 1) || slides[currentIdx]
         : null;
 
-    curPreviewBadge.textContent = `Slide ${currentIdx}`;
-    loadPreviewImage(curPreviewImg, curPreviewFrame, curSkeleton, curSlide.previewUrl);
+    if (!hasSlides) {
+      curPreviewBadge.textContent = 'Chưa có bài';
+      curSkeleton.hidden = true;
+      curPreviewFrame.setAttribute('aria-busy', 'false');
+      curPreviewImg.hidden = true;
+      curPreviewImg.removeAttribute('src');
 
-    if (nextSlide) {
-      nextPreviewBadge.textContent = `Slide ${nextSlide.index}`;
-      nextPreviewImg.hidden = false;
-      nextPreviewEnd.hidden = true;
-      loadPreviewImage(
-        nextPreviewImg,
-        nextPreviewFrame,
-        nextSkeleton,
-        nextSlide.previewUrl
-      );
-      nextCueCaption.textContent = `Tiếp: ${nextSlide.title}`;
-    } else {
-      nextPreviewBadge.textContent = 'Hết bài';
+      nextPreviewBadge.textContent = '—';
       nextSkeleton.hidden = true;
       nextPreviewFrame.setAttribute('aria-busy', 'false');
       nextPreviewImg.hidden = true;
-      nextPreviewEnd.hidden = false;
-      nextCueCaption.textContent = 'Slide cuối cùng';
+      nextPreviewImg.removeAttribute('src');
+      nextPreviewEnd.hidden = true;
+      nextCueCaption.textContent = 'Mở tệp .pptx trên máy Mac';
+    } else {
+      curPreviewBadge.textContent = `Slide ${currentIdx}`;
+      curPreviewImg.hidden = false;
+      loadPreviewImage(curPreviewImg, curPreviewFrame, curSkeleton, curSlide.previewUrl);
+
+      if (nextSlide) {
+        nextPreviewBadge.textContent = `Slide ${nextSlide.index}`;
+        nextPreviewImg.hidden = false;
+        nextPreviewEnd.hidden = true;
+        loadPreviewImage(
+          nextPreviewImg,
+          nextPreviewFrame,
+          nextSkeleton,
+          nextSlide.previewUrl
+        );
+        nextCueCaption.textContent = `Tiếp: ${nextSlide.title}`;
+      } else {
+        nextPreviewBadge.textContent = 'Hết bài';
+        nextSkeleton.hidden = true;
+        nextPreviewFrame.setAttribute('aria-busy', 'false');
+        nextPreviewImg.hidden = true;
+        nextPreviewEnd.hidden = false;
+        nextCueCaption.textContent = 'Slide cuối cùng';
+      }
     }
 
     const slideRenderKey = `${state.deckId}:${currentIdx}:${curSlide.notes.length}:${curSlide.title}`;
@@ -542,10 +570,15 @@
       } else {
         const heading = document.createElement('p');
         heading.className = 'notes-fallback-caption';
-        heading.textContent =
-          curSlide.bodyLines && curSlide.bodyLines.length > 0
-            ? 'Slide chưa có ghi chú — nội dung chính:'
-            : 'Slide không có ghi chú diễn giả';
+        if (!hasSlides) {
+          heading.textContent =
+            'Mở tệp trong PowerPoint hoặc kéo thả tệp .pptx trên máy Mac để xem ghi chú';
+        } else {
+          heading.textContent =
+            curSlide.bodyLines && curSlide.bodyLines.length > 0
+              ? 'Slide chưa có ghi chú — nội dung chính:'
+              : 'Slide không có ghi chú diễn giả';
+        }
         notesContent.appendChild(heading);
 
         if (curSlide.bodyLines && curSlide.bodyLines.length > 0) {
@@ -579,11 +612,11 @@
         ? 'Mở & trình chiếu'
         : 'Chưa mở PowerPoint';
     } else {
-      pptSourceHint.textContent = 'Chưa mở PowerPoint';
-      btnToggleShow.disabled = !state.canLaunchPowerPoint;
-      btnToggleShow.textContent = state.canLaunchPowerPoint
-        ? 'Chiếu slide mẫu'
-        : 'Chưa mở bài';
+      pptSourceHint.textContent = state.powerpointRunning
+        ? 'PowerPoint đang mở (chưa có bài)'
+        : 'Chưa mở PowerPoint';
+      btnToggleShow.disabled = true;
+      btnToggleShow.textContent = 'Chưa mở bài';
     }
 
     syncDurationSelectValue(state.timer?.targetSeconds || 900);
@@ -649,7 +682,7 @@
     socket = new WebSocket(wsUrl);
 
     socket.addEventListener('open', () => {
-      connDot.dataset.state = presenterState?.source === 'demo' ? 'demo' : 'ok';
+      connDot.dataset.state = presenterState?.source === 'empty' ? 'demo' : 'ok';
     });
 
     socket.addEventListener('message', (event) => {

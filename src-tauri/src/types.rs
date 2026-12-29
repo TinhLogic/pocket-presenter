@@ -35,7 +35,7 @@ pub enum ScreenMode {
 pub enum SourceKind {
     PowerpointLive,
     PptxFile,
-    Demo,
+    Empty,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]

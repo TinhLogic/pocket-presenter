@@ -397,6 +397,8 @@ async fn server_2fa_qr_otp_pairing_range_206_and_websocket_sync() {
     assert_eq!(host_locked["pairingStatus"], "locked");
     assert!(host_locked["pin"].is_null());
     assert!(host_locked["qrDataUrl"].is_null());
+    assert_eq!(host_locked["state"]["source"], "empty");
+    assert_eq!(host_locked["state"]["totalSlides"], 0);
 
     // 5. Kiểm tra HTTP Range 206 cho /keepawake.mp4 và CSP cho /apple-touch-icon.png
     let video_res = client
@@ -423,6 +425,18 @@ async fn server_2fa_qr_otp_pairing_range_206_and_websocket_sync() {
         .to_str()
         .unwrap()
         .contains("frame-ancestors 'self'"));
+    let icon_bytes = icon_res.bytes().await.unwrap();
+    assert!(icon_bytes.starts_with(b"\x89PNG\r\n\x1a\n"));
+
+    let svg_icon_res = client
+        .get(format!("{}/icon.svg", base_url))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(svg_icon_res.status(), StatusCode::OK);
+    let svg_icon_text = svg_icon_res.text().await.unwrap();
+    assert!(svg_icon_text.contains("amberStroke"));
+    assert!(svg_icon_text.contains("playFill"));
 
     // 6. Upload .pptx và kiểm tra đồng bộ điều khiển slide qua WebSocket
     let sample_pptx = build_minimal_pptx(&[
@@ -717,6 +731,98 @@ async fn server_otp_lockout_ttl_expiry_cswsh_and_single_session_enforcement() {
         .await
         .unwrap();
     assert_eq!(old_qr_res.status(), StatusCode::GONE);
+
+    server.stop().await;
+    let _ = std::fs::remove_dir_all(cache_dir);
+}
+
+#[tokio::test]
+async fn macos_host_vibrancy_isolated_from_phone_black_theme() {
+    let cache_dir = std::env::temp_dir().join(format!("pp-rust-vibrancy-{}", std::process::id()));
+    let server = start_presenter_server(ServerOptions {
+        port: 0,
+        auth_config: AuthConfig::default(),
+        enable_powerpoint_polling: false,
+        cache_dir: cache_dir.clone(),
+        clock_fn: None,
+        on_quit_requested: None,
+    })
+    .await
+    .expect("start vibrancy test server");
+
+    let base_url = format!("http://127.0.0.1:{}", server.port);
+    let client = Client::new();
+
+    // 1. Giao diện điện thoại (/) giữ nguyên nền đen OLED/IPS, không gắn cờ vibrancy của macOS
+    let phone_res = client.get(format!("{}/", base_url)).send().await.unwrap();
+    assert_eq!(phone_res.status(), StatusCode::OK);
+    let phone_csp = phone_res
+        .headers()
+        .get("content-security-policy")
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_string();
+    assert!(phone_csp.contains("connect-src 'self' ipc: http://ipc.localhost ws: wss:"));
+    let phone_html = phone_res.text().await.unwrap();
+    assert!(!phone_html.contains("data-macos-vibrancy"));
+    assert!(!phone_html.contains("hostTitlebarDrag"));
+
+    let app_js = client
+        .get(format!("{}/app.js", base_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(app_js.contains("oled: '#000000'"));
+    assert!(app_js.contains("dark: '#111316'"));
+    assert!(!app_js.contains("data-macos-vibrancy"));
+
+    // 2. Trang điều phối trên Mac (/host) chỉ bật data-macos-vibrancy khi có ?desktop=1
+    let host_html = client
+        .get(format!("{}/host", base_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(host_html.contains("id=\"hostTitlebarDrag\""));
+    assert!(host_html.contains("data-tauri-drag-region"));
+    assert!(host_html.contains("host-sidebar"));
+    assert!(host_html.contains("host-content"));
+    assert!(host_html.contains("id=\"hostSourceStatus\""));
+    assert!(!host_html.contains("hostStatusDot"));
+    assert!(!host_html.contains("hostBtnQuitApp"));
+    assert!(host_html.contains("adb reverse tcp:4321 tcp:4321"));
+
+    let host_js = client
+        .get(format!("{}/host.js", base_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(host_js.contains("get('desktop') === '1'"));
+    assert!(host_js.contains("setAttribute('data-macos-vibrancy', 'true')"));
+
+    // 3. CSS áp dụng Đen khói trung tính + Vàng hổ phách (#D4A048) trên lưới 4px
+    let styles_css = client
+        .get(format!("{}/styles.css", base_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(styles_css.contains("html[data-macos-vibrancy=\"true\"]"));
+    assert!(styles_css.contains("--cue-accent: #d4a048;"));
+    assert!(styles_css.contains("html[data-macos-vibrancy=\"true\"] .host-sidebar"));
+    assert!(styles_css.contains("html[data-macos-vibrancy=\"true\"] .qr-box"));
+    assert!(styles_css.contains("prefers-reduced-transparency: reduce"));
 
     server.stop().await;
     let _ = std::fs::remove_dir_all(cache_dir);

@@ -2,7 +2,6 @@ use crate::auth::{
     now_unix_ms, AuthConfig, AuthManager, AuthSnapshot, ConsumeQrOutcome, PairingStatus,
     VerifyOtpOutcome,
 };
-use crate::demo_deck::{get_demo_slides, DEMO_DECK_ID, DEMO_DECK_NAME};
 use crate::network::{discover_network_endpoints, NetworkEndpoint};
 use crate::powerpoint_bridge::MacPowerPointBridge;
 use crate::pptx_parser::parse_pptx_bytes;
@@ -58,7 +57,6 @@ const ASSET_MANIFEST: &[u8] = include_bytes!("../../public/manifest.webmanifest"
 const ASSET_ICON_SVG: &[u8] = include_bytes!("../../public/icon.svg");
 const ASSET_APPLE_ICON: &[u8] = include_bytes!("../../public/apple-touch-icon.png");
 const ASSET_KEEPAWAKE_MP4: &[u8] = include_bytes!("../../public/keepawake.mp4");
-const EMBEDDED_SAMPLE_PPTX: &[u8] = include_bytes!("../../samples/xz2-demo-deck.pptx");
 
 #[derive(Clone)]
 pub struct ServerOptions {
@@ -96,11 +94,33 @@ struct StandaloneDeck {
 
 struct MutablePresenterCore {
     standalone_deck: Option<StandaloneDeck>,
-    demo_slide_index: usize,
-    demo_screen_mode: ScreenMode,
     timer: TimerState,
     current_state: PresenterState,
     last_state_signature: String,
+}
+
+fn empty_presenter_state(
+    powerpoint_running: bool,
+    timer: TimerState,
+    server_time_ms: u64,
+) -> PresenterState {
+    PresenterState {
+        deck_id: "empty".to_string(),
+        deck_name: String::new(),
+        source: SourceKind::Empty,
+        powerpoint_running,
+        slide_show_active: false,
+        can_launch_power_point: false,
+        can_export_png: false,
+        png_exported: false,
+        exporting_png: false,
+        current_slide: 0,
+        total_slides: 0,
+        screen_mode: ScreenMode::Standalone,
+        slides: Vec::new(),
+        timer,
+        server_time_ms,
+    }
 }
 
 enum WsOut {
@@ -112,7 +132,6 @@ pub struct AppState {
     actual_port: u16,
     enable_powerpoint_polling: bool,
     uploads_dir: PathBuf,
-    sample_fallback_path: PathBuf,
     ppt_bridge: MacPowerPointBridge,
     auth: Mutex<AuthManager>,
     core: Mutex<MutablePresenterCore>,
@@ -253,24 +272,8 @@ impl AppState {
                         server_time_ms: self.now_ms(),
                     };
                 } else {
-                    let demo_slides = get_demo_slides();
-                    core.current_state = PresenterState {
-                        deck_id: DEMO_DECK_ID.to_string(),
-                        deck_name: DEMO_DECK_NAME.to_string(),
-                        source: SourceKind::Demo,
-                        powerpoint_running: live.running,
-                        slide_show_active: false,
-                        can_launch_power_point: self.sample_fallback_path.exists(),
-                        can_export_png: false,
-                        png_exported: false,
-                        exporting_png: false,
-                        current_slide: core.demo_slide_index,
-                        total_slides: demo_slides.len(),
-                        screen_mode: core.demo_screen_mode,
-                        slides: demo_slides,
-                        timer,
-                        server_time_ms: self.now_ms(),
-                    };
+                    core.current_state =
+                        empty_presenter_state(live.running, timer, self.now_ms());
                 }
             }
             self.broadcast_state(force_broadcast).await;
@@ -300,24 +303,7 @@ impl AppState {
                     server_time_ms: self.now_ms(),
                 };
             } else {
-                let demo_slides = get_demo_slides();
-                core.current_state = PresenterState {
-                    deck_id: DEMO_DECK_ID.to_string(),
-                    deck_name: DEMO_DECK_NAME.to_string(),
-                    source: SourceKind::Demo,
-                    powerpoint_running: false,
-                    slide_show_active: false,
-                    can_launch_power_point: false,
-                    can_export_png: false,
-                    png_exported: false,
-                    exporting_png: false,
-                    current_slide: core.demo_slide_index,
-                    total_slides: demo_slides.len(),
-                    screen_mode: core.demo_screen_mode,
-                    slides: demo_slides,
-                    timer,
-                    server_time_ms: self.now_ms(),
-                };
+                core.current_state = empty_presenter_state(false, timer, self.now_ms());
             }
         }
         self.broadcast_state(force_broadcast).await;
@@ -400,12 +386,8 @@ impl AppState {
                         .open_file_and_start_slide_show(&path, slide_idx, launch_mode)
                         .await;
                     self.sync_presenter_state(true).await;
-                } else if self.sample_fallback_path.exists() {
-                    self.ppt_bridge
-                        .open_file_and_start_slide_show(&self.sample_fallback_path, 1, launch_mode)
-                        .await;
-                    self.sync_presenter_state(true).await;
                 }
+                self.broadcast_state(true).await;
             }
             ClientActionMessage::ExitShow => {
                 let is_live = {
@@ -425,9 +407,6 @@ impl AppState {
                     } else {
                         if let Some(ref mut deck) = core.standalone_deck {
                             deck.current_slide = (deck.current_slide + 1).min(deck.slides.len());
-                        } else {
-                            let max_demo = get_demo_slides().len();
-                            core.demo_slide_index = (core.demo_slide_index + 1).min(max_demo);
                         }
                         false
                     }
@@ -445,8 +424,6 @@ impl AppState {
                     } else {
                         if let Some(ref mut deck) = core.standalone_deck {
                             deck.current_slide = deck.current_slide.saturating_sub(1).max(1);
-                        } else {
-                            core.demo_slide_index = core.demo_slide_index.saturating_sub(1).max(1);
                         }
                         false
                     }
@@ -467,8 +444,6 @@ impl AppState {
                     } else {
                         if let Some(ref mut deck) = core.standalone_deck {
                             deck.current_slide = target;
-                        } else {
-                            core.demo_slide_index = target;
                         }
                         (false, target)
                     }
@@ -492,12 +467,6 @@ impl AppState {
                     } else {
                         if let Some(ref mut deck) = core.standalone_deck {
                             deck.screen_mode = if deck.screen_mode == target_mode {
-                                ScreenMode::Standalone
-                            } else {
-                                target_mode
-                            };
-                        } else {
-                            core.demo_screen_mode = if core.demo_screen_mode == target_mode {
                                 ScreenMode::Standalone
                             } else {
                                 target_mode
@@ -594,7 +563,7 @@ fn insert_security_headers(headers: &mut HeaderMap) {
     headers.insert(
         header::CONTENT_SECURITY_POLICY,
         HeaderValue::from_static(
-            "default-src 'self'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ws: wss:; frame-ancestors 'self'",
+            "default-src 'self'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost ws: wss:; frame-ancestors 'self'",
         ),
     );
     headers.insert(
@@ -670,8 +639,8 @@ fn render_qr_svg_data_url(url: &str) -> Option<String> {
         .render::<svg::Color>()
         .min_dimensions(280, 280)
         .quiet_zone(true)
-        .dark_color(svg::Color("#ECEEF2"))
-        .light_color(svg::Color("#20242B"))
+        .dark_color(svg::Color("#EDEBE6"))
+        .light_color(svg::Color("#12110F"))
         .build();
     let b64 = BASE64_STANDARD.encode(svg_xml.as_bytes());
     Some(format!("data:image/svg+xml;base64,{}", b64))
@@ -1512,21 +1481,13 @@ pub async fn start_presenter_server(
         .port();
 
     let uploads_dir = options.cache_dir.join("uploads");
-    let samples_dir = options.cache_dir.join("samples");
     let _ = tokio::fs::create_dir_all(&uploads_dir).await;
-    let _ = tokio::fs::create_dir_all(&samples_dir).await;
-
-    let sample_fallback_path = samples_dir.join("xz2-demo-deck.pptx");
-    if !sample_fallback_path.exists() {
-        let _ = tokio::fs::write(&sample_fallback_path, EMBEDDED_SAMPLE_PPTX).await;
-    }
 
     let clock_fn = options
         .clock_fn
         .unwrap_or_else(|| Arc::new(now_unix_ms));
     let init_now = (clock_fn)();
 
-    let demo_slides = get_demo_slides();
     let timer = TimerState {
         status: TimerStatus::Idle,
         target_seconds: 15 * 60,
@@ -1534,35 +1495,16 @@ pub async fn start_presenter_server(
         started_at_ms: None,
     };
 
-    let initial_state = PresenterState {
-        deck_id: DEMO_DECK_ID.to_string(),
-        deck_name: DEMO_DECK_NAME.to_string(),
-        source: SourceKind::Demo,
-        powerpoint_running: false,
-        slide_show_active: false,
-        can_launch_power_point: sample_fallback_path.exists(),
-        can_export_png: false,
-        png_exported: false,
-        exporting_png: false,
-        current_slide: 1,
-        total_slides: demo_slides.len(),
-        screen_mode: ScreenMode::Standalone,
-        slides: demo_slides,
-        timer: timer.clone(),
-        server_time_ms: init_now,
-    };
+    let initial_state = empty_presenter_state(false, timer.clone(), init_now);
 
     let app_state = Arc::new(AppState {
         actual_port,
         enable_powerpoint_polling: options.enable_powerpoint_polling,
         uploads_dir,
-        sample_fallback_path,
         ppt_bridge: MacPowerPointBridge::new(options.cache_dir.join("slides")),
         auth: Mutex::new(AuthManager::new(options.auth_config, init_now)),
         core: Mutex::new(MutablePresenterCore {
             standalone_deck: None,
-            demo_slide_index: 1,
-            demo_screen_mode: ScreenMode::Standalone,
             timer,
             current_state: initial_state,
             last_state_signature: String::new(),
