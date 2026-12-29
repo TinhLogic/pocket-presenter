@@ -36,7 +36,7 @@ fn decode_xml_entities(raw: &str) -> String {
         .replace("&amp;", "&")
 }
 
-fn parse_relationships(rels_xml: &str) -> HashMap<String, String> {
+pub(crate) fn parse_relationships(rels_xml: &str) -> HashMap<String, String> {
     static REL_RE: OnceLock<Regex> = OnceLock::new();
     static ID_RE: OnceLock<Regex> = OnceLock::new();
     static TARGET_RE: OnceLock<Regex> = OnceLock::new();
@@ -55,7 +55,7 @@ fn parse_relationships(rels_xml: &str) -> HashMap<String, String> {
     map
 }
 
-fn find_relationship_by_type_suffix(rels_xml: &str, type_suffix: &str) -> Option<String> {
+pub(crate) fn find_relationship_by_type_suffix(rels_xml: &str, type_suffix: &str) -> Option<String> {
     static REL_RE: OnceLock<Regex> = OnceLock::new();
     static TYPE_RE: OnceLock<Regex> = OnceLock::new();
     static TARGET_RE: OnceLock<Regex> = OnceLock::new();
@@ -89,21 +89,21 @@ fn normalize_posix_path(path: &str) -> String {
     stack.join("/")
 }
 
-fn posix_dirname(file_path: &str) -> &str {
+pub(crate) fn posix_dirname(file_path: &str) -> &str {
     match file_path.rfind('/') {
         Some(idx) => &file_path[..idx],
         None => "",
     }
 }
 
-fn posix_basename(file_path: &str) -> &str {
+pub(crate) fn posix_basename(file_path: &str) -> &str {
     match file_path.rfind('/') {
         Some(idx) => &file_path[idx + 1..],
         None => file_path,
     }
 }
 
-fn resolve_zip_path(base_file: &str, relative_target: &str) -> String {
+pub(crate) fn resolve_zip_path(base_file: &str, relative_target: &str) -> String {
     if let Some(stripped) = relative_target.strip_prefix('/') {
         return normalize_posix_path(stripped);
     }
@@ -191,29 +191,14 @@ fn is_counter_badge(text: &str) -> bool {
     re.is_match(text.trim())
 }
 
-pub fn parse_pptx_bytes(bytes: &[u8]) -> Result<Vec<RawSlide>, String> {
-    let reader = Cursor::new(bytes);
-    let mut archive = ZipArchive::new(reader).map_err(|e| format!("INVALID_PPTX_ZIP: {}", e))?;
-
-    let mut entries: HashMap<String, String> = HashMap::new();
-    for i in 0..archive.len() {
-        let Ok(mut file) = archive.by_index(i) else {
-            continue;
-        };
-        let name = file.name().to_string();
-        if name.ends_with(".xml") || name.ends_with(".rels") {
-            let mut content = String::new();
-            if file.read_to_string(&mut content).is_ok() {
-                entries.insert(name, content);
-            }
-        }
-    }
-
+/// Đường dẫn các slide theo đúng thứ tự trình chiếu trong presentation.xml.
+pub(crate) fn ordered_slide_paths<'a>(
+    pres_xml: &str,
+    pres_rels: &str,
+    entry_names: impl Iterator<Item = &'a str>,
+) -> Vec<String> {
     let mut ordered_slide_paths: Vec<String> = Vec::new();
-    if let (Some(pres_xml), Some(pres_rels)) = (
-        entries.get("ppt/presentation.xml"),
-        entries.get("ppt/_rels/presentation.xml.rels"),
-    ) {
+    {
         static SLD_LST_RE: OnceLock<Regex> = OnceLock::new();
         static SLD_ID_RE: OnceLock<Regex> = OnceLock::new();
         let sld_lst_re = SLD_LST_RE
@@ -236,8 +221,7 @@ pub fn parse_pptx_bytes(bytes: &[u8]) -> Result<Vec<RawSlide>, String> {
         let slide_re =
             SLIDE_FILE_RE.get_or_init(|| Regex::new(r"^ppt/slides/slide(\d+)\.xml$").unwrap());
 
-        let mut numbered: Vec<(usize, String)> = entries
-            .keys()
+        let mut numbered: Vec<(usize, String)> = entry_names
             .filter_map(|k| {
                 slide_re.captures(k).and_then(|c| {
                     c[1].parse::<usize>()
@@ -249,6 +233,34 @@ pub fn parse_pptx_bytes(bytes: &[u8]) -> Result<Vec<RawSlide>, String> {
         numbered.sort_by_key(|(num, _)| *num);
         ordered_slide_paths = numbered.into_iter().map(|(_, p)| p).collect();
     }
+    ordered_slide_paths
+}
+
+pub fn parse_pptx_bytes(bytes: &[u8]) -> Result<Vec<RawSlide>, String> {
+    let reader = Cursor::new(bytes);
+    let mut archive = ZipArchive::new(reader).map_err(|e| format!("INVALID_PPTX_ZIP: {}", e))?;
+
+    let mut entries: HashMap<String, String> = HashMap::new();
+    for i in 0..archive.len() {
+        let Ok(mut file) = archive.by_index(i) else {
+            continue;
+        };
+        let name = file.name().to_string();
+        if name.ends_with(".xml") || name.ends_with(".rels") {
+            let mut content = String::new();
+            if file.read_to_string(&mut content).is_ok() {
+                entries.insert(name, content);
+            }
+        }
+    }
+
+    let ordered_slide_paths = ordered_slide_paths(
+        entries.get("ppt/presentation.xml").map_or("", String::as_str),
+        entries
+            .get("ppt/_rels/presentation.xml.rels")
+            .map_or("", String::as_str),
+        entries.keys().map(String::as_str),
+    );
 
     let ignored_slide_ph: HashSet<&str> = ["sldNum", "dt", "ftr", "hdr"].into_iter().collect();
     let ignored_notes_ph: HashSet<&str> =
