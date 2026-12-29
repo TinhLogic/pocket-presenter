@@ -31,7 +31,7 @@ The desktop control panel uses a dark interface (**Liquid Glass** / **Vibrancy**
   - Native PowerPoint charts and SmartArt appear only as labeled boxes. Animations aren't shown, and fonts missing from the device are replaced with system fonts.
   - When syncing live with PowerPoint, **save the file** for new edits to appear on the device. If the file can't be found on the computer or can't be rendered, the app shows a text-only preview.
 - **Keeps the screen awake on iOS Safari and Android Chrome**: Combines the `Screen Wake Lock API` with a silent `1.5 KB` video (`/keepawake.mp4`, with `206 Partial Content` support) that starts on your first tap over LAN HTTP.
-- **Tuned for specific phones and tablets**:
+- **Phones and tablets optimized for presenting**:
 
 | Device | Size & panel | CSS viewport | Automatic adjustments |
 | :--- | :--- | :--- | :--- |

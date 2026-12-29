@@ -27,7 +27,7 @@ Giao diện điều phối trên Desktop giữ tông tối chuyên dụng (**Liq
   - Biểu đồ tạo bằng PowerPoint và SmartArt chỉ hiện khung có nhãn; không có hiệu ứng chuyển động; font không có trên thiết bị được thay bằng font hệ thống.
   - Khi đồng bộ trực tiếp với PowerPoint, cần **lưu tệp** thì thiết bị mới thấy chỉnh sửa mới. Nếu không tìm thấy tệp trên máy hoặc không dựng được, app hiện bản xem trước dạng chữ.
 - **Chống tự tắt màn hình trên Safari iOS và Chrome Android**: Kết hợp `Screen Wake Lock API` và luồng video câm `1.5 KB` (`/keepawake.mp4`, hỗ trợ `206 Partial Content`) kích hoạt từ cú chạm đầu tiên qua mạng LAN HTTP.
-- **Tối ưu riêng theo thiết bị di động & máy tính bảng**:
+- **Danh sách các thiết bị di động, máy tính bảng đã được tối ưu cho việc thuyết trình**:
 
 | Thiết bị | Kích thước & Tấm nền | Viewport CSS | Chế độ tối ưu tự động |
 | :--- | :--- | :--- | :--- |
