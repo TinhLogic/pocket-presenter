@@ -18,7 +18,6 @@
   const hostSourceStatus = document.getElementById('hostSourceStatus');
   const hostDeckName = document.getElementById('hostDeckName');
   const hostSlideProgress = document.getElementById('hostSlideProgress');
-  const hostAdbCommand = document.getElementById('hostAdbCommand');
   const hostBtnStartFullscreen = document.getElementById('hostBtnStartFullscreen');
   const hostBtnStartWindow = document.getElementById('hostBtnStartWindow');
   const hostTitlebarDrag = document.getElementById('hostTitlebarDrag');
@@ -139,9 +138,6 @@
     hostAuthActions.hidden = !otpEnabled;
     hostBtnRevokeSessions.disabled =
       sessionCount === 0 && currentPairingStatus === 'active';
-    if (hostAdbCommand && data.port) {
-      hostAdbCommand.textContent = `adb reverse tcp:${data.port} tcp:${data.port}`;
-    }
     updateOtpCountdown();
 
     const st = data.state;
@@ -185,13 +181,9 @@
     }
 
     endpointOptions = (data.endpoints || []).map((ep) => ({
-      label: `${ep.label} — ${ep.url}`,
+      label: ep.label,
       url: ep.url,
     }));
-    endpointOptions.push({
-      label: `Cáp USB (adb reverse) — ${data.protocol}://localhost:${data.port}`,
-      url: `${data.protocol}://localhost:${data.port}`,
-    });
 
     selectedBaseUrl = data.selectedBaseUrl;
     netHiddenInput.value = selectedBaseUrl;

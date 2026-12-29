@@ -48,6 +48,8 @@ pub enum VerifyOtpOutcome {
         retry_after_seconds: u64,
     },
     QrRequired,
+    /// OTP gửi từ IP mạng khác với thiết bị đã quét QR.
+    NetworkMismatch,
     PairLocked,
     Expired,
     RotatedAfterFailures,
@@ -102,6 +104,8 @@ struct IpAttemptState {
 }
 
 const MAX_LOCKOUT_MS: u64 = 15 * 60 * 1000;
+/// Cửa sổ thời gian tối đa từ lúc quét QR đến lúc nhập OTP (giới hạn thêm bởi TTL của OTP).
+const MAX_CHALLENGE_WINDOW_MS: u64 = 3 * 60 * 1000;
 const MAX_TRACKED_CONSUMED_QR: usize = 500;
 const MAX_TRACKED_IPS: usize = 2000;
 
@@ -191,6 +195,10 @@ pub struct AuthManager {
 
     current_qr_token: String,
     challenge_token_hash: Option<String>,
+    /// IP mạng của thiết bị đã quét QR — OTP chỉ hợp lệ khi gửi từ đúng IP này.
+    challenge_client_ip: Option<String>,
+    /// Mốc thời gian cấp challenge — OTP chỉ hợp lệ trong cửa sổ thời gian ngắn sau khi quét.
+    challenge_issued_at_ms: u64,
     qr_used_at_ms: Option<u64>,
     consumed_qr_hashes: BoundedHashSet,
     revoked_qr_hashes: BoundedHashSet,
@@ -222,6 +230,8 @@ impl AuthManager {
             current_otp_failures: 0,
             current_qr_token: generate_qr_token(),
             challenge_token_hash: None,
+            challenge_client_ip: None,
+            challenge_issued_at_ms: 0,
             qr_used_at_ms: None,
             consumed_qr_hashes: BoundedHashSet::new(),
             revoked_qr_hashes: BoundedHashSet::new(),
@@ -242,8 +252,9 @@ impl AuthManager {
 
     fn build_snapshot(&mut self, now_ms: u64) -> AuthSnapshot {
         self.prune_expired_sessions(now_ms);
+        let effective_expires_at_ms = self.effective_otp_expires_at_ms();
         let remaining_ms = if self.enabled && self.pairing_status != PairingStatus::Locked {
-            self.otp_expires_at_ms.saturating_sub(now_ms)
+            effective_expires_at_ms.saturating_sub(now_ms)
         } else {
             0
         };
@@ -258,7 +269,7 @@ impl AuthManager {
                 None
             },
             otp_created_at_ms: self.otp_created_at_ms,
-            otp_expires_at_ms: self.otp_expires_at_ms,
+            otp_expires_at_ms: effective_expires_at_ms,
             otp_remaining_seconds,
             qr_token: self.current_qr_token.clone(),
             qr_used: self.pairing_status != PairingStatus::Active,
@@ -287,6 +298,8 @@ impl AuthManager {
         self.current_otp = Some(generate_otp_code(6));
         self.pairing_status = PairingStatus::Active;
         self.challenge_token_hash = None;
+        self.challenge_client_ip = None;
+        self.challenge_issued_at_ms = 0;
         self.qr_used_at_ms = None;
         self.otp_created_at_ms = now_ms;
         self.otp_expires_at_ms = now_ms + self.otp_ttl_ms;
@@ -296,9 +309,11 @@ impl AuthManager {
     }
 
     pub fn get_snapshot(&mut self, now_ms: u64) -> (AuthSnapshot, bool) {
+        let challenge_expired = self.pairing_status == PairingStatus::QrClaimed
+            && self.is_challenge_window_expired(now_ms);
         if self.enabled
             && self.pairing_status != PairingStatus::Locked
-            && now_ms >= self.otp_expires_at_ms
+            && (now_ms >= self.otp_expires_at_ms || challenge_expired)
         {
             return (self.rotate_pairing_pair(now_ms), true);
         }
@@ -387,28 +402,72 @@ impl AuthManager {
         self.consumed_qr_hashes.contains(&sha256_hex(token))
     }
 
+    fn challenge_window_ms(&self) -> u64 {
+        self.otp_ttl_ms.min(MAX_CHALLENGE_WINDOW_MS)
+    }
+
+    fn effective_otp_expires_at_ms(&self) -> u64 {
+        if self.pairing_status == PairingStatus::QrClaimed && self.challenge_issued_at_ms > 0 {
+            self.otp_expires_at_ms.min(
+                self.challenge_issued_at_ms
+                    .saturating_add(self.challenge_window_ms()),
+            )
+        } else {
+            self.otp_expires_at_ms
+        }
+    }
+
+    fn is_challenge_window_expired(&self, now_ms: u64) -> bool {
+        now_ms >= self.otp_expires_at_ms
+            || now_ms.saturating_sub(self.challenge_issued_at_ms) >= self.challenge_window_ms()
+    }
+
+    fn challenge_ip_matches(&self, client_ip: &str) -> bool {
+        self.challenge_client_ip
+            .as_deref()
+            .map(|ip| constant_time_equal(ip, client_ip))
+            .unwrap_or(false)
+    }
+
     pub fn has_active_qr_challenge(
         &mut self,
         raw_challenge: Option<&str>,
+        client_ip: &str,
         now_ms: u64,
     ) -> (bool, bool) {
+        let (valid, invalidated, _) =
+            self.check_qr_challenge_status(raw_challenge, client_ip, now_ms);
+        (valid, invalidated)
+    }
+
+    pub fn check_qr_challenge_status(
+        &mut self,
+        raw_challenge: Option<&str>,
+        client_ip: &str,
+        now_ms: u64,
+    ) -> (bool, bool, bool) {
         if !self.enabled {
-            return (false, false);
+            return (false, false, false);
         }
         if self.pairing_status != PairingStatus::QrClaimed {
-            return (false, false);
+            return (false, false, false);
         }
         let Some(ref expected_hash) = self.challenge_token_hash else {
-            return (false, false);
+            return (false, false, false);
         };
         let Some(raw) = raw_challenge else {
-            return (false, false);
+            return (false, false, false);
         };
-        if now_ms >= self.otp_expires_at_ms {
+        let token_ok = constant_time_equal(&sha256_hex(raw), expected_hash);
+        if token_ok && self.is_challenge_window_expired(now_ms) {
             self.rotate_pairing_pair(now_ms);
-            return (false, true);
+            return (false, true, false);
         }
-        (constant_time_equal(&sha256_hex(raw), expected_hash), false)
+        if !token_ok {
+            return (false, false, false);
+        }
+        let ip_ok = self.challenge_ip_matches(client_ip);
+        (ip_ok, false, !ip_ok)
     }
 
     /// Bước 1: Quét QR cấp challenge cookie tạm và khóa ngay QR không cho quét lại.
@@ -450,6 +509,12 @@ impl AuthManager {
 
             let challenge_token = random_hex(32);
             self.challenge_token_hash = Some(sha256_hex(&challenge_token));
+            self.challenge_client_ip = Some(client_ip.to_string());
+            self.challenge_issued_at_ms = now_ms;
+            // Đảm bảo người dùng luôn có đủ cửa sổ nhập OTP kể cả khi quét QR sát lúc sắp hết hạn
+            self.otp_expires_at_ms = self
+                .otp_expires_at_ms
+                .max(now_ms.saturating_add(self.challenge_window_ms()));
             self.pairing_status = PairingStatus::QrClaimed;
             self.qr_used_at_ms = Some(now_ms);
             self.consumed_qr_hashes.insert(token_hash);
@@ -539,6 +604,32 @@ impl AuthManager {
             return (VerifyOtpOutcome::QrRequired, false);
         }
 
+        // Ràng buộc timestamp: OTP chỉ hợp lệ trong cửa sổ ngắn kể từ lúc quét QR
+        if self.is_challenge_window_expired(now_ms) {
+            self.rotate_pairing_pair(now_ms);
+            return (VerifyOtpOutcome::Expired, true);
+        }
+
+        // Ràng buộc IP mạng: challenge cookie bị đánh cắp sang thiết bị/IP khác sẽ bị từ chối
+        if !self.challenge_ip_matches(client_ip) {
+            let (ip_locked, retry_sec, _) = Self::record_failure_for_ip(
+                &mut self.otp_attempts_by_ip,
+                client_ip,
+                self.max_otp_attempts_per_ip,
+                self.ip_lockout_ms,
+                now_ms,
+            );
+            if ip_locked {
+                return (
+                    VerifyOtpOutcome::Locked {
+                        retry_after_seconds: retry_sec,
+                    },
+                    false,
+                );
+            }
+            return (VerifyOtpOutcome::NetworkMismatch, false);
+        }
+
         let trimmed = submitted_otp.trim();
         let matches = self
             .current_otp
@@ -592,6 +683,8 @@ impl AuthManager {
         self.pairing_status = PairingStatus::Locked;
         self.current_otp = None;
         self.challenge_token_hash = None;
+        self.challenge_client_ip = None;
+        self.challenge_issued_at_ms = 0;
         self.current_otp_failures = 0;
 
         let (session_token, session_id) = self.create_session(client_ip, now_ms);
@@ -604,7 +697,13 @@ impl AuthManager {
         )
     }
 
-    pub fn verify_session_token(&mut self, raw_token: Option<&str>, now_ms: u64) -> bool {
+    /// Phiên chỉ hợp lệ khi request đến từ đúng IP mạng đã xác thực OTP.
+    pub fn verify_session_token(
+        &mut self,
+        raw_token: Option<&str>,
+        client_ip: &str,
+        now_ms: u64,
+    ) -> bool {
         if !self.enabled {
             return true;
         }
@@ -619,7 +718,7 @@ impl AuthManager {
             self.sessions_by_hash.remove(&hash);
             return false;
         }
-        true
+        constant_time_equal(&record.client_ip, client_ip)
     }
 
     pub fn revoke_all_sessions_and_rotate(&mut self, now_ms: u64) -> (usize, AuthSnapshot) {

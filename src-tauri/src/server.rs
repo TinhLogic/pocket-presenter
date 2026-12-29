@@ -635,22 +635,28 @@ fn static_asset_response(bytes: &'static [u8], content_type: &'static str) -> Re
 
 fn render_qr_svg_data_url(url: &str) -> Option<String> {
     let code = QrCode::new(url.as_bytes()).ok()?;
+    // Chuẩn QR module tối trên nền sáng (#F5F3EE) để mọi camera iPhone, iPad & Android đọc ổn định
     let svg_xml = code
         .render::<svg::Color>()
         .min_dimensions(280, 280)
         .quiet_zone(true)
-        .dark_color(svg::Color("#EDEBE6"))
-        .light_color(svg::Color("#12110F"))
+        .dark_color(svg::Color("#141210"))
+        .light_color(svg::Color("#F5F3EE"))
         .build();
     let b64 = BASE64_STANDARD.encode(svg_xml.as_bytes());
     Some(format!("data:image/svg+xml;base64,{}", b64))
 }
 
-async fn is_authenticated_request(state: &AppState, headers: &HeaderMap) -> bool {
+async fn is_authenticated_request(state: &AppState, headers: &HeaderMap, peer: SocketAddr) -> bool {
     let cookies = parse_cookies(headers);
+    let client_ip = normalize_client_ip(peer);
     let now_ms = state.now_ms();
     let mut auth = state.auth.lock().await;
-    auth.verify_session_token(cookies.get(SESSION_COOKIE_NAME).map(String::as_str), now_ms)
+    auth.verify_session_token(
+        cookies.get(SESSION_COOKIE_NAME).map(String::as_str),
+        &client_ip,
+        now_ms,
+    )
 }
 
 #[derive(Deserialize, Default)]
@@ -800,19 +806,22 @@ async fn handle_api_session(
     let cookies = parse_cookies(&headers);
     let now_ms = state.now_ms();
     let is_loopback = is_loopback_addr(peer);
+    let client_ip = normalize_client_ip(peer);
 
-    let (authenticated, pin_required, qr_scanned, snap, invalidated) = {
+    let (authenticated, pin_required, qr_scanned, network_mismatch, snap, invalidated) = {
         let mut auth = state.auth.lock().await;
         let authed = auth.verify_session_token(
             cookies.get(SESSION_COOKIE_NAME).map(String::as_str),
+            &client_ip,
             now_ms,
         ) || is_loopback;
-        let (has_challenge, inv1) = auth.has_active_qr_challenge(
+        let (has_challenge, inv1, mismatch) = auth.check_qr_challenge_status(
             cookies.get(QR_CHALLENGE_COOKIE_NAME).map(String::as_str),
+            &client_ip,
             now_ms,
         );
         let (snap, inv2) = auth.get_snapshot(now_ms);
-        (authed, auth.is_enabled(), has_challenge, snap, inv1 || inv2)
+        (authed, auth.is_enabled(), has_challenge, mismatch, snap, inv1 || inv2)
     };
 
     if invalidated {
@@ -826,6 +835,7 @@ async fn handle_api_session(
             "authenticated": authenticated,
             "pinRequired": pin_required,
             "qrScanned": qr_scanned,
+            "networkMismatch": network_mismatch,
             "pairingStatus": snap.pairing_status,
             "otpExpiresAtMs": snap.otp_expires_at_ms,
         }),
@@ -834,14 +844,17 @@ async fn handle_api_session(
 
 async fn handle_request_otp_display(
     State(state): State<Arc<AppState>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
 ) -> Response {
     let cookies = parse_cookies(&headers);
+    let client_ip = normalize_client_ip(peer);
     let now_ms = state.now_ms();
     let (valid, invalidated) = {
         let mut auth = state.auth.lock().await;
         auth.has_active_qr_challenge(
             cookies.get(QR_CHALLENGE_COOKIE_NAME).map(String::as_str),
+            &client_ip,
             now_ms,
         )
     };
@@ -952,6 +965,14 @@ async fn handle_api_auth(
                 "qrRequired": true,
             }),
         ),
+        VerifyOtpOutcome::NetworkMismatch => json_response(
+            StatusCode::FORBIDDEN,
+            json!({
+                "error": "OTP phải nhập trên đúng thiết bị và mạng đã quét mã QR",
+                "qrRequired": true,
+                "networkMismatch": true,
+            }),
+        ),
         VerifyOtpOutcome::PairLocked => json_response(
             StatusCode::UNAUTHORIZED,
             json!({
@@ -1023,9 +1044,10 @@ async fn handle_host_info(
 
     let protocol = "http";
     let endpoints: Vec<NetworkEndpoint> = discover_network_endpoints(state.actual_port, protocol);
+    // Chỉ giữ baseUrl do giao diện Host chọn nếu card mạng đó vẫn còn hoạt động
     let selected_base_url = query
         .base_url
-        .filter(|s| !s.is_empty())
+        .filter(|s| !s.is_empty() && endpoints.iter().any(|e| e.url == *s))
         .or_else(|| endpoints.first().map(|e| e.url.clone()))
         .unwrap_or_else(|| format!("{}://localhost:{}", protocol, state.actual_port));
 
@@ -1040,15 +1062,6 @@ async fn handle_host_info(
     let qr_data_url = target_url.as_deref().and_then(render_qr_svg_data_url);
     let otp_requested = snap.pairing_status == PairingStatus::QrClaimed;
     let visible_pin = if otp_requested { snap.otp.clone() } else { None };
-
-    let usb_url = if snap.enabled && !snap.qr_used {
-        format!(
-            "{}://localhost:{}/?auth={}",
-            protocol, state.actual_port, snap.qr_token
-        )
-    } else {
-        format!("{}://localhost:{}", protocol, state.actual_port)
-    };
 
     let host_ws_cnt = state.host_sockets.lock().await.len();
     let dev_ws_cnt = state.device_sockets.lock().await.len();
@@ -1073,7 +1086,6 @@ async fn handle_host_info(
             "qrUsedAtMs": snap.qr_used_at_ms,
             "activeSessions": snap.active_sessions,
             "endpoints": endpoints,
-            "usbUrl": usb_url,
             "selectedBaseUrl": selected_base_url,
             "qrTargetUrl": target_url,
             "qrDataUrl": qr_data_url,
@@ -1258,7 +1270,7 @@ async fn handle_slide_preview(
     headers: HeaderMap,
     AxumPath((_deck_id, slide_file)): AxumPath<(String, String)>,
 ) -> Response {
-    if !is_loopback_addr(peer) && !is_authenticated_request(&state, &headers).await {
+    if !is_loopback_addr(peer) && !is_authenticated_request(&state, &headers, peer).await {
         return (StatusCode::UNAUTHORIZED, "Unauthorized").into_response();
     }
 
@@ -1310,7 +1322,7 @@ async fn handle_api_state(
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
 ) -> Response {
-    if !is_loopback_addr(peer) && !is_authenticated_request(&state, &headers).await {
+    if !is_loopback_addr(peer) && !is_authenticated_request(&state, &headers, peer).await {
         return json_response(
             StatusCode::UNAUTHORIZED,
             json!({ "error": "Chưa xác thực phiên" }),
@@ -1352,7 +1364,7 @@ async fn handle_ws_upgrade(
     }
 
     let is_loopback = is_loopback_addr(peer);
-    if !is_loopback && !is_authenticated_request(&state, &headers).await {
+    if !is_loopback && !is_authenticated_request(&state, &headers, peer).await {
         return (StatusCode::UNAUTHORIZED, "Unauthorized").into_response();
     }
 
