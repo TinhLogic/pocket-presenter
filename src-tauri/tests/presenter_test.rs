@@ -4,6 +4,7 @@ use pocket_presenter_lib::{
         generate_otp_code, AuthConfig, AuthManager, ConsumeQrOutcome, PairingStatus,
         VerifyOtpOutcome,
     },
+    i18n::Lang,
     network::{classify_interface_label, discover_network_endpoints},
     pptx_parser::parse_pptx_bytes,
     server::{start_presenter_server, ServerOptions},
@@ -226,7 +227,7 @@ fn build_visual_pptx() -> Vec<u8> {
 #[test]
 fn pptx_slide_renders_background_group_picture_and_escapes_text() {
     let deck = build_visual_pptx();
-    let svg = render_pptx_slide_svg(Cursor::new(&deck), 1).expect("render slide");
+    let svg = render_pptx_slide_svg(Cursor::new(&deck), 1, Lang::Vi).expect("render slide");
 
     assert!(svg.contains(r##"fill="#102030""##));
     // Hình trong group scale 2x: x = 100 + 10*2, w = 50*2
@@ -236,12 +237,12 @@ fn pptx_slide_renders_background_group_picture_and_escapes_text() {
     assert!(!svg.contains("<script"));
     assert!(!svg.contains("url(//evil"));
 
-    assert!(render_pptx_slide_svg(Cursor::new(&deck), 0).is_none());
-    assert!(render_pptx_slide_svg(Cursor::new(&deck), 2).is_none());
-    assert!(render_pptx_slide_svg(Cursor::new(b"not a zip"), 1).is_none());
+    assert!(render_pptx_slide_svg(Cursor::new(&deck), 0, Lang::Vi).is_none());
+    assert!(render_pptx_slide_svg(Cursor::new(&deck), 2, Lang::Vi).is_none());
+    assert!(render_pptx_slide_svg(Cursor::new(b"not a zip"), 1, Lang::Vi).is_none());
     // Không có tọa độ hình thì trả None để server dùng bản xem trước dạng chữ
     let unpositioned = build_minimal_pptx(&[("Tiêu đề", &["A"], "")]);
-    assert!(render_pptx_slide_svg(Cursor::new(&unpositioned), 1).is_none());
+    assert!(render_pptx_slide_svg(Cursor::new(&unpositioned), 1, Lang::Vi).is_none());
 }
 
 #[test]
@@ -256,6 +257,7 @@ fn slide_svg_escapes_xss_payloads() {
         },
         3,
         "Deck & <Test>",
+        Lang::Vi,
     );
 
     assert!(!svg.contains("<script>"));
@@ -282,6 +284,7 @@ async fn server_2fa_qr_otp_pairing_range_206_and_websocket_sync() {
         on_quit_requested: Some(Arc::new(move || {
             quit_flag.store(true, Ordering::SeqCst);
         })),
+        ..ServerOptions::default()
     })
     .await
     .expect("start server");
@@ -600,6 +603,7 @@ async fn server_otp_lockout_ttl_expiry_cswsh_and_single_session_enforcement() {
         cache_dir: cache_dir.clone(),
         clock_fn: Some(Arc::new(move || clock_clone.load(Ordering::SeqCst))),
         on_quit_requested: None,
+        ..ServerOptions::default()
     })
     .await
     .expect("start security test server");
@@ -802,6 +806,7 @@ async fn macos_host_vibrancy_isolated_from_phone_black_theme() {
         cache_dir: cache_dir.clone(),
         clock_fn: None,
         on_quit_requested: None,
+        ..ServerOptions::default()
     })
     .await
     .expect("start vibrancy test server");
@@ -881,7 +886,7 @@ async fn macos_host_vibrancy_isolated_from_phone_black_theme() {
     assert!(!host_js.contains("Cáp USB"));
 
     // 3. Kiểm tra danh sách mạng không lộ tên interface kỹ thuật (en0, bridge...)
-    for ep in discover_network_endpoints(4321, "http") {
+    for ep in discover_network_endpoints(4321, "http", Lang::Vi) {
         assert!(!ep.label.contains("(en0)"));
         assert!(!ep.label.contains("(bridge"));
         assert!(!ep.label.contains(":4321"));
@@ -916,23 +921,23 @@ async fn macos_host_vibrancy_isolated_from_phone_black_theme() {
     assert!(manifest.contains("iPad"));
 
     assert_eq!(
-        classify_interface_label("bridge100", "192.168.2.1"),
+        classify_interface_label("bridge100", "192.168.2.1", Lang::Vi),
         ("Hotspot / USB macOS", 0)
     );
     assert_eq!(
-        classify_interface_label("en7", "172.20.10.2"),
+        classify_interface_label("en7", "172.20.10.2", Lang::Vi),
         ("Hotspot USB (iPhone / iPad)", 0)
     );
     assert_eq!(
-        classify_interface_label("Local Area Connection* 10", "192.168.137.1"),
+        classify_interface_label("Local Area Connection* 10", "192.168.137.1", Lang::Vi),
         ("Hotspot Windows", 0)
     );
     assert_eq!(
-        classify_interface_label("Wi-Fi", "192.168.1.50"),
+        classify_interface_label("Wi-Fi", "192.168.1.50", Lang::Vi),
         ("Wi-Fi / LAN chính", 1)
     );
     assert_eq!(
-        classify_interface_label("en0", "192.168.1.10"),
+        classify_interface_label("en0", "192.168.1.10", Lang::Vi),
         ("Wi-Fi / LAN chính", 1)
     );
 
@@ -1067,6 +1072,7 @@ async fn server_qr_uses_high_contrast_and_ignores_stale_base_url() {
         cache_dir: cache_dir.clone(),
         clock_fn: None,
         on_quit_requested: None,
+        ..ServerOptions::default()
     })
     .await
     .expect("start qr test server");
@@ -1095,6 +1101,202 @@ async fn server_qr_uses_high_contrast_and_ignores_stale_base_url() {
     let svg_str = String::from_utf8(BASE64_STANDARD.decode(b64).unwrap()).unwrap();
     assert!(svg_str.contains("#141210"));
     assert!(svg_str.contains("#F5F3EE"));
+
+    server.stop().await;
+    let _ = std::fs::remove_dir_all(cache_dir);
+}
+
+fn has_vietnamese(s: &str) -> bool {
+    s.chars().any(|c| ('À'..='ỹ').contains(&c))
+}
+
+fn placeholders(s: &str) -> Vec<String> {
+    let re = regex::Regex::new(r"\{\w+\}").unwrap();
+    let mut found: Vec<String> = re.find_iter(s).map(|m| m.as_str().to_string()).collect();
+    found.sort();
+    found
+}
+
+/// Chặn việc thêm chữ tiếng Việt lên giao diện mà quên bản dịch tiếng Anh.
+#[test]
+fn every_ui_string_has_an_english_translation() {
+    use regex::Regex;
+    use std::collections::{HashMap, HashSet};
+
+    let entry = Regex::new(r#"(?m)^    '([^'\n]+)':\s+(?:'([^'\n]*)'|"([^"\n]*)"),$"#).unwrap();
+    let mut english: HashMap<&str, &str> = HashMap::new();
+    for c in entry.captures_iter(include_str!("../../public/i18n.js")) {
+        let key = c.get(1).unwrap().as_str();
+        let value = c.get(2).or(c.get(3)).unwrap().as_str();
+        assert!(english.insert(key, value).is_none(), "duplicate key: {key}");
+        assert!(!has_vietnamese(value), "untranslated value: {value}");
+        assert_eq!(placeholders(key), placeholders(value), "placeholders: {key}");
+    }
+    assert!(english.len() > 100, "dictionary not parsed");
+
+    let mut used: HashSet<String> = HashSet::new();
+
+    let comment = Regex::new(r"(?s)<!--.*?-->").unwrap();
+    let text = Regex::new(r#">([^<>]+)<|(?:aria-label|title|placeholder|alt)="([^"]*)""#).unwrap();
+    for html in [
+        include_str!("../../public/index.html"),
+        include_str!("../../public/host.html"),
+    ] {
+        for c in text.captures_iter(&comment.replace_all(html, "")) {
+            let raw = c.get(1).or(c.get(2)).unwrap().as_str();
+            let normalized = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+            // Tên ngôn ngữ trên nút chọn luôn viết bằng chính ngôn ngữ đó
+            if has_vietnamese(&normalized) && normalized != "Tiếng Việt" {
+                used.insert(normalized);
+            }
+        }
+    }
+
+    let literal = Regex::new(r"(\bt\(\s*)?'([^'\n]*)'").unwrap();
+    for js in [
+        include_str!("../../public/app.js"),
+        include_str!("../../public/host.js"),
+    ] {
+        let code: String = js
+            .lines()
+            .filter(|l| !l.trim_start().starts_with(['/', '*']))
+            .map(|l| format!("{l}\n"))
+            .collect();
+        for c in literal.captures_iter(&code) {
+            if has_vietnamese(&c[2]) {
+                assert!(c.get(1).is_some(), "not wrapped in t(): {}", &c[2]);
+                used.insert(c[2].to_string());
+            }
+        }
+        let leftover = literal.replace_all(&code, "");
+        for line in leftover.lines() {
+            assert!(!has_vietnamese(line), "use t('…') for UI text: {line}");
+        }
+    }
+
+    for key in &used {
+        assert!(english.contains_key(key.as_str()), "missing translation: {key}");
+    }
+    for key in english.keys() {
+        assert!(used.contains(*key) || !has_vietnamese(key), "unused: {key}");
+    }
+}
+
+#[test]
+fn lang_follows_browser_preference_and_falls_back_to_host() {
+    let pick = |h| Lang::from_accept_language(h, Lang::Vi);
+    assert_eq!(pick(Some("vi-VN,vi;q=0.9,en;q=0.8")), Lang::Vi);
+    assert_eq!(pick(Some("en-US,en;q=0.9,vi;q=0.8")), Lang::En);
+    assert_eq!(pick(Some("fr-FR")), Lang::En);
+    assert_eq!(pick(Some("vie")), Lang::En);
+    for missing in [None, Some(""), Some("*"), Some("*;q=0.5")] {
+        assert_eq!(Lang::from_accept_language(missing, Lang::Vi), Lang::Vi);
+        assert_eq!(Lang::from_accept_language(missing, Lang::En), Lang::En);
+    }
+    assert_eq!(Lang::from_tag("vi_VN.UTF-8"), Lang::Vi);
+    assert_eq!(Lang::parse_exact("en\n"), Some(Lang::En));
+    assert_eq!(Lang::parse_exact("fr"), None);
+
+    assert_eq!(
+        classify_interface_label("en0", "192.168.1.10", Lang::En),
+        ("Main Wi-Fi / LAN", 1)
+    );
+}
+
+#[tokio::test]
+async fn server_localizes_device_and_host_independently() {
+    let cache_dir = std::env::temp_dir().join(format!("pp-rust-lang-{}", std::process::id()));
+    let changes = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let changes_cb = changes.clone();
+    let server = start_presenter_server(ServerOptions {
+        port: 0,
+        auth_config: AuthConfig {
+            initial_otp: Some("246800".to_string()),
+            ..AuthConfig::default()
+        },
+        enable_powerpoint_polling: false,
+        cache_dir: cache_dir.clone(),
+        on_language_changed: Some(Arc::new(move |lang| {
+            changes_cb.lock().unwrap().push(lang);
+        })),
+        ..ServerOptions::default()
+    })
+    .await
+    .expect("start language test server");
+    let base_url = format!("http://127.0.0.1:{}", server.port);
+    let client = Client::builder().redirect(Policy::none()).build().unwrap();
+
+    let page = |path: &'static str, accept: Option<&'static str>| {
+        let mut req = client.get(format!("{base_url}{path}"));
+        if let Some(a) = accept {
+            req = req.header("accept-language", a);
+        }
+        async move { req.send().await.unwrap().text().await.unwrap() }
+    };
+    let set_language = |code: &'static str| {
+        let req = client
+            .post(format!("{base_url}/api/host/language"))
+            .json(&json!({ "language": code }));
+        async move { req.send().await.unwrap().status() }
+    };
+
+    // Trang trên thiết bị theo trình duyệt, thiếu header thì theo app trên máy tính
+    for (accept, lang) in [
+        (Some("vi-VN,vi;q=0.9"), "vi"),
+        (Some("en-US,en;q=0.9"), "en"),
+        (Some("fr-FR"), "en"),
+        (None, "vi"),
+    ] {
+        let html = page("/", accept).await;
+        assert!(html.contains(&format!("<html lang=\"{lang}\"")), "{accept:?}");
+        assert!(html.contains("src=\"/i18n.js\""));
+    }
+
+    // Bảng điều phối chỉ theo lựa chọn trên máy tính, không theo Accept-Language
+    assert!(page("/host", Some("en-US")).await.contains("<html lang=\"vi\""));
+    assert_eq!(set_language("fr").await, StatusCode::BAD_REQUEST);
+    assert_eq!(set_language("en").await, StatusCode::OK);
+    assert_eq!(*changes.lock().unwrap(), vec![Lang::En]);
+    assert!(page("/host", Some("vi-VN")).await.contains("<html lang=\"en\""));
+    assert!(page("/", Some("vi-VN")).await.contains("<html lang=\"vi\""));
+    let info: Value = serde_json::from_str(&page("/api/host/info", None).await).unwrap();
+    for ep in info["endpoints"].as_array().unwrap() {
+        assert!(!has_vietnamese(ep["label"].as_str().unwrap()));
+    }
+
+    // QR đã dùng và OTP sai báo lỗi theo ngôn ngữ của thiết bị
+    let qr_token = server.get_auth_snapshot().await.qr_token;
+    let scan_url = format!("{base_url}/?auth={qr_token}");
+    let scanned = client.get(&scan_url).send().await.unwrap();
+    assert_eq!(scanned.status(), StatusCode::FOUND);
+    let cookie = scanned.headers()["set-cookie"].to_str().unwrap();
+    let cookie = cookie.split(';').next().unwrap().to_string();
+    for (accept, used_title, wrong_otp) in [
+        ("en-US", "QR code already used", "Wrong OTP (attempts left: 4)"),
+        ("vi-VN", "Mã QR đã được quét kết nối", "Mã OTP chưa đúng (còn 3 lần thử)"),
+    ] {
+        let used = client
+            .get(&scan_url)
+            .header("accept-language", accept)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(used.status(), StatusCode::GONE);
+        assert!(used.text().await.unwrap().contains(used_title));
+
+        let rejected: Value = client
+            .post(format!("{base_url}/api/auth"))
+            .header("accept-language", accept)
+            .header("cookie", &cookie)
+            .json(&json!({ "otp": "000000" }))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(rejected["error"], wrong_otp);
+    }
 
     server.stop().await;
     let _ = std::fs::remove_dir_all(cache_dir);

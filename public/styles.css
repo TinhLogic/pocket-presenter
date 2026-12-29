@@ -2029,6 +2029,12 @@ html[data-desktop-platform="windows"] .secondary-btn:active:not(:disabled) {
   transform: scale(0.98);
 }
 
+html[data-macos-vibrancy="true"] .secondary-btn[aria-pressed="true"]:not(:disabled),
+html[data-desktop-platform="windows"] .secondary-btn[aria-pressed="true"]:not(:disabled) {
+  background-color: var(--cue-accent-soft);
+  border-color: var(--cue-accent);
+}
+
 html[data-macos-vibrancy="true"] .primary-action-btn,
 html[data-desktop-platform="windows"] .primary-action-btn {
   background-color: var(--btn-primary-bg);

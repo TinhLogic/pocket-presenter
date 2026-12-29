@@ -27,6 +27,7 @@ Giao diện điều phối trên Desktop giữ tông tối chuyên dụng (**Liq
   - Biểu đồ tạo bằng PowerPoint và SmartArt chỉ hiện khung có nhãn; không có hiệu ứng chuyển động; font không có trên thiết bị được thay bằng font hệ thống.
   - Khi đồng bộ trực tiếp với PowerPoint, cần **lưu tệp** thì thiết bị mới thấy chỉnh sửa mới. Nếu không tìm thấy tệp trên máy hoặc không dựng được, app hiện bản xem trước dạng chữ.
 - **Chống tự tắt màn hình trên Safari iOS và Chrome Android**: Kết hợp `Screen Wake Lock API` và luồng video câm `1.5 KB` (`/keepawake.mp4`, hỗ trợ `206 Partial Content`) kích hoạt từ cú chạm đầu tiên qua mạng LAN HTTP.
+- **Giao diện tiếng Việt và tiếng Anh**: App trên máy tính theo ngôn ngữ hệ điều hành và có nút đổi ngay trong bảng điều phối. Điện thoại / iPad tự theo ngôn ngữ của trình duyệt trên thiết bị. Ngôn ngữ khác tiếng Việt sẽ hiện tiếng Anh.
 - **Danh sách các thiết bị di động, máy tính bảng đã được tối ưu cho việc thuyết trình**:
 
 | Thiết bị | Kích thước & Tấm nền | Viewport CSS | Chế độ tối ưu tự động |
@@ -101,6 +102,8 @@ make clean   # Xóa thư mục output/ và cache build trong src-tauri/target/
    - **Đồng bộ trực tiếp**: Mở sẵn tệp bài giảng trong **Microsoft PowerPoint** — app tự động phát hiện và đồng bộ 2 chiều (qua AppleEvents trên macOS hoặc COM Automation trên Windows).
    - **Nạp tệp độc lập**: Kéo thả tệp `.pptx` vào khung Dropzone trên bảng điều phối (hoặc bấm để chọn tệp), sau đó bấm **Mở & trình chiếu toàn màn hình** hoặc **Trình chiếu trong cửa sổ** khi sẵn sàng.
 
+3. Muốn đổi ngôn ngữ app trên máy tính, bấm **Tiếng Việt** / **English** ở góc phải bảng điều phối. Lựa chọn được nhớ cho lần mở sau và không ảnh hưởng tới điện thoại / iPad.
+
 ### Bước 2: Kết nối điện thoại / iPad qua QR + OTP 6 số
 
 1. Tại mục **Mạng kết nối** trên app máy tính, chọn đúng mạng mà thiết bị đang dùng chung (như **Wi-Fi / LAN chính**, **Hotspot / USB macOS**, **Hotspot Windows**, hoặc **Hotspot USB (iPhone / iPad)**).
@@ -142,6 +145,7 @@ pocket-presenter/
 ├── public/                         # Giao diện web tĩnh (nhúng vào binary Rust qua include_bytes!)
 │   ├── host.html / host.js         # Bảng điều phối Desktop (Liquid Glass macOS & dark UI Windows)
 │   ├── index.html / app.js         # Giao diện điều khiển & nhắc bài trên điện thoại / iPad
+│   ├── i18n.js                     # Bảng dịch Việt -> Anh cho hai giao diện trên
 │   ├── styles.css                  # Hệ thống theme IPS / OLED / Light, Desktop & tablet layout
 │   ├── icon.svg                    # Icon vector cho trình duyệt & PWA
 │   ├── favicon-32x32.png           # Favicon PNG cỡ 32×32 cho tab trình duyệt
@@ -155,6 +159,7 @@ pocket-presenter/
     ├── tauri.macos.conf.json       # Cấu hình cửa sổ Liquid Glass / Overlay dành riêng cho macOS
     ├── tauri.windows.conf.json     # Cấu hình cửa sổ nền tối dành riêng cho Windows 10/11
     ├── Info.plist                  # Mô tả quyền Automation (PowerPoint) & Local Network (macOS)
+    ├── macos/                      # Bản dịch mô tả quyền theo ngôn ngữ hệ thống (*.lproj)
     ├── icons/                      # Bộ icon .icns, .ico, PNG, tray-template.png & tray-windows.png
     ├── src/
     │   ├── lib.rs                  # Khởi tạo Tauri App, Tray/Menu Bar icon & vòng đời server
@@ -164,6 +169,7 @@ pocket-presenter/
     │   ├── pptx_parser.rs          # Giải nén và trích xuất slide + speaker notes từ .pptx
     │   ├── slide_render.rs         # Dựng slide .pptx thành SVG gần với bản gốc
     │   ├── slide_svg.rs            # Bản xem trước dạng chữ, dùng khi không dựng được slide
+    │   ├── i18n.rs                 # Chọn ngôn ngữ & chuỗi hiển thị từ phía Rust (tray, lỗi, nhãn)
     │   ├── network.rs              # Tự dò card mạng LAN / Wi-Fi / Hotspot / VPN (macOS & Windows)
     │   └── types.rs                # Kiểu dữ liệu dùng chung giữa server, bridge và client
     └── tests/

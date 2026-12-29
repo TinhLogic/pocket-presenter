@@ -14,8 +14,6 @@ A wireless slide remote and Presenter View that connects your phone or **iPad** 
 
 The desktop control panel uses a dark interface (**Liquid Glass** / **Vibrancy** on macOS, a matching dark UI on Windows). The phone and tablet interface keeps a black or near-black background (**OLED black `#000000`** on iPhone, **soft IPS dark `#111316`** on Android / iPad), so the screen doesn't light up the presenter's face in a dark room.
 
-> The app interface is currently in Vietnamese only. This guide shows each on-screen label in Vietnamese, followed by its English meaning.
-
 ---
 
 ## Highlights
@@ -26,11 +24,12 @@ The desktop control panel uses a dark interface (**Liquid Glass** / **Vibrancy**
   - After a valid scan, the computer shows a **6-digit OTP**. It is valid for 5 minutes. Five wrong attempts lock that IP for 60 seconds, and 10 wrong attempts in total replace the QR + OTP pair.
   - **Only one device session is active** at a time (12-hour lifetime, `HttpOnly; SameSite=Strict` cookie, WebSocket Origin check against CSWSH).
 - **Two-way sync with Microsoft PowerPoint (macOS & Windows)**: Uses native AppleEvents (`osascript`) on macOS and COM Automation (`PowerPoint.Application`) on Windows. Slides change even when PowerPoint isn't focused, such as during a Zoom / Google Meet call, and the notes on your device follow when you change slides on the computer.
-- **Works with standalone `.pptx` files**: Drag a `.pptx` file into the app to read its titles, main content, speaker notes and slide visuals without opening PowerPoint, or press **Mở & trình chiếu toàn màn hình** (Open & present full screen).
+- **Works with standalone `.pptx` files**: Drag a `.pptx` file into the app to read its titles, main content, speaker notes and slide visuals without opening PowerPoint, or press **Open & present full screen**.
 - **Near-original slides on your phone / iPad**: The app renders slides from the `.pptx` file (backgrounds, shapes, pictures, tables, text, theme colors) to SVG, with no image export from PowerPoint. Tap a slide to enlarge it to full screen.
   - Native PowerPoint charts and SmartArt appear only as labeled boxes. Animations aren't shown, and fonts missing from the device are replaced with system fonts.
   - When syncing live with PowerPoint, **save the file** for new edits to appear on the device. If the file can't be found on the computer or can't be rendered, the app shows a text-only preview.
 - **Keeps the screen awake on iOS Safari and Android Chrome**: Combines the `Screen Wake Lock API` with a silent `1.5 KB` video (`/keepawake.mp4`, with `206 Partial Content` support) that starts on your first tap over LAN HTTP.
+- **English and Vietnamese interface**: The desktop app follows your operating system's language and has a switch in the control panel. Phones and iPads follow their own browser language. Any language other than Vietnamese shows English.
 - **Phones and tablets optimized for presenting**:
 
 | Device | Size & panel | CSS viewport | Automatic adjustments |
@@ -103,16 +102,17 @@ make clean   # Remove output/ and the build cache in src-tauri/target/
 1. Open **`Pocket Presenter`** on macOS or Windows. The control window opens and an icon appears in the **menu bar** / **system tray**.
 2. Choose where your presentation comes from:
    - **Live sync**: Open your deck in **Microsoft PowerPoint**. The app detects it and syncs both ways (AppleEvents on macOS, COM Automation on Windows).
-   - **Standalone file**: Drag a `.pptx` file onto the drop zone in the control panel (or click to pick one). When you're ready, press **Mở & trình chiếu toàn màn hình** (Open & present full screen) or **Trình chiếu trong cửa sổ** (Present in a window).
+   - **Standalone file**: Drag a `.pptx` file onto the drop zone in the control panel (or click to pick one). When you're ready, press **Open & present full screen** or **Present in a window**.
+3. To change the desktop app's language, press **Tiếng Việt** / **English** at the top right of the control panel. Your choice is remembered and doesn't affect your phone / iPad.
 
 ### Step 2: Connect your phone / iPad with the QR code and OTP
 
-1. Under **Mạng kết nối** (Network) in the desktop app, choose the network your device shares with the computer: **Wi-Fi / LAN chính** (main Wi-Fi / LAN), **Hotspot / USB macOS**, **Hotspot Windows** or **Hotspot USB (iPhone / iPad)**.
+1. Under **Network** in the desktop app, choose the network your device shares with the computer: **Main Wi-Fi / LAN**, **Hotspot / USB macOS**, **Hotspot Windows** or **Hotspot USB (iPhone / iPad)**.
 2. Scan the **QR code** on the computer with the built-in camera on your iPhone, iPad Gen 11 or Android device, then open the link.
-3. Right after the scan, the computer shows a **6-digit OTP** (valid for 5 minutes). Enter it on your device and press **Kết nối** (Connect).
+3. Right after the scan, the computer shows a **6-digit OTP** (valid for 5 minutes). Enter it on your device and press **Connect**.
    - If the keyboard doesn't appear, tap the screen once (iOS and Android don't let web pages open the keyboard on their own).
-   - If you closed the OTP dialog, press **Hiện lại OTP trên máy tính** (Show OTP on the computer again) on your device, or **Hiện mã OTP** (Show OTP) in the desktop app.
-   - To disconnect the current device and pair another one, press **Ngắt phiên hiện tại** (End current session) / **Tạo mã QR mới** (Create new QR code). The latter is also in the **menu bar** / **system tray** menu.
+   - If you closed the OTP dialog, press **Show OTP on the computer again** on your device, or **Show OTP** in the desktop app.
+   - To disconnect the current device and pair another one, press **End current session** / **Create new QR code**. The latter is also in the **menu bar** / **system tray** menu.
 
 ### Step 3: Control your slides from the phone / iPad
 
@@ -120,17 +120,17 @@ make clean   # Remove output/ and the build cache in src-tauri/target/
   - **Slide number (`01 / 01`)**: Opens the full slide list, with quick search by number, title or notes (shortcuts: `/`, or `Cmd+K` / `Ctrl+K`).
   - **Timer (`00:00`)**: Start, pause or reset your speaking time and choose a target length (`5`–`60 minutes`). The timer turns yellow when `20%` of the time is left and red when you run over.
   - **Show / hide slide previews**: Collapses the current and next slide previews to leave more room for speaker notes.
-  - **Settings**: Change the notes text size (`16–36 px`), switch the theme (**Tối dịu (IPS)** soft dark / **Đen tuyền (OLED)** black / **Sáng (Phòng họp)** light), turn on keep-awake manually, and start or stop the PowerPoint slide show.
+  - **Settings**: Change the notes text size (`16–36 px`), switch the theme (**Soft dark (IPS)** / **Black (OLED)** / **Light (Meeting room)**), turn on keep-awake manually, and start or stop the PowerPoint slide show.
 - **Enlarged slide view**: Tap a slide image to view it full screen. Portrait shows the current and next slides; landscape gives nearly the whole screen to the current slide. You can still change slides while enlarged. Press **✕** (or `Esc`) to return to your notes.
 - **Thumb bar at the bottom**:
-  - **Trước / Tiếp theo** (Previous / Next): Change slides, with light haptic feedback and instant sync over WebSocket.
+  - **Back / Next**: Change slides, with light haptic feedback and instant sync over WebSocket.
   - **Black screen** & **full-screen slide show** (the two middle buttons): Black out the projector, or start / exit the slide show. Press and hold to see what each button does.
 
 ### Presenting at a venue (Wi-Fi with client isolation)
 
 Many public and venue Wi-Fi networks stop devices on the same network from seeing each other. In that case:
 
-- **Wireless (iPhone, iPad & Android)**: Turn on **Personal Hotspot** on your phone (or a cellular iPad), or **Mobile Hotspot** on Windows, and connect your devices to it. Then choose the matching network (**Wi-Fi / LAN chính** or **Hotspot Windows**) under **Mạng kết nối** and scan the QR code.
+- **Wireless (iPhone, iPad & Android)**: Turn on **Personal Hotspot** on your phone (or a cellular iPad), or **Mobile Hotspot** on Windows, and connect your devices to it. Then choose the matching network (**Main Wi-Fi / LAN** or **Hotspot Windows**) under **Network** and scan the QR code.
 - **Wired over USB-C with iPad Gen 11**:
   - **Wi-Fi + Cellular iPad Gen 11**: Connect it to your MacBook with a USB-C cable, turn on **Personal Hotspot** on the iPad, choose **Hotspot USB (iPhone / iPad)** in the Mac app and scan the QR code.
   - **Wi-Fi iPad Gen 11**: Connect it to your MacBook with a USB-C cable, open **System Settings -> General -> Sharing -> Internet Sharing**, share to **iPad USB** and turn on Internet Sharing. Then choose **Hotspot / USB macOS** in the Mac app and scan the QR code.
@@ -146,6 +146,7 @@ pocket-presenter/
 ├── public/                         # Static web UI (embedded in the Rust binary with include_bytes!)
 │   ├── host.html / host.js         # Desktop control panel (Liquid Glass on macOS, dark UI on Windows)
 │   ├── index.html / app.js         # Remote control & speaker notes UI for phone / iPad
+│   ├── i18n.js                     # Vietnamese -> English table for both UIs above
 │   ├── styles.css                  # IPS / OLED / Light themes, desktop & tablet layouts
 │   ├── icon.svg                    # Vector icon for browsers & PWA
 │   ├── favicon-32x32.png           # 32×32 PNG favicon for browser tabs
@@ -159,6 +160,7 @@ pocket-presenter/
     ├── tauri.macos.conf.json       # macOS-only Liquid Glass / Overlay window config
     ├── tauri.windows.conf.json     # Windows 10/11-only dark window config
     ├── Info.plist                  # Automation (PowerPoint) & Local Network permission text (macOS)
+    ├── macos/                      # Permission text per system language (*.lproj)
     ├── icons/                      # .icns, .ico, PNG icons, tray-template.png & tray-windows.png
     ├── src/
     │   ├── lib.rs                  # Tauri app setup, tray / menu bar icon & server lifecycle
@@ -168,6 +170,7 @@ pocket-presenter/
     │   ├── pptx_parser.rs          # Extracts slides + speaker notes from .pptx
     │   ├── slide_render.rs         # Renders .pptx slides to near-original SVG
     │   ├── slide_svg.rs            # Text-only preview, used when a slide can't be rendered
+    │   ├── i18n.rs                 # Language selection & Rust-side strings (tray, errors, labels)
     │   ├── network.rs              # Detects LAN / Wi-Fi / hotspot / VPN interfaces (macOS & Windows)
     │   └── types.rs                # Data types shared by the server, bridge and client
     └── tests/

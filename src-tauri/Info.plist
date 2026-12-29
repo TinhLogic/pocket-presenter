@@ -3,8 +3,8 @@
 <plist version="1.0">
 <dict>
   <key>NSAppleEventsUsageDescription</key>
-  <string>Pocket Presenter cần quyền điều khiển Microsoft PowerPoint để đồng bộ slide và lời nhắc diễn giả hai chiều.</string>
+  <string>Pocket Presenter needs to control Microsoft PowerPoint to keep slides and speaker notes in sync both ways.</string>
   <key>NSLocalNetworkUsageDescription</key>
-  <string>Pocket Presenter mở kết nối mạng nội bộ để điện thoại hoặc iPad của bạn quét mã QR và điều khiển slide không dây.</string>
+  <string>Pocket Presenter opens a local network connection so your phone or iPad can scan the QR code and control slides wirelessly.</string>
 </dict>
 </plist>

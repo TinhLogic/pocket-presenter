@@ -46,7 +46,7 @@ Không cần Node.js. Muốn build bộ cài Windows từ macOS (`make exe`), xe
 - **Giao diện được nhúng vào app.** Các tệp trong `public/` được đưa vào binary bằng `include_bytes!`, nên phải build lại mới thấy thay đổi. Thêm tệp mới thì cần khai báo và tạo route trong `src-tauri/src/server.rs`.
 - **Giao diện là HTML/CSS/JS thuần**, không dùng framework hay bước build. CSP chỉ cho phép script từ chính app, nên không dùng script nội tuyến hoặc CDN.
 - **App chạy trên cả macOS và Windows.** Code riêng cho từng hệ điều hành đặt sau `#[cfg(target_os = "...")]`. Chữ hiển thị chung dùng "máy tính", không dùng "máy Mac".
-- **Chữ trên giao diện viết bằng tiếng Việt.** Nếu không viết được tiếng Việt, hãy ghi chữ tiếng Anh trong pull request và nhờ dịch giúp.
+- **Chữ trên giao diện cần có cả tiếng Việt và tiếng Anh.** Viết tiếng Việt ngay trong HTML/JS (trong JS bọc bằng `t('…')`, phần thay đổi để dạng `{tên}`), rồi thêm bản tiếng Anh vào `public/i18n.js`. Chữ sinh ra từ Rust đặt trong `src-tauri/src/i18n.rs`. `make test` sẽ báo nếu thiếu bản dịch. Nếu chỉ viết được một trong hai thứ tiếng, hãy ghi rõ trong pull request và nhờ dịch giúp.
 - **Dữ liệu từ `.pptx` là dữ liệu không tin cậy.** Mọi chuỗi đưa vào SVG/HTML phải được escape, và cần có giới hạn kích thước khi đọc tệp.
 - **Không nới lỏng xác thực** (QR dùng một lần, OTP, gắn IP, một phiên thiết bị, kiểm tra Origin) nếu chưa trao đổi trước trong issue.
 

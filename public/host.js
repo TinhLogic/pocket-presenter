@@ -73,13 +73,13 @@
       return;
     }
     if (!otpExpiresAtMs) {
-      hostOtpModalCountdown.textContent = 'Đang đồng bộ…';
+      hostOtpModalCountdown.textContent = t('Đang đồng bộ…');
       return;
     }
     const remSec = Math.max(0, Math.ceil((otpExpiresAtMs - Date.now()) / 1000));
     const m = String(Math.floor(remSec / 60)).padStart(2, '0');
     const s = String(remSec % 60).padStart(2, '0');
-    hostOtpModalCountdown.textContent = `Hết hạn sau ${m}:${s}`;
+    hostOtpModalCountdown.textContent = t('Hết hạn sau {time}', { time: `${m}:${s}` });
     if (remSec === 0) {
       otpExpiresAtMs = 0;
       void refreshHostInfo();
@@ -104,13 +104,13 @@
       hostQrImg.removeAttribute('src');
       hostQrLockedPanel.hidden = false;
       if (currentPairingStatus === 'qr_claimed') {
-        hostQrLockedTitle.textContent = 'Đã quét QR — chờ nhập OTP';
+        hostQrLockedTitle.textContent = t('Đã quét QR — chờ nhập OTP');
         hostQrLockedDesc.textContent =
-          'Nhập mã OTP hiển thị trên máy tính để hoàn tất kết nối';
+          t('Nhập mã OTP hiển thị trên máy tính để hoàn tất kết nối');
       } else {
-        hostQrLockedTitle.textContent = 'Đã kết nối phiên hiện tại';
+        hostQrLockedTitle.textContent = t('Đã kết nối phiên hiện tại');
         hostQrLockedDesc.textContent =
-          'Mã QR đã khóa để không thể quét lại';
+          t('Mã QR đã khóa để không thể quét lại');
       }
     } else {
       hostQrBox?.classList.remove('is-locked');
@@ -157,32 +157,32 @@
 
       if (st.source === 'powerpoint-live' && st.slideShowActive) {
         hostBtnStartFullscreen.disabled = false;
-        hostBtnStartFullscreen.textContent = 'Tắt toàn màn hình';
+        hostBtnStartFullscreen.textContent = t('Tắt toàn màn hình');
         hostBtnStartFullscreen.dataset.action = 'exit_show';
         hostBtnStartWindow.hidden = true;
-        hostBtnStartWindow.textContent = 'Trình chiếu trong cửa sổ';
+        hostBtnStartWindow.textContent = t('Trình chiếu trong cửa sổ');
       } else {
         hostBtnStartFullscreen.disabled = !st.canLaunchPowerPoint;
         hostBtnStartFullscreen.textContent =
           st.source === 'pptx-file'
-            ? 'Mở & trình chiếu toàn màn hình'
-            : 'Trình chiếu toàn màn hình';
+            ? t('Mở & trình chiếu toàn màn hình')
+            : t('Trình chiếu toàn màn hình');
         hostBtnStartFullscreen.dataset.action = 'start_fullscreen';
         hostBtnStartWindow.hidden = !st.canLaunchPowerPoint;
         hostBtnStartWindow.disabled = !st.canLaunchPowerPoint;
-        hostBtnStartWindow.textContent = 'Trình chiếu trong cửa sổ';
+        hostBtnStartWindow.textContent = t('Trình chiếu trong cửa sổ');
       }
 
       if (st.source === 'powerpoint-live') {
         hostSourceStatus.textContent = st.slideShowActive
-          ? 'Đang trình chiếu trên PowerPoint'
-          : 'Đã kết nối PowerPoint — đang soạn thảo';
+          ? t('Đang trình chiếu trên PowerPoint')
+          : t('Đã kết nối PowerPoint — đang soạn thảo');
       } else if (st.source === 'pptx-file') {
-        hostSourceStatus.textContent = 'Đã nạp tệp .pptx — chưa trình chiếu';
+        hostSourceStatus.textContent = t('Đã nạp tệp .pptx — chưa trình chiếu');
       } else {
         hostSourceStatus.textContent = st.powerpointRunning
-          ? 'Chưa mở bài trong PowerPoint'
-          : 'Chưa có bài thuyết trình';
+          ? t('Chưa mở bài trong PowerPoint')
+          : t('Chưa có bài thuyết trình');
       }
     }
 
@@ -295,10 +295,10 @@
     if (ws.readyState !== WebSocket.OPEN) return;
     hostBtnStartFullscreen.disabled = true;
     if (hostBtnStartFullscreen.dataset.action === 'exit_show') {
-      hostBtnStartFullscreen.textContent = 'Đang tắt…';
+      hostBtnStartFullscreen.textContent = t('Đang tắt…');
       ws.send(JSON.stringify({ type: 'exit_show' }));
     } else {
-      hostBtnStartFullscreen.textContent = 'Đang mở PowerPoint…';
+      hostBtnStartFullscreen.textContent = t('Đang mở PowerPoint…');
       ws.send(JSON.stringify({ type: 'start_show', mode: 'fullscreen' }));
     }
     scheduleShowActionReset();
@@ -307,17 +307,17 @@
   hostBtnStartWindow.addEventListener('click', () => {
     if (ws.readyState !== WebSocket.OPEN) return;
     hostBtnStartWindow.disabled = true;
-    hostBtnStartWindow.textContent = 'Đang mở cửa sổ…';
+    hostBtnStartWindow.textContent = t('Đang mở cửa sổ…');
     ws.send(JSON.stringify({ type: 'start_show', mode: 'window' }));
     scheduleShowActionReset();
   });
 
   async function uploadPptxFile(file) {
     if (!file || !file.name.toLowerCase().endsWith('.pptx')) {
-      uploadStatusText.textContent = 'Vui lòng chọn tệp định dạng .pptx';
+      uploadStatusText.textContent = t('Vui lòng chọn tệp định dạng .pptx');
       return;
     }
-    uploadStatusText.textContent = `Đang đọc ${file.name}…`;
+    uploadStatusText.textContent = t('Đang đọc {file}…', { file: file.name });
     const buf = await file.arrayBuffer();
     const res = await fetch('/api/host/upload-pptx', {
       method: 'POST',
@@ -329,10 +329,13 @@
     });
     if (res.ok) {
       const out = await res.json();
-      uploadStatusText.textContent = `Đã nạp ${out.deckName} (${out.totalSlides} slide) — bấm trình chiếu để bắt đầu`;
+      uploadStatusText.textContent = t(
+        'Đã nạp {deck} ({count} slide) — bấm trình chiếu để bắt đầu',
+        { deck: out.deckName, count: out.totalSlides }
+      );
       void refreshHostInfo();
     } else {
-      uploadStatusText.textContent = 'Không đọc được tệp .pptx này';
+      uploadStatusText.textContent = t('Không đọc được tệp .pptx này');
     }
   }
 
@@ -364,6 +367,20 @@
     const file = e.dataTransfer?.files?.[0];
     if (file) void uploadPptxFile(file);
   });
+
+  for (const btn of document.querySelectorAll('[data-language]')) {
+    const isCurrent = btn.dataset.language === document.documentElement.lang;
+    btn.setAttribute('aria-pressed', isCurrent ? 'true' : 'false');
+    btn.addEventListener('click', async () => {
+      if (isCurrent) return;
+      const res = await fetch('/api/host/language', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ language: btn.dataset.language }),
+      });
+      if (res.ok) window.location.reload();
+    });
+  }
 
   void refreshHostInfo();
   window.setInterval(updateOtpCountdown, 1000);

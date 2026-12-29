@@ -1,6 +1,7 @@
 //! Dựng slide .pptx thành SVG gần với bản gốc (nền, hình, ảnh, bảng, chữ) mà không cần PowerPoint.
 //! Hiệu ứng, biểu đồ và SmartArt không được dựng; biểu đồ/SmartArt hiện thành khung có nhãn.
 
+use crate::i18n::Lang;
 use crate::pptx_parser::{
     find_relationship_by_type_suffix, ordered_slide_paths, parse_relationships, posix_basename,
     posix_dirname, resolve_zip_path,
@@ -208,6 +209,7 @@ struct Ctx<'a> {
     master: Option<N<'a>>,
     theme: Option<N<'a>>,
     presentation: Option<N<'a>>,
+    lang: Lang,
     defs: String,
     next_id: usize,
 }
@@ -701,7 +703,7 @@ impl<'a> Ctx<'a> {
         };
         let blip_fill = child(pic, "blipFill");
         let Some(uri) = blip_fill.and_then(|b| blip_uri(b, media)) else {
-            return rotated(f, labeled_box(f, "Hình ảnh"));
+            return rotated(f, labeled_box(f, self.lang.slide_picture()));
         };
         let crop = |a: &str| {
             blip_fill
@@ -885,11 +887,11 @@ impl<'a> Ctx<'a> {
                         labeled_box(
                             f,
                             if uri.contains("chart") {
-                                "Biểu đồ"
+                                self.lang.slide_chart()
                             } else if uri.contains("diagram") {
                                 "SmartArt"
                             } else {
-                                "Đối tượng nhúng"
+                                self.lang.slide_embedded_object()
                             },
                         )
                     }
@@ -1128,7 +1130,11 @@ fn custom_path(p: N, f: Frame) -> String {
 }
 
 /// Dựng slide thứ `slide_index` (đếm từ 1). Trả `None` nếu tệp hỏng hoặc không có slide đó.
-pub fn render_pptx_slide_svg<R: Read + Seek>(source: R, slide_index: usize) -> Option<String> {
+pub fn render_pptx_slide_svg<R: Read + Seek>(
+    source: R,
+    slide_index: usize,
+    lang: Lang,
+) -> Option<String> {
     let mut zip = ZipArchive::new(source).ok()?;
     let pres_xml = read_xml(&mut zip, "ppt/presentation.xml").unwrap_or_default();
     let pres_rels = read_xml(&mut zip, "ppt/_rels/presentation.xml.rels").unwrap_or_default();
@@ -1161,6 +1167,7 @@ pub fn render_pptx_slide_svg<R: Read + Seek>(source: R, slide_index: usize) -> O
         master: master_doc.as_ref().map(|d| d.root_element()),
         theme: theme_doc.as_ref().map(|d| d.root_element()),
         presentation: pres_doc.as_ref().map(|d| d.root_element()),
+        lang,
         defs: String::new(),
         next_id: 0,
     };
