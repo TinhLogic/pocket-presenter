@@ -14,7 +14,10 @@ Giao diện điều phối trên Desktop giữ tông tối chuyên dụng (**Liq
   - Sau khi quét QR hợp lệ, máy tính bật Modal hiển thị **OTP 6 số** (hiệu lực 5 phút, giới hạn 5 lần thử sai/IP khóa 60 giây, tối đa 10 lần sai tự xoay cặp QR + OTP mới).
   - Đảm bảo **chỉ duy nhất 1 phiên thiết bị hoạt động** tại một thời điểm (hạn 12 giờ, cookie `HttpOnly; SameSite=Strict`, kiểm tra Origin WebSocket chống CSWSH).
 - **Đồng bộ hai chiều với Microsoft PowerPoint (macOS & Windows)**: Giao tiếp trực tiếp qua AppleEvents gốc (`osascript`) trên macOS và COM Automation (`PowerPoint.Application`) trên Windows nên vẫn chuyển slide mượt mà ngay cả khi cửa sổ PowerPoint không được focus (khi đang họp Zoom / Google Meet), đồng thời tự nhảy lời nhắc trên điện thoại/iPad nếu bạn bấm chuyển slide trực tiếp trên máy tính.
-- **Hỗ trợ nạp tệp `.pptx` độc lập**: Kéo thả trực tiếp tệp `.pptx` vào app để đọc tiêu đề, nội dung chính, ghi chú diễn giả và ảnh xem trước SVG ngay cả khi chưa mở PowerPoint — hoặc bấm **Mở & trình chiếu toàn màn hình** từ app.
+- **Hỗ trợ nạp tệp `.pptx` độc lập**: Kéo thả trực tiếp tệp `.pptx` vào app để đọc tiêu đề, nội dung chính, ghi chú diễn giả và hình ảnh slide ngay cả khi chưa mở PowerPoint — hoặc bấm **Mở & trình chiếu toàn màn hình** từ app.
+- **Xem slide gần như bản gốc trên điện thoại / iPad**: App tự dựng slide từ tệp `.pptx` (nền, hình khối, ảnh, bảng, chữ, màu theo theme) thành SVG, không cần xuất ảnh từ PowerPoint. Chạm vào slide để phóng to toàn màn hình.
+  - Biểu đồ tạo bằng PowerPoint và SmartArt chỉ hiện khung có nhãn; không có hiệu ứng chuyển động; font không có trên thiết bị được thay bằng font hệ thống.
+  - Khi đồng bộ trực tiếp với PowerPoint, cần **lưu tệp** thì thiết bị mới thấy chỉnh sửa mới. Nếu không tìm thấy tệp trên máy hoặc không dựng được, app hiện bản xem trước dạng chữ.
 - **Chống tự tắt màn hình trên Safari iOS và Chrome Android**: Kết hợp `Screen Wake Lock API` và luồng video câm `1.5 KB` (`/keepawake.mp4`, hỗ trợ `206 Partial Content`) kích hoạt từ cú chạm đầu tiên qua mạng LAN HTTP.
 - **Tối ưu riêng theo thiết bị di động & máy tính bảng**:
 
@@ -95,6 +98,7 @@ make clean   # Xóa thư mục output/ và cache build trong src-tauri/target/
 1. Tại mục **Mạng kết nối** trên app máy tính, chọn đúng mạng mà thiết bị đang dùng chung (như **Wi-Fi / LAN chính**, **Hotspot / USB macOS**, **Hotspot Windows**, hoặc **Hotspot USB (iPhone / iPad)**).
 2. Dùng camera mặc định trên iPhone, iPad Gen 11 hoặc Android quét **mã QR** trên màn hình máy tính rồi mở liên kết.
 3. Ngay khi quét xong, màn hình máy tính sẽ bật hộp thoại hiển thị **mã OTP 6 số** (hiệu lực 5 phút). Nhập 6 số này trên điện thoại / iPad và bấm **Kết nối**.
+   - Nếu bàn phím chưa bật, chạm một lần vào màn hình (iOS và Android chặn trang web tự mở bàn phím).
    - Nếu lỡ đóng hộp thoại OTP, bấm **Hiện lại OTP trên máy tính** ngay trên màn hình thiết bị hoặc nút **Hiện mã OTP** trên app máy tính.
    - Để ngắt thiết bị hiện tại và ghép nối lại máy khác, bấm **Ngắt phiên hiện tại** / **Tạo mã QR mới** (hoặc chọn **Tạo mã QR mới** từ icon trên **Menu Bar** / **System Tray**).
 
@@ -105,6 +109,7 @@ make clean   # Xóa thư mục output/ và cache build trong src-tauri/target/
   - **Đồng hồ (`00:00`)**: Bấm để bắt đầu / tạm dừng / đặt lại thời gian nói và chọn thời lượng mục tiêu (`5`–`60 phút`). Đồng hồ chuyển vàng khi còn `20%` thời lượng và chuyển đỏ khi quá giờ.
   - **Ẩn / hiện ảnh xem trước**: Thu gọn dải ảnh slide hiện tại & slide kế tiếp để dành tối đa diện tích cho lời nhắc diễn giả.
   - **Tùy chỉnh**: Chỉnh cỡ chữ lời nhắc (`16–36 px`), chuyển tông màu màn hình (**Tối dịu (IPS)** / **Đen tuyền (OLED)** / **Sáng (Phòng họp)**), bật giữ màn hình sáng thủ công và bật/tắt trình chiếu PowerPoint.
+- **Phóng to slide**: Chạm vào ảnh slide để xem toàn màn hình. Cầm dọc hiện slide đang chiếu và slide kế tiếp; xoay ngang dành gần trọn màn hình cho slide đang chiếu. Vẫn chuyển slide được khi đang phóng to, bấm **✕** (hoặc `Esc`) để quay lại ghi chú.
 - **Cụm nút thao tác 1 tay phía dưới (Thumb Bar)**:
   - **Trước / Tiếp theo**: Lùi hoặc sang slide kế tiếp (có phản hồi rung xúc giác nhẹ và đồng bộ tức thì qua WebSocket).
   - **Màn hình đen** & **Toàn màn hình trình chiếu** (2 nút ở giữa): Bấm nhanh để che đen máy chiếu hoặc bật/thoát Slide Show; nhấn giữ để xem chú thích chức năng.
@@ -147,9 +152,10 @@ pocket-presenter/
     │   ├── auth.rs                 # Xác thực 2 lớp QR dùng 1 lần + OTP 6 số (gắn IP & TTL)
     │   ├── powerpoint_bridge.rs    # Cầu nối 2 chiều với PowerPoint (AppleEvents macOS & COM Windows)
     │   ├── pptx_parser.rs          # Giải nén và trích xuất slide + speaker notes từ .pptx
-    │   ├── slide_svg.rs            # Sinh ảnh SVG xem trước slide an toàn (escape XSS)
+    │   ├── slide_render.rs         # Dựng slide .pptx thành SVG gần với bản gốc
+    │   ├── slide_svg.rs            # Bản xem trước dạng chữ, dùng khi không dựng được slide
     │   ├── network.rs              # Tự dò card mạng LAN / Wi-Fi / Hotspot / VPN (macOS & Windows)
     │   └── types.rs                # Kiểu dữ liệu dùng chung giữa server, bridge và client
     └── tests/
-        └── presenter_test.rs       # Bộ test tích hợp (2FA IP/TTL, WS, Range 206, parser, UI)
+        └── presenter_test.rs       # Bộ test tích hợp (2FA IP/TTL, WS, Range 206, parser, dựng slide, UI)
 ```

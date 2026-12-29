@@ -88,6 +88,16 @@
   const nextSkeleton = document.getElementById('nextSkeleton');
   const nextPreviewImg = document.getElementById('nextPreviewImg');
   const nextPreviewEnd = document.getElementById('nextPreviewEnd');
+  const btnZoomCurrent = document.getElementById('btnZoomCurrent');
+  const btnZoomNext = document.getElementById('btnZoomNext');
+  const slideViewer = document.getElementById('slideViewer');
+  const viewerCurImg = document.getElementById('viewerCurImg');
+  const viewerNext = document.getElementById('viewerNext');
+  const viewerNextImg = document.getElementById('viewerNextImg');
+  const viewerCounter = document.getElementById('viewerCounter');
+  const btnViewerPrev = document.getElementById('btnViewerPrev');
+  const btnViewerNext = document.getElementById('btnViewerNext');
+  const btnViewerClose = document.getElementById('btnViewerClose');
 
   const slideTitle = document.getElementById('slideTitle');
   const nextCueCaption = document.getElementById('nextCueCaption');
@@ -356,6 +366,43 @@
   }
 
   // =========================================================================
+  // XEM SLIDE PHÓNG TO
+  // =========================================================================
+  /** Slide hiện tại và kế tiếp theo trạng thái mới nhất, hoặc null khi chưa có bài. */
+  let viewerSlides = null;
+
+  function setViewerImage(imgEl, slide) {
+    if (imgEl.getAttribute('src') !== slide.previewUrl) {
+      imgEl.src = slide.previewUrl;
+    }
+  }
+
+  function renderSlideViewer() {
+    if (slideViewer.hidden) return;
+    if (!viewerSlides) {
+      closeAllDialogs();
+      return;
+    }
+    const { current, next, currentIdx, total } = viewerSlides;
+    setViewerImage(viewerCurImg, current);
+    viewerNext.hidden = !next;
+    if (next) setViewerImage(viewerNextImg, next);
+    viewerCounter.textContent = `${currentIdx} / ${total}`;
+    btnViewerPrev.disabled = currentIdx <= 1;
+    btnViewerNext.disabled = currentIdx >= total;
+  }
+
+  for (const trigger of [btnZoomCurrent, btnZoomNext]) {
+    trigger.addEventListener('click', () => {
+      openDialog(slideViewer, slideViewer, trigger, btnViewerClose);
+      renderSlideViewer();
+    });
+  }
+  btnViewerPrev.addEventListener('click', () => btnPrev.click());
+  btnViewerNext.addEventListener('click', () => btnNext.click());
+  btnViewerClose.addEventListener('click', () => closeAllDialogs());
+
+  // =========================================================================
   // RENDER TRẠNG THÁI PRESENTER
   // =========================================================================
   function pad2(n) {
@@ -550,6 +597,11 @@
         nextCueCaption.textContent = 'Slide cuối cùng';
       }
     }
+
+    btnZoomCurrent.hidden = !hasSlides;
+    btnZoomNext.hidden = !nextSlide;
+    viewerSlides = hasSlides ? { current: curSlide, next: nextSlide, currentIdx, total } : null;
+    renderSlideViewer();
 
     const slideRenderKey = `${state.deckId}:${currentIdx}:${curSlide.notes.length}:${curSlide.title}`;
     if (slideRenderKey !== lastRenderedSlideKey) {
@@ -1098,6 +1150,7 @@
     closeAllListboxes();
     slidesBackdrop.hidden = true;
     settingsBackdrop.hidden = true;
+    slideViewer.hidden = true;
     if (lastFocusedTrigger && typeof lastFocusedTrigger.focus === 'function') {
       lastFocusedTrigger.focus();
       lastFocusedTrigger = null;
@@ -1108,6 +1161,7 @@
     closeAllListboxes();
     slidesBackdrop.hidden = true;
     settingsBackdrop.hidden = true;
+    slideViewer.hidden = true;
     lastFocusedTrigger = triggerEl;
     backdropEl.hidden = false;
     const focusTarget = initialFocusEl || getFocusableElements(dialogEl)[0];
@@ -1125,9 +1179,23 @@
       ? slidesDialog
       : !settingsBackdrop.hidden
       ? settingsDialog
+      : !slideViewer.hidden
+      ? slideViewer
       : null;
 
     if (activeDialog) {
+      if (activeDialog === slideViewer && pinOverlay.hidden) {
+        if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+          e.preventDefault();
+          btnNext.click();
+          return;
+        }
+        if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+          e.preventDefault();
+          btnPrev.click();
+          return;
+        }
+      }
       if (e.key === 'Escape') {
         if (!durationListbox.hidden) {
           e.preventDefault();

@@ -107,6 +107,12 @@
               height="180"
               alt="Xem trước slide hiện tại"
             />
+            <button type="button" class="preview-zoom" id="btnZoomCurrent" aria-label="Phóng to slide đang chiếu" hidden>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <polyline points="15 3 21 3 21 9"></polyline>
+                <polyline points="9 21 3 21 3 15"></polyline>
+              </svg>
+            </button>
           </div>
         </div>
 
@@ -127,6 +133,12 @@
             <div class="preview-empty" id="nextPreviewEnd" hidden>
               Slide cuối cùng
             </div>
+            <button type="button" class="preview-zoom" id="btnZoomNext" aria-label="Phóng to slide kế tiếp" hidden>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <polyline points="15 3 21 3 21 9"></polyline>
+                <polyline points="9 21 3 21 3 15"></polyline>
+              </svg>
+            </button>
           </div>
         </div>
       </section>
@@ -438,6 +450,51 @@
           </div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Xem slide phóng to: dọc hiện cả slide kế tiếp, ngang dành trọn màn hình cho slide hiện tại -->
+  <div
+    class="slide-viewer"
+    id="slideViewer"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="viewerCounter"
+    hidden
+  >
+    <div class="viewer-stage">
+      <figure class="viewer-slide">
+        <figcaption class="preview-label">Đang chiếu</figcaption>
+        <img class="viewer-img" id="viewerCurImg" alt="Slide đang chiếu" />
+      </figure>
+      <figure class="viewer-slide viewer-slide-next" id="viewerNext">
+        <figcaption class="preview-label">Kế tiếp</figcaption>
+        <img class="viewer-img" id="viewerNextImg" alt="Slide kế tiếp" />
+      </figure>
+    </div>
+    <div class="viewer-bar">
+      <button type="button" class="ctrl-btn" id="btnViewerPrev" aria-label="Lùi về slide trước">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <polyline points="15 18 9 12 15 6"></polyline>
+        </svg>
+      </button>
+      <span class="viewer-counter tabular" id="viewerCounter"></span>
+      <button type="button" class="ctrl-btn" id="btnViewerClose" aria-label="Đóng xem phóng to">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="ctrl-btn ctrl-btn-next"
+        id="btnViewerNext"
+        aria-label="Chuyển sang slide tiếp theo"
+      >
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>
+      </button>
     </div>
   </div>
 

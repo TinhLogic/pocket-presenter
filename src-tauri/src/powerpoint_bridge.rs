@@ -20,6 +20,7 @@ pub struct PowerPointLiveStatus {
 }
 
 struct CachedDeckEntry {
+    source_path: Option<PathBuf>,
     deck_id: String,
     slides: Vec<RawSlide>,
 }
@@ -341,6 +342,15 @@ Write-Output ("OK" + $sep + $pName + $sep + $pPath + $sep + $totalCnt + $sep + $
         }
     }
 
+    /// Tệp .pptx trên đĩa ứng với deck đang mở, nếu tìm được.
+    pub async fn deck_source_path(&self, deck_id: &str) -> Option<PathBuf> {
+        let guard = self.cached_deck.lock().await;
+        guard
+            .as_ref()
+            .filter(|c| c.deck_id == deck_id)
+            .and_then(|c| c.source_path.clone())
+    }
+
     pub async fn ensure_deck_loaded(
         &self,
         status: &PowerPointLiveStatus,
@@ -422,6 +432,7 @@ Write-Output ("OK" + $sep + $pName + $sep + $pPath + $sep + $totalCnt + $sep + $
                     .await;
             }
             *guard = Some(CachedDeckEntry {
+                source_path: resolved_pptx,
                 deck_id: deck_id.clone(),
                 slides: raw_slides,
             });

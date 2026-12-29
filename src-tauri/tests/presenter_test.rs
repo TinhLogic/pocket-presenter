@@ -7,6 +7,7 @@ use pocket_presenter_lib::{
     network::{classify_interface_label, discover_network_endpoints},
     pptx_parser::parse_pptx_bytes,
     server::{start_presenter_server, ServerOptions},
+    slide_render::render_pptx_slide_svg,
     slide_svg::render_slide_preview_svg,
     types::SlideData,
 };
@@ -199,6 +200,48 @@ fn pptx_parser_extracts_vietnamese_slides_and_notes_without_sld_num() {
         .notes
         .contains("<đặc biệt> & dấu nháy \"kép\""));
     assert!(!slides[0].notes.ends_with("\n1"));
+}
+
+fn build_visual_pptx() -> Vec<u8> {
+    let slide = r#"<p:sld xmlns:a="a" xmlns:p="p" xmlns:r="r"><p:cSld>
+<p:bg><p:bgPr><a:solidFill><a:srgbClr val="102030"/></a:solidFill></p:bgPr></p:bg><p:spTree>
+<p:grpSp><p:nvGrpSpPr><p:cNvPr id="9" name="g"/></p:nvGrpSpPr>
+<p:grpSpPr><a:xfrm><a:off x="1270000" y="0"/><a:ext cx="2540000" cy="2540000"/><a:chOff x="0" y="0"/><a:chExt cx="1270000" cy="1270000"/></a:xfrm></p:grpSpPr>
+<p:sp><p:nvSpPr><p:cNvPr id="2" name="s"/><p:nvPr/></p:nvSpPr>
+<p:spPr><a:xfrm><a:off x="127000" y="0"/><a:ext cx="635000" cy="127000"/></a:xfrm><a:prstGeom prst="rect"/><a:solidFill><a:srgbClr val="AA0000"/></a:solidFill></p:spPr>
+<p:txBody><a:bodyPr/><a:p><a:r><a:rPr sz="2000" b="1"><a:latin typeface="x&quot;;background:url(//evil)"/></a:rPr><a:t>&lt;script&gt;alert(1)&lt;/script&gt; Xin chào</a:t></a:r></a:p></p:txBody></p:sp></p:grpSp>
+<p:pic><p:nvPicPr><p:cNvPr id="3" name="i"/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId7"/></p:blipFill>
+<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1270000" cy="1270000"/></a:xfrm></p:spPr></p:pic>
+</p:spTree></p:cSld></p:sld>"#;
+    build_zip(&[
+        ("ppt/slides/slide1.xml", slide),
+        (
+            "ppt/slides/_rels/slide1.xml.rels",
+            r#"<Relationships><Relationship Id="rId7" Type="x/image" Target="../media/image1.png"/></Relationships>"#,
+        ),
+        ("ppt/media/image1.png", "fake-png"),
+    ])
+}
+
+#[test]
+fn pptx_slide_renders_background_group_picture_and_escapes_text() {
+    let deck = build_visual_pptx();
+    let svg = render_pptx_slide_svg(Cursor::new(&deck), 1).expect("render slide");
+
+    assert!(svg.contains(r##"fill="#102030""##));
+    // Hình trong group scale 2x: x = 100 + 10*2, w = 50*2
+    assert!(svg.contains(r#"<rect x="120.00" y="0.00" width="100.00" height="20.00""#));
+    assert!(svg.contains("data:image/png;base64,ZmFrZS1wbmc="));
+    assert!(svg.contains("&lt;script&gt;alert(1)&lt;/script&gt; Xin chào"));
+    assert!(!svg.contains("<script"));
+    assert!(!svg.contains("url(//evil"));
+
+    assert!(render_pptx_slide_svg(Cursor::new(&deck), 0).is_none());
+    assert!(render_pptx_slide_svg(Cursor::new(&deck), 2).is_none());
+    assert!(render_pptx_slide_svg(Cursor::new(b"not a zip"), 1).is_none());
+    // Không có tọa độ hình thì trả None để server dùng bản xem trước dạng chữ
+    let unpositioned = build_minimal_pptx(&[("Tiêu đề", &["A"], "")]);
+    assert!(render_pptx_slide_svg(Cursor::new(&unpositioned), 1).is_none());
 }
 
 #[test]

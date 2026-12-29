@@ -3,6 +3,7 @@ pub mod network;
 pub mod powerpoint_bridge;
 pub mod pptx_parser;
 pub mod server;
+pub mod slide_render;
 pub mod slide_svg;
 pub mod types;
 

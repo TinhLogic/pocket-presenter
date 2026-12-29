@@ -5,6 +5,7 @@ use crate::auth::{
 use crate::network::{discover_network_endpoints, NetworkEndpoint};
 use crate::powerpoint_bridge::MacPowerPointBridge;
 use crate::pptx_parser::parse_pptx_bytes;
+use crate::slide_render::render_pptx_slide_svg;
 use crate::slide_svg::render_slide_preview_svg;
 use crate::types::{
     ClientActionMessage, PresenterState, ScreenMode, SlideData, SlideShowLaunchMode, SourceKind,
@@ -123,6 +124,16 @@ fn empty_presenter_state(
     }
 }
 
+const MAX_SLIDE_VISUAL_CACHE_BYTES: usize = 64 * 1024 * 1024;
+
+/// Slide đã dựng của deck hiện tại. `None` nghĩa là đã thử nhưng không dựng được.
+#[derive(Default)]
+struct SlideVisualCache {
+    deck_id: String,
+    bytes: usize,
+    slides: HashMap<usize, Option<Bytes>>,
+}
+
 enum WsOut {
     Text(String),
     Close4001(String),
@@ -135,6 +146,7 @@ pub struct AppState {
     ppt_bridge: MacPowerPointBridge,
     auth: Mutex<AuthManager>,
     core: Mutex<MutablePresenterCore>,
+    slide_visuals: Mutex<SlideVisualCache>,
     poll_in_flight: AtomicBool,
     next_ws_id: AtomicU64,
     host_sockets: Mutex<HashMap<u64, mpsc::UnboundedSender<WsOut>>>,
@@ -146,6 +158,49 @@ pub struct AppState {
 impl AppState {
     fn now_ms(&self) -> u64 {
         (self.clock_fn)()
+    }
+
+    /// Dựng slide từ tệp .pptx gốc (có cache). Trả `None` khi không có tệp hoặc không dựng được.
+    async fn slide_visual(&self, deck_id: &str, slide_idx: usize) -> Option<Bytes> {
+        {
+            let cache = self.slide_visuals.lock().await;
+            if cache.deck_id == deck_id {
+                if let Some(hit) = cache.slides.get(&slide_idx) {
+                    return hit.clone();
+                }
+            }
+        }
+        let standalone_path = {
+            let core = self.core.lock().await;
+            core.standalone_deck
+                .as_ref()
+                .filter(|d| d.deck_id == deck_id)
+                .map(|d| d.file_path.clone())
+        };
+        let source_path = match standalone_path {
+            Some(p) => p,
+            None => self.ppt_bridge.deck_source_path(deck_id).await?,
+        };
+        let svg = tokio::task::spawn_blocking(move || {
+            let file = std::fs::File::open(source_path).ok()?;
+            render_pptx_slide_svg(std::io::BufReader::new(file), slide_idx)
+        })
+        .await
+        .ok()
+        .flatten()
+        .map(Bytes::from);
+
+        let mut cache = self.slide_visuals.lock().await;
+        let added = svg.as_ref().map_or(0, |s| s.len());
+        if cache.deck_id != deck_id || cache.bytes + added > MAX_SLIDE_VISUAL_CACHE_BYTES {
+            *cache = SlideVisualCache {
+                deck_id: deck_id.to_string(),
+                ..Default::default()
+            };
+        }
+        cache.bytes += added;
+        cache.slides.insert(slide_idx, svg.clone());
+        svg
     }
 
     async fn notify_host_auth_updated(&self, reopen_otp_modal: bool) {
@@ -1268,7 +1323,7 @@ async fn handle_slide_preview(
     State(state): State<Arc<AppState>>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
-    AxumPath((_deck_id, slide_file)): AxumPath<(String, String)>,
+    AxumPath((deck_id, slide_file)): AxumPath<(String, String)>,
 ) -> Response {
     if !is_loopback_addr(peer) && !is_authenticated_request(&state, &headers, peer).await {
         return (StatusCode::UNAUTHORIZED, "Unauthorized").into_response();
@@ -1281,6 +1336,11 @@ async fn handle_slide_preview(
         return (StatusCode::NOT_FOUND, "Not found").into_response();
     };
     let slide_idx = idx_str.parse::<usize>().unwrap_or(1);
+
+    if let Some(svg) = state.slide_visual(&deck_id, slide_idx).await {
+        // deck_id đổi theo nội dung tệp nên trình duyệt được phép giữ lại ảnh
+        return slide_svg_response(svg, "private, max-age=3600");
+    }
 
     let (slide_opt, total_slides, deck_name) = {
         let core = state.core.lock().await;
@@ -1303,7 +1363,11 @@ async fn handle_slide_preview(
     };
 
     let svg_str = render_slide_preview_svg(&slide, total_slides, &deck_name);
-    let mut res = (StatusCode::OK, svg_str).into_response();
+    slide_svg_response(Bytes::from(svg_str), "no-cache")
+}
+
+fn slide_svg_response(svg: Bytes, cache_control: &'static str) -> Response {
+    let mut res = (StatusCode::OK, svg).into_response();
     let h = res.headers_mut();
     h.insert(
         header::CONTENT_TYPE,
@@ -1311,9 +1375,9 @@ async fn handle_slide_preview(
     );
     h.insert(
         header::CONTENT_SECURITY_POLICY,
-        HeaderValue::from_static("default-src 'none'; style-src 'unsafe-inline'"),
+        HeaderValue::from_static("default-src 'none'; style-src 'unsafe-inline'; img-src data:"),
     );
-    h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    h.insert(header::CACHE_CONTROL, HeaderValue::from_static(cache_control));
     res
 }
 
@@ -1515,6 +1579,7 @@ pub async fn start_presenter_server(
         uploads_dir,
         ppt_bridge: MacPowerPointBridge::new(options.cache_dir.join("slides")),
         auth: Mutex::new(AuthManager::new(options.auth_config, init_now)),
+        slide_visuals: Mutex::new(SlideVisualCache::default()),
         core: Mutex::new(MutablePresenterCore {
             standalone_deck: None,
             timer,

@@ -464,6 +464,125 @@ button,
   background-color: #15181d;
 }
 
+.preview-zoom {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.preview-zoom .icon {
+  width: 22px;
+  height: 22px;
+  padding: 4px;
+  border-radius: 6px;
+  background-color: rgba(17, 19, 22, 0.62);
+}
+
+/* Xem slide phóng to */
+.slide-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-canvas);
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+
+.viewer-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+.viewer-slide {
+  margin: 0;
+  min-height: 0;
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.viewer-slide figcaption {
+  padding-inline: var(--space-3);
+  font-size: 13px;
+}
+
+.viewer-img {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+
+.viewer-slide-next .viewer-img {
+  opacity: 0.72;
+}
+
+.viewer-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+
+.viewer-counter {
+  flex: 1;
+  text-align: center;
+  font-size: 15px;
+  color: var(--text-secondary);
+}
+
+/* Xoay ngang: nút dồn sang cạnh phải để slide chiếm hết chiều cao */
+@media (orientation: landscape) {
+  .slide-viewer {
+    flex-direction: row;
+  }
+
+  .viewer-stage {
+    min-width: 0;
+  }
+
+  .viewer-slide {
+    flex: 1;
+  }
+
+  .viewer-slide figcaption,
+  .viewer-slide-next {
+    display: none;
+  }
+
+  .viewer-img {
+    height: 100%;
+  }
+
+  .viewer-bar {
+    flex-direction: column-reverse;
+    justify-content: space-between;
+    padding: var(--space-3) var(--space-2);
+  }
+
+  .viewer-bar .ctrl-btn-next {
+    flex: 1;
+  }
+
+  .viewer-counter {
+    flex: 0 0 auto;
+    font-size: 13px;
+  }
+}
+
 .preview-empty {
   display: flex;
   align-items: center;
