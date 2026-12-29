@@ -1,4 +1,12 @@
-# Pocket Presenter
+<p align="center">
+  <img src="public/icon.svg" alt="Biểu tượng Pocket Presenter" width="128" height="128" />
+</p>
+
+<h1 align="center">Pocket Presenter</h1>
+
+<p align="center">
+  <b>Tiếng Việt</b> | <a href="README.en.md">English</a>
+</p>
 
 Ứng dụng điều khiển slide và màn hình nhắc bài (Presenter View) không dây giữa điện thoại / **iPad** và **macOS / Windows** — viết **100% thuần Rust (`Tauri v2` + `Axum`)**, đóng gói gọn thành một ứng dụng Desktop + System Tray / Menu Bar duy nhất (`Pocket Presenter.app` trên macOS và bộ cài `-setup.exe` trên Windows), không cần mở Terminal hay cài Node.js khi sử dụng.
 
@@ -159,3 +167,9 @@ pocket-presenter/
     └── tests/
         └── presenter_test.rs       # Bộ test tích hợp (2FA IP/TTL, WS, Range 206, parser, dựng slide, UI)
 ```
+
+---
+
+## Đóng góp
+
+Xem [CONTRIBUTING.md](CONTRIBUTING.md) để biết cách báo lỗi, chạy dự án trên máy và gửi pull request.
