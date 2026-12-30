@@ -1337,3 +1337,46 @@ async fn server_stop_closes_host_socket_so_panel_can_reconnect() {
 
     let _ = std::fs::remove_dir_all(cache_dir);
 }
+
+#[tokio::test]
+async fn server_removes_only_stale_uploads() {
+    let cache_dir = std::env::temp_dir().join(format!("pp-rust-uploads-{}", std::process::id()));
+    let uploads = cache_dir.join("uploads");
+    std::fs::create_dir_all(&uploads).unwrap();
+    let write_aged = |name: &str, days: u64| {
+        let path = uploads.join(name);
+        let file = std::fs::File::create(&path).unwrap();
+        file.set_modified(std::time::SystemTime::now() - Duration::from_secs(days * 86_400))
+            .unwrap();
+        path
+    };
+    let stale = write_aged("cu.pptx", 8);
+    let recent = write_aged("moi.pptx", 6);
+
+    let server = start_presenter_server(ServerOptions {
+        port: 0,
+        enable_powerpoint_polling: false,
+        cache_dir: cache_dir.clone(),
+        ..ServerOptions::default()
+    })
+    .await
+    .expect("start server");
+    assert!(!stale.exists());
+    assert!(recent.exists());
+
+    let stale_later = write_aged("cu-2.pptx", 8);
+    let res = Client::new()
+        .post(format!("http://127.0.0.1:{}/api/host/upload-pptx", server.port))
+        .header("X-File-Name", "deck.pptx")
+        .body(build_minimal_pptx(&[("Trang Một", &["A"], "")]))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert!(!stale_later.exists());
+    assert!(recent.exists());
+    assert!(uploads.join("deck.pptx").exists());
+
+    server.stop().await;
+    let _ = std::fs::remove_dir_all(cache_dir);
+}

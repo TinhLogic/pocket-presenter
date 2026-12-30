@@ -48,6 +48,7 @@ use tokio::{
 const SESSION_COOKIE_NAME: &str = "pp_session";
 const QR_CHALLENGE_COOKIE_NAME: &str = "pp_qr_challenge";
 const MAX_UPLOAD_BYTES: usize = 80 * 1024 * 1024;
+const UPLOAD_RETENTION: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
 // Nhúng toàn bộ giao diện tĩnh public/* và bài mẫu .pptx thẳng vào file binary Rust
 const ASSET_INDEX_HTML: &str = include_str!("../../public/index.html");
@@ -1313,6 +1314,27 @@ async fn handle_host_quit_app(
     json_response(StatusCode::OK, json!({ "ok": true }))
 }
 
+/// Xóa các bản sao .pptx lâu không đụng tới. Không xóa hết mỗi lần khởi động vì PowerPoint có thể
+/// vẫn đang mở, hoặc người dùng đã sửa và lưu ngay trên bản sao đó.
+async fn remove_stale_uploads(uploads_dir: &std::path::Path) {
+    let Ok(mut entries) = tokio::fs::read_dir(uploads_dir).await else {
+        return;
+    };
+    while let Ok(Some(entry)) = entries.next_entry().await {
+        let Ok(meta) = entry.metadata().await else {
+            continue;
+        };
+        let is_stale = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|age| age > UPLOAD_RETENTION);
+        if meta.is_file() && is_stale {
+            let _ = tokio::fs::remove_file(entry.path()).await;
+        }
+    }
+}
+
 async fn handle_host_upload_pptx(
     State(state): State<Arc<AppState>>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -1373,6 +1395,7 @@ async fn handle_host_upload_pptx(
     let saved_path = state.uploads_dir.join(final_disk_name);
     let _ = tokio::fs::create_dir_all(&state.uploads_dir).await;
     let _ = tokio::fs::write(&saved_path, &body).await;
+    remove_stale_uploads(&state.uploads_dir).await;
 
     let slides: Vec<SlideData> = parsed_slides
         .into_iter()
@@ -1651,6 +1674,7 @@ pub async fn start_presenter_server(
 
     let uploads_dir = options.cache_dir.join("uploads");
     let _ = tokio::fs::create_dir_all(&uploads_dir).await;
+    remove_stale_uploads(&uploads_dir).await;
 
     let clock_fn = options
         .clock_fn
