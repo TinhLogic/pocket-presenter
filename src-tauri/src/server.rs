@@ -122,9 +122,6 @@ fn empty_presenter_state(
         powerpoint_running,
         slide_show_active: false,
         can_launch_power_point: false,
-        can_export_png: false,
-        png_exported: false,
-        exporting_png: false,
         current_slide: 0,
         total_slides: 0,
         screen_mode: ScreenMode::Standalone,
@@ -313,9 +310,6 @@ impl AppState {
                         powerpoint_running: true,
                         slide_show_active: live.slide_show_active,
                         can_launch_power_point: true,
-                        can_export_png: false,
-                        png_exported: false,
-                        exporting_png: false,
                         current_slide: live.current_slide,
                         total_slides,
                         screen_mode: live.screen_mode,
@@ -340,9 +334,6 @@ impl AppState {
                         powerpoint_running: live.running,
                         slide_show_active: false,
                         can_launch_power_point: deck.file_path.exists(),
-                        can_export_png: false,
-                        png_exported: false,
-                        exporting_png: false,
                         current_slide: deck.current_slide,
                         total_slides: deck.slides.len(),
                         screen_mode: deck.screen_mode,
@@ -371,9 +362,6 @@ impl AppState {
                     powerpoint_running: false,
                     slide_show_active: false,
                     can_launch_power_point: false,
-                    can_export_png: false,
-                    png_exported: false,
-                    exporting_png: false,
                     current_slide: deck.current_slide,
                     total_slides: deck.slides.len(),
                     screen_mode: deck.screen_mode,
@@ -440,7 +428,7 @@ impl AppState {
                 }
                 self.broadcast_state(true).await;
             }
-            ClientActionMessage::Refresh | ClientActionMessage::ExportPng => {
+            ClientActionMessage::Refresh => {
                 self.sync_presenter_state(true).await;
             }
             ClientActionMessage::StartShow { mode } => {
