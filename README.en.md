@@ -12,15 +12,13 @@
   <a href="README.md">Tiếng Việt</a> | <b>English</b>
 </p>
 
-<p align="center">
-  <img src="docs/images/presenting-en.png" alt="Illustration of a talk: the audience sees the slide on the big screen, while you see that slide plus the next one, your notes and a timer on your phone" width="840" />
-</p>
-
-<p align="center">
-  <img src="docs/images/control-panel-en.png" alt="Control panel on the computer: QR code to connect, the open file and the present buttons" height="380" />
-  &nbsp;
-  <img src="docs/images/phone-en.png" alt="Phone screen: current slide, next slide, large speaker notes and slide buttons" height="380" />
-</p>
+<table>
+  <tbody>
+    <tr>
+      <td nowrap><img src="docs/images/control-panel-en.png" alt="Control panel on the computer: QR code to connect, the open file and the present buttons" width="588" />&nbsp;&nbsp;<img src="docs/images/presenting-en.png" alt="Illustration of a talk: the audience sees the slide on the big screen, while you see that slide plus the next one, your notes and a timer on your phone" width="676" />&nbsp;&nbsp;<img src="docs/images/phone-en.png" alt="Phone screen: current slide, next slide, large speaker notes and slide buttons" width="187" /></td>
+    </tr>
+  </tbody>
+</table>
 
 > This page was automatically translated from Vietnamese by AI. If anything is unclear or differs, the [Vietnamese version](README.md) takes precedence.
 

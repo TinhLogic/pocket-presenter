@@ -12,15 +12,13 @@
   <b>Tiếng Việt</b> | <a href="README.en.md">English</a>
 </p>
 
-<p align="center">
-  <img src="docs/images/presenting-vi.png" alt="Minh họa buổi thuyết trình: khán giả nhìn slide trên màn chiếu, còn bạn xem slide đó kèm slide kế tiếp, ghi chú và đồng hồ trên điện thoại" width="840" />
-</p>
-
-<p align="center">
-  <img src="docs/images/control-panel-vi.png" alt="Bảng điều phối trên máy tính: mã QR để kết nối, tên tệp đang mở và nút trình chiếu" height="380" />
-  &nbsp;
-  <img src="docs/images/phone-vi.png" alt="Màn hình điện thoại: slide đang chiếu, slide kế tiếp, ghi chú cỡ chữ lớn và nút chuyển slide" height="380" />
-</p>
+<table>
+  <tbody>
+    <tr>
+      <td nowrap><img src="docs/images/control-panel-vi.png" alt="Bảng điều phối trên máy tính: mã QR để kết nối, tên tệp đang mở và nút trình chiếu" width="588" />&nbsp;&nbsp;<img src="docs/images/presenting-vi.png" alt="Minh họa buổi thuyết trình: khán giả nhìn slide trên màn chiếu, còn bạn xem slide đó kèm slide kế tiếp, ghi chú và đồng hồ trên điện thoại" width="676" />&nbsp;&nbsp;<img src="docs/images/phone-vi.png" alt="Màn hình điện thoại: slide đang chiếu, slide kế tiếp, ghi chú cỡ chữ lớn và nút chuyển slide" width="187" /></td>
+    </tr>
+  </tbody>
+</table>
 
 ## Pocket Presenter là gì?
 
