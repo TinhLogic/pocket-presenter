@@ -37,7 +37,7 @@ use std::{
         atomic::{AtomicBool, AtomicU64, Ordering},
         Arc, RwLock,
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tokio::{
     net::TcpListener,
@@ -49,6 +49,8 @@ const SESSION_COOKIE_NAME: &str = "pp_session";
 const QR_CHALLENGE_COOKIE_NAME: &str = "pp_qr_challenge";
 const MAX_UPLOAD_BYTES: usize = 80 * 1024 * 1024;
 const UPLOAD_RETENTION: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+const ACTIVE_POLL_INTERVAL: Duration = Duration::from_millis(350);
+const IDLE_POLL_INTERVAL: Duration = Duration::from_secs(2);
 
 // Nhúng toàn bộ giao diện tĩnh public/* và bài mẫu .pptx thẳng vào file binary Rust
 const ASSET_INDEX_HTML: &str = include_str!("../../public/index.html");
@@ -76,6 +78,8 @@ pub struct ServerOptions {
     /// Ngôn ngữ của app trên máy tính; thiết bị điều khiển tự theo `Accept-Language` của nó.
     pub language: Lang,
     pub on_language_changed: Option<Arc<dyn Fn(Lang) + Send + Sync>>,
+    /// Cửa sổ điều phối có đang hiện không; ẩn và không có thiết bị nào thì giãn nhịp đồng bộ.
+    pub host_window_visible: Arc<AtomicBool>,
 }
 
 impl Default for ServerOptions {
@@ -90,6 +94,7 @@ impl Default for ServerOptions {
             on_quit_requested: None,
             language: Lang::default(),
             on_language_changed: None,
+            host_window_visible: Arc::new(AtomicBool::new(true)),
         }
     }
 }
@@ -167,6 +172,7 @@ pub struct AppState {
     next_ws_id: AtomicU64,
     host_sockets: SocketMap,
     device_sockets: SocketMap,
+    host_window_visible: Arc<AtomicBool>,
     clock_fn: Arc<dyn Fn() -> u64 + Send + Sync>,
     on_quit_requested: Option<Arc<dyn Fn() + Send + Sync>>,
     host_language: RwLock<Lang>,
@@ -253,6 +259,12 @@ impl AppState {
     async fn disconnect_all_sockets(&self, reason: &str) {
         close_sockets(&self.device_sockets, reason).await;
         close_sockets(&self.host_sockets, reason).await;
+    }
+
+    /// Không có ai xem trạng thái: chưa thiết bị nào kết nối và cửa sổ trên máy tính đang ẩn.
+    async fn is_unwatched(&self) -> bool {
+        !self.host_window_visible.load(Ordering::Relaxed)
+            && self.device_sockets.lock().await.is_empty()
     }
 
     async fn broadcast_state(&self, force: bool) {
@@ -1707,6 +1719,7 @@ pub async fn start_presenter_server(
         next_ws_id: AtomicU64::new(1),
         host_sockets: Mutex::new(HashMap::new()),
         device_sockets: Mutex::new(HashMap::new()),
+        host_window_visible: options.host_window_visible,
         clock_fn,
         on_quit_requested: options.on_quit_requested,
         host_language: RwLock::new(options.language),
@@ -1790,10 +1803,16 @@ pub async fn start_presenter_server(
 
     let poll_state = app_state.clone();
     let poll_handle = tokio::spawn(async move {
-        let mut interval = tokio::time::interval(Duration::from_millis(350));
+        let mut interval = tokio::time::interval(ACTIVE_POLL_INTERVAL);
+        let mut last_sync = Instant::now();
         loop {
             interval.tick().await;
+            // Vẫn kiểm tra theo nhịp nhanh để đồng bộ lại ngay khi có thiết bị vào hoặc cửa sổ hiện
+            if last_sync.elapsed() < IDLE_POLL_INTERVAL && poll_state.is_unwatched().await {
+                continue;
+            }
             poll_state.sync_presenter_state(false).await;
+            last_sync = Instant::now();
         }
     });
 

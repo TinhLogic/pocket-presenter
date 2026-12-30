@@ -1,10 +1,14 @@
+#[cfg(target_os = "windows")]
+use crate::powershell_worker::PowerShellWorker;
 use crate::pptx_parser::parse_pptx_bytes;
 use crate::types::{RawSlide, ScreenMode, SlideData, SlideShowLaunchMode};
 use sha1::{Digest, Sha1};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
+#[cfg(target_os = "macos")]
 use tokio::process::Command;
 use tokio::sync::Mutex;
+#[cfg(target_os = "macos")]
 use tokio::time::timeout;
 
 #[derive(Debug, Clone)]
@@ -17,6 +21,25 @@ pub struct PowerPointLiveStatus {
     pub slide_show_active: bool,
     pub current_slide: usize,
     pub screen_mode: ScreenMode,
+}
+
+impl PowerPointLiveStatus {
+    fn without_presentation(running: bool) -> Self {
+        Self {
+            running,
+            has_presentation: false,
+            presentation_name: String::new(),
+            presentation_path: String::new(),
+            total_slides: 0,
+            slide_show_active: false,
+            current_slide: 1,
+            screen_mode: if running {
+                ScreenMode::Editor
+            } else {
+                ScreenMode::Standalone
+            },
+        }
+    }
 }
 
 struct CachedDeckEntry {
@@ -88,104 +111,36 @@ async fn run_applescript(script: &str, timeout_ms: u64) -> Result<String, String
 }
 
 #[cfg(target_os = "windows")]
-async fn is_powerpoint_process_running() -> bool {
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let mut cmd = Command::new("tasklist");
-    cmd.args(["/FI", "IMAGENAME eq POWERPNT.EXE", "/NH", "/FO", "CSV"]);
-    cmd.creation_flags(CREATE_NO_WINDOW);
-    let fut = cmd.output();
-    match timeout(Duration::from_millis(1500), fut).await {
-        Ok(Ok(out)) if out.status.success() => {
-            let text = String::from_utf8_lossy(&out.stdout).to_ascii_lowercase();
-            text.contains("powerpnt.exe")
-        }
-        _ => false,
-    }
-}
-
-#[cfg(target_os = "windows")]
-fn encode_powershell_utf16_base64(script: &str) -> String {
-    use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, Engine as _};
-    let utf16_bytes: Vec<u8> = script
-        .encode_utf16()
-        .flat_map(|u| u.to_le_bytes())
-        .collect();
-    BASE64_STANDARD.encode(utf16_bytes)
-}
-
-#[cfg(target_os = "windows")]
-async fn run_powershell_com(script: &str, timeout_ms: u64) -> Result<String, String> {
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let full_script = format!(
-        "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\n{}",
-        script
-    );
-    let encoded = encode_powershell_utf16_base64(&full_script);
-    let mut cmd = Command::new("powershell.exe");
-    cmd.args([
-        "-NoProfile",
-        "-NonInteractive",
-        "-WindowStyle",
-        "Hidden",
-        "-EncodedCommand",
-        &encoded,
-    ]);
-    cmd.creation_flags(CREATE_NO_WINDOW);
-    let fut = cmd.output();
-    let out = timeout(Duration::from_millis(timeout_ms), fut)
-        .await
-        .map_err(|_| "POWERSHELL_TIMEOUT".to_string())?
-        .map_err(|e| e.to_string())?;
-    if !out.status.success() {
-        return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
-    }
-    Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
-}
-
-#[cfg(target_os = "windows")]
 fn escape_ps_single_quoted(value: &str) -> String {
     value.replace('\'', "''")
 }
 
 pub struct MacPowerPointBridge {
     cached_deck: Mutex<Option<CachedDeckEntry>>,
+    #[cfg(target_os = "windows")]
+    powershell: PowerShellWorker,
 }
 
 impl MacPowerPointBridge {
     pub fn new(_cache_root: PathBuf) -> Self {
         Self {
             cached_deck: Mutex::new(None),
+            #[cfg(target_os = "windows")]
+            powershell: PowerShellWorker::new("powershell.exe"),
         }
     }
 
     pub async fn poll_status(&self) -> PowerPointLiveStatus {
         #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         {
-            return PowerPointLiveStatus {
-                running: false,
-                has_presentation: false,
-                presentation_name: String::new(),
-                presentation_path: String::new(),
-                total_slides: 0,
-                slide_show_active: false,
-                current_slide: 1,
-                screen_mode: ScreenMode::Standalone,
-            };
+            return PowerPointLiveStatus::without_presentation(false);
         }
 
         #[cfg(any(target_os = "macos", target_os = "windows"))]
         {
+            #[cfg(target_os = "macos")]
             if !is_powerpoint_process_running().await {
-                return PowerPointLiveStatus {
-                    running: false,
-                    has_presentation: false,
-                    presentation_name: String::new(),
-                    presentation_path: String::new(),
-                    total_slides: 0,
-                    slide_show_active: false,
-                    current_slide: 1,
-                    screen_mode: ScreenMode::Standalone,
-                };
+                return PowerPointLiveStatus::without_presentation(false);
             }
 
             #[cfg(target_os = "macos")]
@@ -226,15 +181,19 @@ end tell"#;
             #[cfg(target_os = "windows")]
             let out_result = {
                 let script = r#"
+if (-not (Get-Process -Name POWERPNT -ErrorAction SilentlyContinue)) {
+  Write-Output "NOT_RUNNING"
+  return
+}
 try {
   $app = [System.Runtime.InteropServices.Marshal]::GetActiveObject("PowerPoint.Application")
 } catch {
   Write-Output "NO_DECK"
-  exit 0
+  return
 }
 if (-not $app -or $app.Presentations.Count -eq 0) {
   Write-Output "NO_DECK"
-  exit 0
+  return
 }
 $p = $app.ActivePresentation
 $pName = [string]$p.Name
@@ -263,47 +222,24 @@ if ($app.SlideShowWindows.Count -gt 0) {
 $sep = [string][char]31
 Write-Output ("OK" + $sep + $pName + $sep + $pPath + $sep + $totalCnt + $sep + $isShow + $sep + $curPos + $sep + $stText)
 "#;
-                run_powershell_com(script, 3000).await
+                self.powershell.run(script, 3000).await
             };
 
             let Ok(out) = out_result else {
-                return PowerPointLiveStatus {
-                    running: true,
-                    has_presentation: false,
-                    presentation_name: String::new(),
-                    presentation_path: String::new(),
-                    total_slides: 0,
-                    slide_show_active: false,
-                    current_slide: 1,
-                    screen_mode: ScreenMode::Editor,
-                };
+                return PowerPointLiveStatus::without_presentation(true);
             };
 
+            if out == "NOT_RUNNING" {
+                return PowerPointLiveStatus::without_presentation(false);
+            }
+
             if out.is_empty() || out == "NO_DECK" {
-                return PowerPointLiveStatus {
-                    running: true,
-                    has_presentation: false,
-                    presentation_name: String::new(),
-                    presentation_path: String::new(),
-                    total_slides: 0,
-                    slide_show_active: false,
-                    current_slide: 1,
-                    screen_mode: ScreenMode::Editor,
-                };
+                return PowerPointLiveStatus::without_presentation(true);
             }
 
             let parts: Vec<&str> = out.split('\u{001f}').collect();
             if parts.first().copied() != Some("OK") {
-                return PowerPointLiveStatus {
-                    running: true,
-                    has_presentation: false,
-                    presentation_name: String::new(),
-                    presentation_path: String::new(),
-                    total_slides: 0,
-                    slide_show_active: false,
-                    current_slide: 1,
-                    screen_mode: ScreenMode::Editor,
-                };
+                return PowerPointLiveStatus::without_presentation(true);
             }
 
             let presentation_name = parts
@@ -527,9 +463,9 @@ end tell"#;
 try {
   $app = [System.Runtime.InteropServices.Marshal]::GetActiveObject("PowerPoint.Application")
 } catch {
-  exit 0
+  return
 }
-if (-not $app -or $app.Presentations.Count -eq 0) { exit 0 }
+if (-not $app -or $app.Presentations.Count -eq 0) { return }
 $p = $app.ActivePresentation
 $slideCnt = [int]$p.Slides.Count
 $recSep = [string][char]30
@@ -566,7 +502,7 @@ for ($i = 1; $i -le $slideCnt; $i++) {
 }
 Write-Output $sb.ToString()
 "#;
-            run_powershell_com(script, 10000).await
+            self.powershell.run(script, 10000).await
         };
 
         let Ok(raw) = raw_res else {
@@ -656,7 +592,7 @@ try {
   }
 } catch {}
 "#;
-            let _ = run_powershell_com(script, 3000).await;
+            let _ = self.powershell.run(script, 3000).await;
         }
     }
 
@@ -689,7 +625,7 @@ try {
   }
 } catch {}
 "#;
-            let _ = run_powershell_com(script, 3000).await;
+            let _ = self.powershell.run(script, 3000).await;
         }
     }
 
@@ -737,7 +673,7 @@ end tell"#
                 r#"
 try {{
   $app = [System.Runtime.InteropServices.Marshal]::GetActiveObject("PowerPoint.Application")
-  if ($app.Presentations.Count -eq 0) {{ exit 0 }}
+  if ($app.Presentations.Count -eq 0) {{ return }}
   $total = [int]$app.ActivePresentation.Slides.Count
   $targetNum = [Math]::Min({safe_target}, [Math]::Max(1, $total))
   if ($app.SlideShowWindows.Count -gt 0) {{
@@ -749,7 +685,7 @@ try {{
 }} catch {{}}
 "#
             );
-            let _ = run_powershell_com(&script, 5000).await;
+            let _ = self.powershell.run(&script, 5000).await;
         }
     }
 
@@ -796,7 +732,7 @@ try {{
 }} catch {{}}
 "#
             );
-            let _ = run_powershell_com(&script, 3000).await;
+            let _ = self.powershell.run(&script, 3000).await;
         }
     }
 
@@ -849,7 +785,7 @@ try {{
 }} catch {{}}
 "#
             );
-            let _ = run_powershell_com(&script, 8000).await;
+            let _ = self.powershell.run(&script, 8000).await;
         }
         if start_slide > 1 {
             self.goto_slide(start_slide).await;
@@ -896,7 +832,7 @@ if ($app) {{
 }}
 "#
             );
-            let _ = run_powershell_com(&script, 12000).await;
+            let _ = self.powershell.run(&script, 12000).await;
         }
 
         let mut ready = false;
@@ -936,7 +872,7 @@ try {
   }
 } catch {}
 "#;
-            let _ = run_powershell_com(script, 3000).await;
+            let _ = self.powershell.run(script, 3000).await;
         }
     }
 }
