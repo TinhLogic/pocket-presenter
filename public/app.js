@@ -769,6 +769,27 @@
   // =========================================================================
   // ĐỒNG HỒ ĐẾM GIỜ SÂN KHẤU (Cảnh báo 20% còn lại & quá giờ)
   // =========================================================================
+  // Dài hơn hẳn các nhịp rung khi bấm nút (14–24 ms) để nhận ra mà không cần nhìn màn hình
+  const TIMER_CUE_PATTERNS = {
+    warn: [250, 150, 250],
+    overtime: [600, 200, 600, 200, 600],
+  };
+  /** @type {{ urgency: string, targetSec: number } | null} */
+  let lastTimerCue = null;
+
+  // Chỉ rung khi đồng hồ tự chạy qua mốc, không rung khi vừa mở trang hoặc vừa đổi thời lượng
+  function cueTimerMilestone(urgency, targetSec, isRunning) {
+    const crossed =
+      isRunning &&
+      lastTimerCue !== null &&
+      lastTimerCue.targetSec === targetSec &&
+      lastTimerCue.urgency !== urgency;
+    lastTimerCue = { urgency, targetSec };
+    if (crossed && TIMER_CUE_PATTERNS[urgency]) {
+      vibrateHaptic(TIMER_CUE_PATTERNS[urgency]);
+    }
+  }
+
   function updateTimerTick() {
     if (!presenterState || !presenterState.timer) return;
     const timer = presenterState.timer;
@@ -792,13 +813,14 @@
     }
 
     const remainingRatio = (targetSec - elapsedSec) / targetSec;
+    let urgency = 'normal';
     if (elapsedSec >= targetSec) {
-      btnOpenTimer.dataset.urgency = 'overtime';
+      urgency = 'overtime';
     } else if (remainingRatio <= 0.2 && elapsedSec > 0) {
-      btnOpenTimer.dataset.urgency = 'warn';
-    } else {
-      btnOpenTimer.dataset.urgency = 'normal';
+      urgency = 'warn';
     }
+    btnOpenTimer.dataset.urgency = urgency;
+    cueTimerMilestone(urgency, targetSec, timer.status === 'running');
   }
 
   window.setInterval(updateTimerTick, 500);
