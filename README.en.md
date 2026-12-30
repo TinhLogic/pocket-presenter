@@ -13,9 +13,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/control-panel-en.png" alt="Control panel on the computer: QR code to connect, the open file and the present buttons" height="380" />
-  &nbsp;
-  <img src="docs/images/phone-en.png" alt="Phone screen: current slide, next slide, large speaker notes and slide buttons" height="380" />
+  <img src="docs/images/presenting-en.png" alt="Illustration of a talk: the audience sees the slide on the big screen, while you see that slide plus the next one, your notes and a timer on your phone" width="840" />
 </p>
 
 > This page was automatically translated from Vietnamese by AI. If anything is unclear or differs, the [Vietnamese version](README.md) takes precedence.
@@ -86,6 +84,14 @@ The app isn't code-signed, so your system may ask for confirmation. Allow the fo
 - **Windows:** if SmartScreen shows a warning, choose **More info → Run anyway**. When Windows Defender Firewall asks, allow network access.
 
 ## Getting started
+
+You will use two screens: the app on your computer and the remote on your phone.
+
+<p align="center">
+  <img src="docs/images/control-panel-en.png" alt="Control panel on the computer: QR code to connect, the open file and the present buttons" height="380" />
+  &nbsp;
+  <img src="docs/images/phone-en.png" alt="Phone screen: current slide, next slide, large speaker notes and slide buttons" height="380" />
+</p>
 
 ### 1. Open your presentation
 

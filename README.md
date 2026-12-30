@@ -13,9 +13,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/control-panel-vi.png" alt="Bảng điều phối trên máy tính: mã QR để kết nối, tên tệp đang mở và nút trình chiếu" height="380" />
-  &nbsp;
-  <img src="docs/images/phone-vi.png" alt="Màn hình điện thoại: slide đang chiếu, slide kế tiếp, ghi chú cỡ chữ lớn và nút chuyển slide" height="380" />
+  <img src="docs/images/presenting-vi.png" alt="Minh họa buổi thuyết trình: khán giả nhìn slide trên màn chiếu, còn bạn xem slide đó kèm slide kế tiếp, ghi chú và đồng hồ trên điện thoại" width="840" />
 </p>
 
 ## Pocket Presenter là gì?
@@ -84,6 +82,14 @@ App chưa được ký số nên hệ điều hành có thể hỏi lại. Hãy 
 - **Windows:** nếu SmartScreen cảnh báo, chọn **More info → Run anyway**. Khi Windows Defender Firewall hỏi, hãy cho phép kết nối mạng.
 
 ## Bắt đầu sử dụng
+
+Bạn sẽ dùng hai màn hình: app trên máy tính và trang điều khiển trên điện thoại.
+
+<p align="center">
+  <img src="docs/images/control-panel-vi.png" alt="Bảng điều phối trên máy tính: mã QR để kết nối, tên tệp đang mở và nút trình chiếu" height="380" />
+  &nbsp;
+  <img src="docs/images/phone-vi.png" alt="Màn hình điện thoại: slide đang chiếu, slide kế tiếp, ghi chú cỡ chữ lớn và nút chuyển slide" height="380" />
+</p>
 
 ### 1. Mở bài thuyết trình
 
