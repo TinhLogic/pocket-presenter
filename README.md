@@ -99,7 +99,7 @@ Muốn thử nhanh, hãy dùng tệp mẫu trong thư mục [`samples/`](samples
 2. Mở camera trên điện thoại, quét mã QR và mở liên kết.
 3. Nhập mã OTP 6 số vừa hiện trên máy tính, rồi bấm **Kết nối**.
 
-Lỡ đóng mã OTP thì bấm **Hiện mã OTP** trên máy tính. Muốn đổi sang thiết bị khác thì bấm **Ngắt phiên hiện tại**.
+Lỡ đóng mã OTP thì bấm **Hiện mã OTP** trên máy tính. Nếu điện thoại mất kết nối khi chưa nhập xong OTP, máy tính tự hiện mã QR mới sau khoảng 10 giây để bạn quét lại. Muốn đổi sang thiết bị khác thì bấm **Ngắt phiên hiện tại**.
 
 ### 3. Thuyết trình
 

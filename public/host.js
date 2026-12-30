@@ -431,6 +431,10 @@
 
   connectWebSocket();
   void refreshHostInfo();
-  window.setInterval(updateOtpCountdown, 1000);
+  window.setInterval(() => {
+    updateOtpCountdown();
+    // Đang chờ OTP thì hỏi server dày hơn để đóng popup và hiện QR mới ngay khi thiết bị rớt kết nối
+    if (currentPairingStatus === 'qr_claimed') void refreshHostInfo();
+  }, 1000);
   window.setInterval(refreshHostInfo, 4000);
 })();

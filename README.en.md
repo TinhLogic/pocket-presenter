@@ -101,7 +101,7 @@ For a quick try, use the sample file in [`samples/`](samples).
 2. Open the camera on your phone, scan the QR code and open the link.
 3. Enter the 6-digit OTP that appears on the computer, then press **Connect**.
 
-If you closed the OTP, press **Show OTP** on the computer. To switch to another device, press **End current session**.
+If you closed the OTP, press **Show OTP** on the computer. If your phone loses connection before the OTP is entered, the computer shows a new QR code after about 10 seconds so you can scan again. To switch to another device, press **End current session**.
 
 ### 3. Present
 
