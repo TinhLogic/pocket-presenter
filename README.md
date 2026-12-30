@@ -117,10 +117,10 @@ make clean   # Xóa thư mục output/ và cache build trong src-tauri/target/
 
 - **Thanh công cụ phía trên**:
   - **Nút số trang (`01 / 01`)**: Mở danh sách toàn bộ slide kèm thanh tìm kiếm nhanh theo số trang, tiêu đề hoặc ghi chú (hỗ trợ phím tắt `/` hoặc `Cmd+K` / `Ctrl+K`).
-  - **Đồng hồ (`00:00`)**: Bấm để bắt đầu / tạm dừng / đặt lại thời gian nói và chọn thời lượng mục tiêu (`5`–`60 phút`). Đồng hồ chuyển vàng khi còn `20%` thời lượng và chuyển đỏ khi quá giờ.
+  - **Đồng hồ (`00:00`)**: Bấm để bắt đầu / tạm dừng / đặt lại thời gian nói và chọn thời lượng mục tiêu (`5`–`60 phút`). Đồng hồ chuyển vàng khi còn `20%` thời lượng và chuyển đỏ khi quá giờ, kèm nhịp rung ở mỗi mốc trên máy Android (Safari trên iPhone / iPad không hỗ trợ rung hẹn giờ).
   - **Ẩn / hiện ảnh xem trước**: Thu gọn dải ảnh slide hiện tại & slide kế tiếp để dành tối đa diện tích cho lời nhắc diễn giả.
   - **Tùy chỉnh**: Chỉnh cỡ chữ lời nhắc (`16–36 px`), chuyển tông màu màn hình (**Tối dịu (IPS)** / **Đen tuyền (OLED)** / **Sáng (Phòng họp)**), bật giữ màn hình sáng thủ công và bật/tắt trình chiếu PowerPoint.
-- **Phóng to slide**: Chạm vào ảnh slide để xem toàn màn hình. Cầm dọc hiện slide đang chiếu và slide kế tiếp; xoay ngang dành gần trọn màn hình cho slide đang chiếu. Vẫn chuyển slide được khi đang phóng to, bấm **✕** (hoặc `Esc`) để quay lại ghi chú.
+- **Phóng to slide**: Chạm vào ảnh slide để xem toàn màn hình. Cầm dọc hiện slide đang chiếu và slide kế tiếp; xoay ngang dành gần trọn màn hình cho slide đang chiếu. Vẫn chuyển slide được khi đang phóng to bằng nút hoặc vuốt trái / phải, bấm **✕** (hoặc `Esc`) để quay lại ghi chú.
 - **Cụm nút thao tác 1 tay phía dưới (Thumb Bar)**:
   - **Trước / Tiếp theo**: Lùi hoặc sang slide kế tiếp (có phản hồi rung xúc giác nhẹ và đồng bộ tức thì qua WebSocket).
   - **Màn hình đen** & **Toàn màn hình trình chiếu** (2 nút ở giữa): Bấm nhanh để che đen máy chiếu hoặc bật/thoát Slide Show; nhấn giữ để xem chú thích chức năng.

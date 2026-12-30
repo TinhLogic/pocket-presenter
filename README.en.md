@@ -118,10 +118,10 @@ make clean   # Remove output/ and the build cache in src-tauri/target/
 
 - **Top toolbar**:
   - **Slide number (`01 / 01`)**: Opens the full slide list, with quick search by number, title or notes (shortcuts: `/`, or `Cmd+K` / `Ctrl+K`).
-  - **Timer (`00:00`)**: Start, pause or reset your speaking time and choose a target length (`5`–`60 minutes`). The timer turns yellow when `20%` of the time is left and red when you run over.
+  - **Timer (`00:00`)**: Start, pause or reset your speaking time and choose a target length (`5`–`60 minutes`). The timer turns yellow when `20%` of the time is left and red when you run over, with a vibration at each point on Android (Safari on iPhone / iPad doesn't support timed vibration).
   - **Show / hide slide previews**: Collapses the current and next slide previews to leave more room for speaker notes.
   - **Settings**: Change the notes text size (`16–36 px`), switch the theme (**Soft dark (IPS)** / **Black (OLED)** / **Light (Meeting room)**), turn on keep-awake manually, and start or stop the PowerPoint slide show.
-- **Enlarged slide view**: Tap a slide image to view it full screen. Portrait shows the current and next slides; landscape gives nearly the whole screen to the current slide. You can still change slides while enlarged. Press **✕** (or `Esc`) to return to your notes.
+- **Enlarged slide view**: Tap a slide image to view it full screen. Portrait shows the current and next slides; landscape gives nearly the whole screen to the current slide. You can still change slides while enlarged, using the buttons or by swiping left / right. Press **✕** (or `Esc`) to return to your notes.
 - **Thumb bar at the bottom**:
   - **Back / Next**: Change slides, with light haptic feedback and instant sync over WebSocket.
   - **Black screen** & **full-screen slide show** (the two middle buttons): Black out the projector, or start / exit the slide show. Press and hold to see what each button does.
