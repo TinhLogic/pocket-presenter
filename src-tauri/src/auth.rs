@@ -106,6 +106,9 @@ struct IpAttemptState {
 const MAX_LOCKOUT_MS: u64 = 15 * 60 * 1000;
 /// Cửa sổ thời gian tối đa từ lúc quét QR đến lúc nhập OTP (giới hạn thêm bởi TTL của OTP).
 const MAX_CHALLENGE_WINDOW_MS: u64 = 3 * 60 * 1000;
+/// Thiết bị đã quét QR mà im lặng quá mức này thì coi như rớt kết nối, máy tính tự tạo mã QR mới.
+/// Trang nhập OTP gọi `/api/session` mỗi 2 giây nên vẫn chịu được vài lần gọi lỗi.
+const CHALLENGE_SILENCE_LIMIT_MS: u64 = 10 * 1000;
 const MAX_TRACKED_CONSUMED_QR: usize = 500;
 const MAX_TRACKED_IPS: usize = 2000;
 
@@ -199,6 +202,8 @@ pub struct AuthManager {
     challenge_client_ip: Option<String>,
     /// Mốc thời gian cấp challenge — OTP chỉ hợp lệ trong cửa sổ thời gian ngắn sau khi quét.
     challenge_issued_at_ms: u64,
+    /// Lần cuối thiết bị đã quét QR còn liên lạc với máy tính trong lúc chờ nhập OTP.
+    challenge_last_seen_ms: u64,
     qr_used_at_ms: Option<u64>,
     consumed_qr_hashes: BoundedHashSet,
     revoked_qr_hashes: BoundedHashSet,
@@ -232,6 +237,7 @@ impl AuthManager {
             challenge_token_hash: None,
             challenge_client_ip: None,
             challenge_issued_at_ms: 0,
+            challenge_last_seen_ms: 0,
             qr_used_at_ms: None,
             consumed_qr_hashes: BoundedHashSet::new(),
             revoked_qr_hashes: BoundedHashSet::new(),
@@ -310,7 +316,9 @@ impl AuthManager {
 
     pub fn get_snapshot(&mut self, now_ms: u64) -> (AuthSnapshot, bool) {
         let challenge_expired = self.pairing_status == PairingStatus::QrClaimed
-            && self.is_challenge_window_expired(now_ms);
+            && (self.is_challenge_window_expired(now_ms)
+                || now_ms.saturating_sub(self.challenge_last_seen_ms)
+                    >= CHALLENGE_SILENCE_LIMIT_MS);
         if self.enabled
             && self.pairing_status != PairingStatus::Locked
             && (now_ms >= self.otp_expires_at_ms || challenge_expired)
@@ -467,6 +475,9 @@ impl AuthManager {
             return (false, false, false);
         }
         let ip_ok = self.challenge_ip_matches(client_ip);
+        if ip_ok {
+            self.challenge_last_seen_ms = now_ms;
+        }
         (ip_ok, false, !ip_ok)
     }
 
@@ -511,6 +522,7 @@ impl AuthManager {
             self.challenge_token_hash = Some(sha256_hex(&challenge_token));
             self.challenge_client_ip = Some(client_ip.to_string());
             self.challenge_issued_at_ms = now_ms;
+            self.challenge_last_seen_ms = now_ms;
             // Đảm bảo người dùng luôn có đủ cửa sổ nhập OTP kể cả khi quét QR sát lúc sắp hết hạn
             self.otp_expires_at_ms = self
                 .otp_expires_at_ms

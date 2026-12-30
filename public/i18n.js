@@ -128,8 +128,8 @@
     'Quét mã QR để kết nối': 'Scan QR code to connect',
     'Dùng camera quét mã QR trên máy tính, rồi nhập mã OTP':
       'Scan the QR code on your computer with your camera, then enter the OTP',
-    'Mạng vừa thay đổi sau khi quét QR — hãy tạo mã QR mới trên máy tính và quét lại':
-      'Your network changed after scanning. Create a new QR code on your computer and scan it again',
+    'Mạng vừa thay đổi sau khi quét QR — hãy quét mã QR mới trên máy tính':
+      'Your network changed after scanning. Scan the new QR code on your computer',
     'Hãy quét mã QR mới trên máy tính': 'Scan a new QR code on your computer',
     'Nhập sai quá nhiều — thử lại sau {seconds} giây': 'Too many attempts — try again in {seconds}s',
     'Mã OTP không đúng': 'Incorrect OTP',

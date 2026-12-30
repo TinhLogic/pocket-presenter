@@ -890,6 +890,32 @@
     focusOtpInput();
   }
 
+  const OTP_HEARTBEAT_MS = 2000;
+  let otpHeartbeatTimer = 0;
+  let otpSubmitting = false;
+
+  function stopOtpHeartbeat() {
+    window.clearInterval(otpHeartbeatTimer);
+    otpHeartbeatTimer = 0;
+  }
+
+  // Báo cho máy tính biết thiết bị vẫn đang chờ nhập OTP; im lặng thì máy tính tự đổi mã QR mới
+  function startOtpHeartbeat() {
+    stopOtpHeartbeat();
+    const timer = window.setInterval(async () => {
+      try {
+        const res = await fetch('/api/session', { credentials: 'same-origin' });
+        const info = await res.json();
+        // Bỏ kết quả cũ nếu trong lúc chờ đã gửi OTP hoặc đã rời màn hình nhập OTP
+        if (timer !== otpHeartbeatTimer || otpSubmitting) return;
+        if (!info.authenticated && !info.qrScanned) renderAuthGate(info);
+      } catch {
+        // Mất mạng tạm thời: thử lại ở nhịp sau
+      }
+    }, OTP_HEARTBEAT_MS);
+    otpHeartbeatTimer = timer;
+  }
+
   function renderAuthGate(info, keepError = false) {
     if (!keepError) {
       pinErrorText.hidden = true;
@@ -905,13 +931,15 @@
       btnSubmitPin.hidden = false;
       btnRequestOtpDisplay.hidden = false;
       btnRecheckSession.hidden = true;
+      startOtpHeartbeat();
       focusOtpInput();
       window.requestAnimationFrame(focusOtpInput);
       window.setTimeout(focusOtpInput, 80);
     } else {
+      stopOtpHeartbeat();
       pinDialogTitle.textContent = t('Quét mã QR để kết nối');
       pinDialogDesc.textContent = info.networkMismatch
-        ? t('Mạng vừa thay đổi sau khi quét QR — hãy tạo mã QR mới trên máy tính và quét lại')
+        ? t('Mạng vừa thay đổi sau khi quét QR — hãy quét mã QR mới trên máy tính')
         : t('Dùng camera quét mã QR trên máy tính, rồi nhập mã OTP');
       pinInput.hidden = true;
       btnSubmitPin.hidden = true;
@@ -957,6 +985,7 @@
         renderAuthGate(info);
         return;
       }
+      stopOtpHeartbeat();
       pinOverlay.hidden = true;
       connectWebSocket();
     } catch {
@@ -1001,6 +1030,7 @@
     const pinVal = pinInput.value.trim();
     if (!pinVal) return;
 
+    otpSubmitting = true;
     btnSubmitPin.disabled = true;
     pinErrorText.hidden = true;
     pinInput.setAttribute('aria-invalid', 'false');
@@ -1017,6 +1047,7 @@
           window.clearInterval(otpLockTimer);
           otpLockTimer = null;
         }
+        stopOtpHeartbeat();
         pinInput.value = '';
         pinOverlay.hidden = true;
         connectWebSocket();
@@ -1039,6 +1070,7 @@
       pinErrorText.textContent = t('Không kết nối được với máy tính');
       pinErrorText.hidden = false;
     } finally {
+      otpSubmitting = false;
       if (!otpLockTimer) {
         btnSubmitPin.disabled = false;
       }

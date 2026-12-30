@@ -1115,6 +1115,80 @@ fn auth_binds_otp_and_session_to_client_ip_and_challenge_timestamp() {
     }
 }
 
+/// Điện thoại quét QR xong rồi rớt kết nối: popup OTP tự đóng và QR mới hiện ra để quét lại.
+#[tokio::test]
+async fn host_replaces_qr_when_scanned_device_goes_silent() {
+    let fake_now = Arc::new(AtomicU64::new(1_700_000_000_000));
+    let clock_clone = fake_now.clone();
+    let cache_dir = std::env::temp_dir().join(format!("pp-rust-silent-{}", std::process::id()));
+    let server = start_presenter_server(ServerOptions {
+        port: 0,
+        enable_powerpoint_polling: false,
+        cache_dir: cache_dir.clone(),
+        clock_fn: Some(Arc::new(move || clock_clone.load(Ordering::SeqCst))),
+        ..ServerOptions::default()
+    })
+    .await
+    .expect("start silent device test server");
+    let base_url = format!("http://127.0.0.1:{}", server.port);
+    let client = Client::builder().redirect(Policy::none()).build().unwrap();
+    let get_json = |path: &str, cookie: &str| {
+        let req = client
+            .get(format!("{base_url}{path}"))
+            .header("Cookie", cookie);
+        async move { req.send().await.unwrap().json::<Value>().await.unwrap() }
+    };
+
+    let old_qr = server.get_auth_snapshot().await.qr_token;
+    let scan = client
+        .get(format!("{base_url}/?auth={old_qr}"))
+        .send()
+        .await
+        .unwrap();
+    let set_cookie = scan.headers()["set-cookie"].to_str().unwrap();
+    let challenge = set_cookie.split(';').next().unwrap().to_string();
+
+    // Thiết bị còn báo về đều đặn thì giữ nguyên OTP, dù tổng thời gian đã quá 10 giây
+    for _ in 0..3 {
+        fake_now.fetch_add(9_000, Ordering::SeqCst);
+        let session = get_json("/api/session", &challenge).await;
+        assert_eq!(session["qrScanned"], true);
+        let info = get_json("/api/host/info", "").await;
+        assert_eq!(info["pairingStatus"], "qr_claimed");
+        assert!(info["pin"].is_string());
+    }
+
+    // Request không kèm challenge không được tính là thiết bị còn kết nối
+    fake_now.fetch_add(9_000, Ordering::SeqCst);
+    get_json("/api/session", "").await;
+    fake_now.fetch_add(1_000, Ordering::SeqCst);
+    let info = get_json("/api/host/info", "").await;
+    assert_eq!(info["pairingStatus"], "active");
+    assert_eq!(info["qrUsed"], false);
+    assert!(info["pin"].is_null());
+    assert!(info["qrDataUrl"].is_string());
+
+    // Thiết bị quay lại muộn phải quét mã mới; mã cũ vẫn chỉ dùng được một lần
+    let late = get_json("/api/session", &challenge).await;
+    assert_eq!(late["qrScanned"], false);
+    let rescan_old = client
+        .get(format!("{base_url}/?auth={old_qr}"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(rescan_old.status(), StatusCode::GONE);
+    let new_qr = server.get_auth_snapshot().await.qr_token;
+    let rescan_new = client
+        .get(format!("{base_url}/?auth={new_qr}"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(rescan_new.status(), StatusCode::FOUND);
+
+    server.stop().await;
+    let _ = std::fs::remove_dir_all(cache_dir);
+}
+
 #[tokio::test]
 async fn server_qr_uses_high_contrast_and_ignores_stale_base_url() {
     use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, Engine as _};
