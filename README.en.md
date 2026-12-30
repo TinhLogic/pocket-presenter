@@ -55,7 +55,7 @@ The interface is available in English and Vietnamese.
 
 ## Installation
 
-There is no prebuilt installer yet, so you need to build the app on a Mac. This requires [Rust](https://www.rust-lang.org/tools/install) and the Tauri CLI:
+There is no prebuilt installer yet, so you need to build the app from source (the steps below run on a Mac). This requires [Rust](https://www.rust-lang.org/tools/install) and the Tauri CLI:
 
 ```bash
 cargo install tauri-cli --version "^2" --locked
@@ -139,6 +139,16 @@ After changing networks, create and scan a new QR code.
 - Unsaved decks and decks opened from OneDrive may show text only, without slide images or notes formatting.
 - iPhone and iPad don't support timer vibration.
 
+## Disclaimer
+
+Pocket Presenter is made to support presentations, teaching and meetings. Before you download and use it, please note:
+
+- **Please don't use the app for unlawful or improper purposes.** The author doesn't condone such use and isn't responsible for it. Examples include cheating in exams, controlling someone else's computer or viewing their presentation without permission, accessing networks or devices without authorization, and distributing content that breaks the law or infringes copyright.
+- **You are responsible for how you use the app**, including the content you present and compliance with the law and the rules of your school, company or venue.
+- **The app is provided "as is", without warranty of any kind.** To the extent permitted by law, the author and contributors are not liable for damages, data loss or disputes arising from use of the app, including when it is misused, or modified or redistributed by others.
+
+These notes don't change your rights under the [MIT License](LICENSE).
+
 ## For developers
 
 Pocket Presenter is written in Rust with [Tauri v2](https://tauri.app) and [Axum](https://github.com/tokio-rs/axum). The interface is plain HTML, CSS and JavaScript embedded in the app, so Node.js isn't needed. The app talks to PowerPoint through AppleEvents on macOS and COM Automation on Windows, and syncs with the phone over WebSocket.
@@ -200,3 +210,7 @@ pocket-presenter/
 ## Contributing
 
 Feedback is welcome. You can [report a bug or suggest a feature](https://github.com/TinhLogic/pocket-presenter/issues), or read [CONTRIBUTING.en.md](CONTRIBUTING.en.md) to start sending pull requests.
+
+## License
+
+Pocket Presenter is released under the [MIT License](LICENSE). You're free to use, modify and redistribute it, as long as you keep the copyright notice and license text.

@@ -53,7 +53,7 @@ Giao diện có tiếng Việt và tiếng Anh.
 
 ## Cài đặt
 
-Hiện dự án chưa phát hành bộ cài sẵn, nên bạn cần tự build trên máy Mac. Việc này cần [Rust](https://www.rust-lang.org/tools/install) và Tauri CLI:
+Hiện dự án chưa phát hành bộ cài sẵn, nên bạn cần tự build từ mã nguồn (hướng dẫn dưới đây chạy trên máy Mac). Việc này cần [Rust](https://www.rust-lang.org/tools/install) và Tauri CLI:
 
 ```bash
 cargo install tauri-cli --version "^2" --locked
@@ -137,6 +137,16 @@ Sau khi đổi mạng, hãy tạo và quét lại mã QR mới.
 - Bài chưa lưu hoặc mở từ OneDrive có thể chỉ hiện chữ, không có hình slide và định dạng ghi chú.
 - iPhone và iPad không hỗ trợ rung nhắc giờ.
 
+## Tuyên bố từ chối trách nhiệm
+
+Pocket Presenter được làm ra để hỗ trợ thuyết trình, giảng dạy và hội họp. Trước khi tải và sử dụng, bạn vui lòng lưu ý:
+
+- **Vui lòng không dùng app vào mục đích bất chính.** Tác giả không ủng hộ và không chịu trách nhiệm về những hành vi này. Ví dụ: gian lận thi cử, điều khiển máy tính hoặc xem bài thuyết trình của người khác khi chưa được phép, truy cập trái phép vào mạng hay thiết bị, phát tán nội dung vi phạm pháp luật hoặc bản quyền.
+- **Bạn tự chịu trách nhiệm về cách mình dùng app**, gồm cả nội dung trình chiếu và việc tuân thủ pháp luật cũng như quy định của trường học, công ty hoặc nơi tổ chức.
+- **App được cung cấp "nguyên trạng", không kèm bất kỳ bảo đảm nào.** Trong phạm vi pháp luật cho phép, tác giả và người đóng góp không chịu trách nhiệm về thiệt hại, mất dữ liệu hoặc tranh chấp phát sinh từ việc sử dụng app, kể cả khi app bị dùng sai mục đích hoặc bị người khác chỉnh sửa, phát tán lại.
+
+Các lưu ý trên không thay đổi quyền của bạn theo [giấy phép MIT](LICENSE).
+
 ## Dành cho nhà phát triển
 
 Pocket Presenter được viết bằng Rust với [Tauri v2](https://tauri.app) và [Axum](https://github.com/tokio-rs/axum). Giao diện là HTML, CSS và JavaScript thuần, nhúng thẳng vào app nên không cần Node.js. App giao tiếp với PowerPoint qua AppleEvents trên macOS và COM Automation trên Windows, rồi đồng bộ với điện thoại qua WebSocket.
@@ -198,3 +208,7 @@ pocket-presenter/
 ## Đóng góp
 
 Mọi góp ý đều được chào đón. Bạn có thể [báo lỗi hoặc đề xuất tính năng](https://github.com/TinhLogic/pocket-presenter/issues), hoặc xem [CONTRIBUTING.md](CONTRIBUTING.md) để bắt đầu gửi pull request.
+
+## Giấy phép
+
+Pocket Presenter được phát hành theo [giấy phép MIT](LICENSE). Bạn được tự do sử dụng, chỉnh sửa và phân phối lại, miễn là giữ nguyên dòng bản quyền và nội dung giấy phép.
