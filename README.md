@@ -103,6 +103,7 @@ make clean   # Xóa thư mục output/ và cache build trong src-tauri/target/
    - **Nạp tệp độc lập**: Kéo thả tệp `.pptx` vào khung Dropzone trên bảng điều phối (hoặc bấm để chọn tệp), sau đó bấm **Mở & trình chiếu toàn màn hình** hoặc **Trình chiếu trong cửa sổ** khi sẵn sàng.
 
 3. Muốn đổi ngôn ngữ app trên máy tính, bấm **Tiếng Việt** / **English** ở góc phải bảng điều phối. Lựa chọn được nhớ cho lần mở sau và không ảnh hưởng tới điện thoại / iPad.
+4. Bấm nút **ⓘ** cạnh phần chọn ngôn ngữ để xem phiên bản app, mở mã nguồn hoặc báo lỗi trên GitHub.
 
 ### Bước 2: Kết nối điện thoại / iPad qua QR + OTP 6 số
 

@@ -104,6 +104,7 @@ make clean   # Remove output/ and the build cache in src-tauri/target/
    - **Live sync**: Open your deck in **Microsoft PowerPoint**. The app detects it and syncs both ways (AppleEvents on macOS, COM Automation on Windows).
    - **Standalone file**: Drag a `.pptx` file onto the drop zone in the control panel (or click to pick one). When you're ready, press **Open & present full screen** or **Present in a window**.
 3. To change the desktop app's language, press **Tiếng Việt** / **English** at the top right of the control panel. Your choice is remembered and doesn't affect your phone / iPad.
+4. Press **ⓘ** next to the language buttons to see the app version, open the source code or report a problem on GitHub.
 
 ### Step 2: Connect your phone / iPad with the QR code and OTP
 
