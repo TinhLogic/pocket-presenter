@@ -41,7 +41,7 @@ Don't attach presentations with private content, or QR codes and OTPs that are s
    make dev
    ```
 
-You don't need Node.js. To build the Windows installer from macOS (`make exe`), see **Requirements** in the README.
+You don't need Node.js. To build the Windows installer from macOS (`make exe`), see **Installation** in the README.
 
 ## What to know before changing code
 

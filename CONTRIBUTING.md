@@ -39,7 +39,7 @@ Trước khi tạo issue, hãy tìm xem đã có ai báo chưa. Khi báo lỗi, 
    make dev
    ```
 
-Không cần Node.js. Muốn build bộ cài Windows từ macOS (`make exe`), xem phần **Yêu cầu hệ thống** trong README.
+Không cần Node.js. Muốn build bộ cài Windows từ macOS (`make exe`), xem phần **Cài đặt** trong README.
 
 ## Những điều cần biết khi sửa code
 
