@@ -60,17 +60,17 @@ impl Lang {
 
     pub fn tray_running(self, port: u16) -> String {
         match self {
-            Lang::Vi => format!("Đang chạy — cổng {port}"),
+            Lang::Vi => format!("Đang chạy (cổng {port})"),
             Lang::En => format!("Running on port {port}"),
         }
     }
 
     pub fn tray_paused(self) -> &'static str {
-        self.pick("Server đang tạm dừng", "Server paused")
+        self.pick("Server đã tạm dừng", "Server paused")
     }
 
     pub fn tray_open_panel(self) -> &'static str {
-        self.pick("Mở bảng điều phối", "Open Control Panel")
+        self.pick("Mở bảng điều khiển", "Open Control Panel")
     }
 
     pub fn tray_pause_server(self) -> &'static str {
@@ -86,7 +86,7 @@ impl Lang {
     }
 
     pub fn tray_quit(self) -> &'static str {
-        self.pick("Tắt hẳn & Thoát", "Quit Pocket Presenter")
+        self.pick("Thoát Pocket Presenter", "Quit Pocket Presenter")
     }
 
     // Nhãn mạng
@@ -118,26 +118,26 @@ impl Lang {
     }
 
     pub fn slide_has_notes(self) -> &'static str {
-        self.pick("Slide có ghi chú diễn giả", "This slide has speaker notes")
+        self.pick("Slide có ghi chú", "This slide has speaker notes")
     }
 
     pub fn slide_no_text(self) -> &'static str {
-        self.pick("Slide không có văn bản phụ", "This slide has no body text")
+        self.pick("Slide không có chữ", "This slide has no body text")
     }
 
     // Trang từ chối QR
 
     pub fn qr_open_otp(self) -> &'static str {
-        self.pick("Mở màn hình nhập OTP", "Enter OTP")
+        self.pick("Nhập mã OTP", "Enter OTP")
     }
 
     pub fn qr_used_title(self) -> &'static str {
-        self.pick("Mã QR đã được quét kết nối", "QR code already used")
+        self.pick("Mã QR này đã được dùng", "QR code already used")
     }
 
     pub fn qr_used_desc(self) -> &'static str {
         self.pick(
-            "Mã QR chỉ dùng một lần và đã có thiết bị quét trước đó. Bấm Tạo mã QR mới trên máy tính nếu cần kết nối lại",
+            "Mỗi mã QR chỉ dùng một lần và đã có thiết bị quét trước đó. Hãy bấm Tạo mã QR mới trên máy tính để kết nối lại.",
             "This QR code can only be used once and has already been scanned. Click New QR code on your computer to connect again.",
         )
     }
@@ -148,20 +148,18 @@ impl Lang {
 
     pub fn qr_expired_desc(self) -> &'static str {
         self.pick(
-            "Mã QR này đã hết hiệu lực và máy tính vừa tạo mã mới. Quét lại mã QR mới để tiếp tục",
+            "Mã QR này đã hết hạn và máy tính đã tạo mã mới. Hãy quét lại mã mới để tiếp tục.",
             "This QR code has expired, and a new one is ready on your computer. Scan the new code to continue.",
         )
     }
 
     pub fn qr_locked_title(self) -> &'static str {
-        self.pick("Tạm khóa truy cập QR", "QR access temporarily locked")
+        self.pick("Tạm khóa quét QR", "QR access temporarily locked")
     }
 
     pub fn qr_locked_desc(self, seconds: u64) -> String {
         match self {
-            Lang::Vi => {
-                format!("Quá nhiều lượt thử mã QR không hợp lệ — thử lại sau {seconds} giây")
-            }
+            Lang::Vi => format!("Quét sai quá nhiều lần — thử lại sau {seconds} giây"),
             Lang::En => format!("Too many invalid QR attempts — try again in {seconds}s"),
         }
     }
@@ -172,7 +170,7 @@ impl Lang {
 
     pub fn qr_invalid_desc(self) -> &'static str {
         self.pick(
-            "Liên kết QR không khớp với phiên hiện tại hoặc đã bị thay thế trên máy tính",
+            "Mã QR này không còn hợp lệ hoặc đã được thay bằng mã mới trên máy tính.",
             "This QR link is no longer valid or has been replaced on your computer.",
         )
     }
@@ -181,80 +179,80 @@ impl Lang {
 
     pub fn err_scan_before_showing_otp(self) -> &'static str {
         self.pick(
-            "Quét mã QR trên máy tính trước khi yêu cầu hiển thị OTP",
+            "Hãy quét mã QR trên máy tính trước",
             "Scan the QR code on your computer first",
         )
     }
 
     pub fn err_invalid_data(self) -> &'static str {
-        self.pick("Dữ liệu không hợp lệ", "Invalid request")
+        self.pick("Yêu cầu không hợp lệ", "Invalid request")
     }
 
     pub fn err_enter_otp(self) -> &'static str {
-        self.pick("Vui lòng nhập mã OTP", "Please enter the OTP")
+        self.pick("Hãy nhập mã OTP", "Please enter the OTP")
     }
 
     pub fn err_too_many_attempts(self, seconds: u64) -> String {
         match self {
-            Lang::Vi => format!("Quá số lần thử — thử lại sau {seconds} giây"),
+            Lang::Vi => format!("Nhập sai quá nhiều — thử lại sau {seconds} giây"),
             Lang::En => format!("Too many attempts — try again in {seconds}s"),
         }
     }
 
     pub fn err_scan_before_otp(self) -> &'static str {
         self.pick(
-            "Quét mã QR trên máy tính trước khi nhập OTP",
+            "Hãy quét mã QR trên máy tính trước khi nhập OTP",
             "Scan the QR code on your computer before entering the OTP",
         )
     }
 
     pub fn err_network_mismatch(self) -> &'static str {
         self.pick(
-            "OTP phải nhập trên đúng thiết bị và mạng đã quét mã QR",
+            "Hãy nhập OTP trên đúng thiết bị và mạng vừa quét mã QR",
             "Enter the OTP on the same device and network that scanned the QR code",
         )
     }
 
     pub fn err_pair_locked(self) -> &'static str {
         self.pick(
-            "Phiên QR + OTP này đã khóa — tạo mã QR mới trên máy tính",
+            "Kết nối đã bị khóa — hãy tạo mã QR mới trên máy tính",
             "Pairing locked — create a new QR code on your computer",
         )
     }
 
     pub fn err_pair_expired(self) -> &'static str {
         self.pick(
-            "Mã QR & OTP đã hết hạn — quét lại mã mới trên máy tính",
+            "Mã QR và OTP đã hết hạn — hãy quét mã mới trên máy tính",
             "QR code and OTP expired — scan the new code on your computer",
         )
     }
 
     pub fn err_otp_rotated(self) -> &'static str {
         self.pick(
-            "OTP đã hủy do nhập sai nhiều lần — quét mã QR mới trên máy tính",
+            "OTP đã hết hiệu lực do nhập sai nhiều lần — hãy quét mã QR mới trên máy tính",
             "OTP expired after too many wrong attempts — scan the new QR code on your computer",
         )
     }
 
     pub fn err_wrong_otp(self, remaining: impl std::fmt::Display) -> String {
         match self {
-            Lang::Vi => format!("Mã OTP chưa đúng (còn {remaining} lần thử)"),
+            Lang::Vi => format!("Mã OTP không đúng (còn {remaining} lần)"),
             Lang::En => format!("Incorrect OTP ({remaining} left)"),
         }
     }
 
     pub fn err_host_only(self) -> &'static str {
         self.pick(
-            "Trang điều phối Host chỉ cho phép mở trực tiếp trên máy tính",
+            "Bảng điều khiển chỉ mở được trực tiếp trên máy tính",
             "The control panel can only be opened on your computer",
         )
     }
 
     pub fn err_unreadable_pptx(self) -> &'static str {
-        self.pick("Không đọc được tệp .pptx này", "Couldn't read this .pptx file")
+        self.pick("Không đọc được file .pptx này", "Couldn't read this .pptx file")
     }
 
     pub fn err_not_authenticated(self) -> &'static str {
-        self.pick("Chưa xác thực phiên", "Session not authenticated")
+        self.pick("Chưa xác thực", "Session not authenticated")
     }
 }

@@ -417,7 +417,7 @@ async fn server_2fa_qr_otp_pairing_range_206_and_websocket_sync() {
         .unwrap();
     assert_eq!(second_qr_res.status(), StatusCode::GONE);
     let second_html = second_qr_res.text().await.unwrap();
-    assert!(second_html.contains("Mã QR đã được quét kết nối"));
+    assert!(second_html.contains("Mã QR này đã được dùng"));
 
     // Host info lúc này trả OTP để hiện Modal
     let host_claimed: Value = client
@@ -1331,7 +1331,7 @@ async fn server_localizes_device_and_host_independently() {
     let cookie = cookie.split(';').next().unwrap().to_string();
     for (accept, used_title, wrong_otp) in [
         ("en-US", "QR code already used", "Incorrect OTP (4 left)"),
-        ("vi-VN", "Mã QR đã được quét kết nối", "Mã OTP chưa đúng (còn 3 lần thử)"),
+        ("vi-VN", "Mã QR này đã được dùng", "Mã OTP không đúng (còn 3 lần)"),
     ] {
         let used = client
             .get(&scan_url)

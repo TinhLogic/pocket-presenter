@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pocket Presenter — Bảng điều phối</title>
+  <title>Pocket Presenter — Bảng điều khiển</title>
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <link rel="icon" href="/favicon-32x32.png" sizes="32x32" type="image/png" />
   <link rel="stylesheet" href="/styles.css" />
@@ -19,7 +19,7 @@
         </div>
 
         <div class="qr-box">
-          <img id="hostQrImg" width="256" height="256" alt="Mã QR kết nối thiết bị" />
+          <img id="hostQrImg" width="256" height="256" alt="Mã QR để kết nối" />
           <div class="qr-locked-panel" id="hostQrLockedPanel" hidden role="status" aria-live="polite">
             <svg class="icon qr-locked-icon" viewBox="0 0 24 24" aria-hidden="true">
               <rect x="4" y="11" width="16" height="10" rx="2"></rect>
@@ -27,7 +27,7 @@
             </svg>
             <strong class="qr-locked-title" id="hostQrLockedTitle">Mã QR đã khóa</strong>
             <p class="setting-hint qr-locked-desc" id="hostQrLockedDesc">
-              Đã ghép nối phiên điều khiển hiện tại
+              Đã có thiết bị kết nối
             </p>
             <button type="button" class="secondary-btn" id="hostBtnShowOtpModal" hidden>
               Hiện mã OTP
@@ -40,7 +40,7 @@
 
         <div class="host-sidebar-controls">
           <div class="setting-label-group host-net-label">
-            <span class="setting-label" id="netSelectLabel">Mạng kết nối</span>
+            <span class="setting-label" id="netSelectLabel">Mạng</span>
           </div>
           <div class="custom-select host-net-select" id="netSelectRoot">
             <input type="hidden" id="netHiddenInput" value="" />
@@ -54,7 +54,7 @@
               aria-labelledby="netSelectLabel"
               aria-controls="netListbox"
             >
-              <span id="netSelectedText">Đang dò mạng</span>
+              <span id="netSelectedText">Đang tìm mạng…</span>
               <svg class="icon custom-select-chevron" viewBox="0 0 24 24" aria-hidden="true">
                 <polyline points="6 9 12 15 18 9"></polyline>
               </svg>
@@ -69,7 +69,7 @@
           </div>
           <div class="host-auth-actions" id="hostAuthActions">
             <button type="button" class="secondary-btn" id="hostBtnRevokeSessions">
-              Ngắt phiên hiện tại
+              Ngắt kết nối
             </button>
           </div>
         </div>
@@ -80,7 +80,7 @@
           <div>
             <h2 class="host-content-title" id="deckCardHeading">Bài thuyết trình</h2>
             <p class="host-sub">
-              Điều khiển từ xa với Microsoft PowerPoint
+              Điều khiển Microsoft PowerPoint từ xa
             </p>
           </div>
           <div class="host-header-actions">
@@ -93,8 +93,8 @@
               class="icon-btn"
               id="hostBtnAbout"
               aria-haspopup="dialog"
-              aria-label="Thông tin ứng dụng"
-              title="Thông tin ứng dụng"
+              aria-label="Giới thiệu"
+              title="Giới thiệu"
             >
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="12" cy="12" r="9"></circle>
@@ -108,10 +108,10 @@
         <div class="host-kv-list host-deck-kv-list">
           <div class="host-kv">
             <span class="setting-hint">Trạng thái</span>
-            <strong id="hostSourceStatus">Đang kiểm tra</strong>
+            <strong id="hostSourceStatus">Đang kiểm tra…</strong>
           </div>
           <div class="host-kv">
-            <span class="setting-hint">Tệp đang mở</span>
+            <span class="setting-hint">File đang mở</span>
             <strong id="hostDeckName">—</strong>
           </div>
           <div class="host-kv">
@@ -126,18 +126,18 @@
             class="secondary-btn primary-action-btn"
             id="hostBtnStartFullscreen"
           >
-            Trình chiếu toàn màn hình
+            Chiếu toàn màn hình
           </button>
           <button
             type="button"
             class="secondary-btn"
             id="hostBtnStartWindow"
           >
-            Trình chiếu trong cửa sổ
+            Chiếu trong cửa sổ
           </button>
         </div>
 
-        <div class="dropzone" id="pptxDropzone" tabindex="0" role="button" aria-label="Chọn hoặc kéo thả tệp .pptx để đọc ghi chú và trình chiếu">
+        <div class="dropzone" id="pptxDropzone" tabindex="0" role="button" aria-label="Kéo thả hoặc bấm để chọn file .pptx">
           <svg class="icon dropzone-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"></path>
             <polyline points="14 2 14 7 19 7"></polyline>
@@ -145,10 +145,10 @@
             <polyline points="9.5 14.5 12 12 14.5 14.5"></polyline>
           </svg>
           <p class="dropzone-title">
-            Kéo thả tệp .pptx hoặc bấm để chọn
+            Kéo thả file .pptx vào đây hoặc bấm để chọn
           </p>
           <p class="setting-hint dropzone-hint" id="uploadStatusText">
-            Hỗ trợ đọc ghi chú diễn giả và trình chiếu độc lập
+            Xem ghi chú và slide ngay cả khi không có PowerPoint
           </p>
           <input type="file" id="pptxFileInput" accept=".pptx" hidden />
         </div>
@@ -165,7 +165,7 @@
       aria-labelledby="hostAboutTitle"
     >
       <div class="host-otp-modal-header">
-        <h2 class="host-otp-modal-title" id="hostAboutTitle">Thông tin ứng dụng</h2>
+        <h2 class="host-otp-modal-title" id="hostAboutTitle">Giới thiệu</h2>
         <button type="button" class="icon-btn" id="hostAboutBtnClose" aria-label="Đóng">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
             <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -177,7 +177,7 @@
         <img src="/icon-192.png" width="64" height="64" alt="" />
         <div>
           <strong class="host-about-name">Pocket Presenter</strong>
-          <p class="host-sub">Điều khiển PowerPoint và xem ghi chú từ điện thoại, iPad</p>
+          <p class="host-sub">Điều khiển PowerPoint và xem ghi chú trên điện thoại, iPad</p>
         </div>
       </div>
       <div class="host-kv-list host-deck-kv-list">
@@ -228,7 +228,7 @@
         </button>
       </div>
       <p class="setting-hint host-otp-modal-desc" id="hostOtpModalDesc">
-        Nhập 6 số dưới đây trên thiết bị vừa quét mã
+        Nhập 6 số này trên thiết bị vừa quét QR
       </p>
       <div class="host-otp-modal-box">
         <strong class="tabular host-otp-modal-code" id="hostOtpModalCode" aria-live="polite">

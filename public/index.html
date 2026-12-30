@@ -28,7 +28,7 @@
           type="button"
           class="chip-btn"
           id="btnOpenSlides"
-          aria-label="Mở danh sách chọn slide"
+          aria-label="Mở danh sách slide"
         >
           <span class="status-dot" id="connDot" data-state="ok" aria-hidden="true"></span>
           <span class="slide-counter tabular" id="slideCounter">01 / 01</span>
@@ -39,7 +39,7 @@
           class="chip-btn timer-btn tabular"
           id="btnOpenTimer"
           data-urgency="normal"
-          aria-label="Đồng hồ thuyết trình và cài đặt"
+          aria-label="Đồng hồ và tùy chỉnh"
         >
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="13" r="8"></circle>
@@ -57,8 +57,8 @@
           id="btnTogglePreview"
           aria-expanded="true"
           aria-controls="previewStrip"
-          aria-label="Ẩn hoặc hiện khung ảnh xem trước slide"
-          title="Khung xem trước"
+          aria-label="Ẩn hoặc hiện ảnh xem trước slide"
+          title="Ảnh xem trước"
         >
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
             <rect x="3" y="4" width="18" height="16" rx="2"></rect>
@@ -70,7 +70,7 @@
           type="button"
           class="icon-btn"
           id="btnOpenSettings"
-          aria-label="Tùy chỉnh cỡ chữ và chế độ trình chiếu"
+          aria-label="Cỡ chữ và chế độ trình chiếu"
           title="Tùy chỉnh"
         >
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -88,7 +88,7 @@
     <div class="notice-banner" id="noticeBanner" role="status" aria-live="polite" hidden>
       <span id="noticeText"></span>
       <button type="button" class="notice-action-btn" id="noticeActionBtn" hidden>
-        Chiếu Full PPT
+        Toàn màn hình
       </button>
     </div>
 
@@ -106,7 +106,7 @@
               id="curPreviewImg"
               width="320"
               height="180"
-              alt="Xem trước slide hiện tại"
+              alt="Ảnh slide đang chiếu"
             />
             <button type="button" class="preview-zoom" id="btnZoomCurrent" aria-label="Phóng to slide đang chiếu" hidden>
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -129,10 +129,10 @@
               id="nextPreviewImg"
               width="320"
               height="180"
-              alt="Xem trước slide kế tiếp"
+              alt="Ảnh slide kế tiếp"
             />
             <div class="preview-empty" id="nextPreviewEnd" hidden>
-              Slide cuối cùng
+              Slide cuối
             </div>
             <button type="button" class="preview-zoom" id="btnZoomNext" aria-label="Phóng to slide kế tiếp" hidden>
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -144,9 +144,9 @@
         </div>
       </section>
 
-      <section class="notes-region" aria-label="Ghi chú diễn giả">
+      <section class="notes-region" aria-label="Ghi chú bài nói">
         <div class="notes-header">
-          <h1 class="slide-title-heading" id="slideTitle">Đang tải bài thuyết trình…</h1>
+          <h1 class="slide-title-heading" id="slideTitle">Đang tải slide…</h1>
           <span class="next-cue-caption" id="nextCueCaption"></span>
         </div>
 
@@ -167,7 +167,7 @@
         type="button"
         class="ctrl-btn ctrl-btn-prev"
         id="btnPrev"
-        aria-label="Lùi về slide trước"
+        aria-label="Về slide trước"
       >
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <polyline points="15 18 9 12 15 6"></polyline>
@@ -181,7 +181,7 @@
           class="ctrl-btn ctrl-btn-black"
           id="btnBlack"
           aria-pressed="false"
-          aria-label="Che đen màn hình máy chiếu"
+          aria-label="Che đen màn hình"
         >
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
             <rect x="3" y="4" width="18" height="14" rx="2"></rect>
@@ -197,7 +197,7 @@
           class="ctrl-btn ctrl-btn-show"
           id="btnShowFullscreen"
           aria-pressed="false"
-          aria-label="Bật hoặc thoát trình chiếu toàn màn hình"
+          aria-label="Bật hoặc thoát toàn màn hình"
         >
           <svg class="icon" id="iconShowEnter" viewBox="0 0 24 24" aria-hidden="true">
             <polyline points="15 3 21 3 21 9"></polyline>
@@ -218,9 +218,9 @@
         type="button"
         class="ctrl-btn ctrl-btn-next"
         id="btnNext"
-        aria-label="Chuyển sang slide tiếp theo"
+        aria-label="Sang slide tiếp"
       >
-        <span>Tiếp theo</span>
+        <span>Tiếp</span>
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <polyline points="9 18 15 12 9 6"></polyline>
         </svg>
@@ -263,7 +263,7 @@
       aria-labelledby="slidesDialogTitle"
     >
       <div class="sheet-header">
-        <h2 class="sheet-title" id="slidesDialogTitle">Chuyển đến slide</h2>
+        <h2 class="sheet-title" id="slidesDialogTitle">Chọn slide</h2>
         <button type="button" class="icon-btn" id="btnCloseSlides" aria-label="Đóng">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
             <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -281,7 +281,7 @@
           type="search"
           class="search-input"
           id="slideSearchInput"
-          placeholder="Tìm số trang, tiêu đề hoặc ghi chú"
+          placeholder="Tìm theo số slide, tiêu đề hoặc ghi chú"
           autocomplete="off"
           aria-label="Tìm slide"
         />
@@ -302,7 +302,7 @@
       <div class="sheet-body">
         <ul class="slide-list" id="slideListContainer"></ul>
         <div class="empty-state-box" id="slideSearchEmpty" hidden>
-          <p class="empty-state-text">Không có slide nào khớp từ khóa</p>
+          <p class="empty-state-text">Không tìm thấy slide nào</p>
           <button type="button" class="secondary-btn" id="btnResetSearchEmpty">
             Xóa tìm kiếm
           </button>
@@ -349,7 +349,7 @@
 
           <div class="setting-row">
             <div class="setting-label-group">
-              <span class="setting-label" id="durationLabel">Thời lượng bài nói</span>
+              <span class="setting-label" id="durationLabel">Thời lượng</span>
               <span class="setting-hint">Báo vàng khi còn 20%</span>
             </div>
 
@@ -383,7 +383,7 @@
 
           <div class="setting-row">
             <div class="setting-label-group">
-              <span class="setting-label">Cỡ chữ lời nhắc</span>
+              <span class="setting-label">Cỡ chữ ghi chú</span>
               <span class="setting-hint tabular" id="fontSizeHint">22 px</span>
             </div>
             <div class="segmented-group">
@@ -398,8 +398,8 @@
 
           <div class="setting-row">
             <div class="setting-label-group">
-              <span class="setting-label" id="themeSelectLabel">Tông màu màn hình</span>
-              <span class="setting-hint" id="themeHintText">Tối dịu IPS hoặc đen tuyền OLED</span>
+              <span class="setting-label" id="themeSelectLabel">Giao diện</span>
+              <span class="setting-hint" id="themeHintText">Tối dịu (IPS), đen tuyền (OLED) hoặc sáng</span>
             </div>
 
             <!-- Custom Select 3 chế độ nền: IPS Dark, OLED Pitch Black (iPhone 15 / 17 Pro), Light -->
@@ -433,10 +433,10 @@
           <div class="setting-row">
             <div class="setting-label-group">
               <span class="setting-label">Giữ màn hình sáng</span>
-              <span class="setting-hint" id="wakeLockStatusText">Kích hoạt khi chạm màn hình</span>
+              <span class="setting-hint" id="wakeLockStatusText">Chạm vào màn hình để bật</span>
             </div>
             <button type="button" class="secondary-btn" id="btnEnableWake">
-              Kích hoạt
+              Bật
             </button>
           </div>
 
@@ -446,7 +446,7 @@
               <span class="setting-hint" id="pptSourceHint">Đang kiểm tra PowerPoint…</span>
             </div>
             <button type="button" class="secondary-btn" id="btnToggleShow">
-              Bật toàn màn hình
+              Chiếu toàn màn hình
             </button>
           </div>
         </div>
@@ -474,13 +474,13 @@
       </figure>
     </div>
     <div class="viewer-bar">
-      <button type="button" class="ctrl-btn" id="btnViewerPrev" aria-label="Lùi về slide trước">
+      <button type="button" class="ctrl-btn" id="btnViewerPrev" aria-label="Về slide trước">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <polyline points="15 18 9 12 15 6"></polyline>
         </svg>
       </button>
       <span class="viewer-counter tabular" id="viewerCounter"></span>
-      <button type="button" class="ctrl-btn" id="btnViewerClose" aria-label="Đóng xem phóng to">
+      <button type="button" class="ctrl-btn" id="btnViewerClose" aria-label="Đóng ảnh slide">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <line x1="18" y1="6" x2="6" y2="18"></line>
           <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -490,7 +490,7 @@
         type="button"
         class="ctrl-btn ctrl-btn-next"
         id="btnViewerNext"
-        aria-label="Chuyển sang slide tiếp theo"
+        aria-label="Sang slide tiếp"
       >
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <polyline points="9 18 15 12 9 6"></polyline>
@@ -510,7 +510,7 @@
     >
       <h2 class="pin-title" id="pinDialogTitle">Nhập mã OTP</h2>
       <p class="pin-desc" id="pinDialogDesc">
-        Nhập mã OTP 6 số hiển thị trên máy tính
+        Nhập 6 số OTP hiển thị trên máy tính
       </p>
       <input
         type="text"

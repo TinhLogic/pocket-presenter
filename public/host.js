@@ -112,13 +112,13 @@
       hostQrImg.removeAttribute('src');
       hostQrLockedPanel.hidden = false;
       if (currentPairingStatus === 'qr_claimed') {
-        hostQrLockedTitle.textContent = t('Đã quét QR — chờ nhập OTP');
+        hostQrLockedTitle.textContent = t('Đã quét QR — đang chờ OTP');
         hostQrLockedDesc.textContent =
-          t('Nhập mã OTP hiển thị trên máy tính để hoàn tất kết nối');
+          t('Nhập mã OTP trên màn hình để hoàn tất kết nối');
       } else {
-        hostQrLockedTitle.textContent = t('Đã kết nối phiên hiện tại');
+        hostQrLockedTitle.textContent = t('Thiết bị đã kết nối');
         hostQrLockedDesc.textContent =
-          t('Mã QR đã khóa để không thể quét lại');
+          t('Mã QR đã khóa để tránh quét lại');
       }
     } else {
       hostQrBox?.classList.remove('is-locked');
@@ -165,32 +165,32 @@
 
       if (st.source === 'powerpoint-live' && st.slideShowActive) {
         hostBtnStartFullscreen.disabled = false;
-        hostBtnStartFullscreen.textContent = t('Tắt toàn màn hình');
+        hostBtnStartFullscreen.textContent = t('Thoát toàn màn hình');
         hostBtnStartFullscreen.dataset.action = 'exit_show';
         hostBtnStartWindow.hidden = true;
-        hostBtnStartWindow.textContent = t('Trình chiếu trong cửa sổ');
+        hostBtnStartWindow.textContent = t('Chiếu trong cửa sổ');
       } else {
         hostBtnStartFullscreen.disabled = !st.canLaunchPowerPoint;
         hostBtnStartFullscreen.textContent =
           st.source === 'pptx-file'
-            ? t('Mở & trình chiếu toàn màn hình')
-            : t('Trình chiếu toàn màn hình');
+            ? t('Mở & chiếu toàn màn hình')
+            : t('Chiếu toàn màn hình');
         hostBtnStartFullscreen.dataset.action = 'start_fullscreen';
         hostBtnStartWindow.hidden = !st.canLaunchPowerPoint;
         hostBtnStartWindow.disabled = !st.canLaunchPowerPoint;
-        hostBtnStartWindow.textContent = t('Trình chiếu trong cửa sổ');
+        hostBtnStartWindow.textContent = t('Chiếu trong cửa sổ');
       }
 
       if (st.source === 'powerpoint-live') {
         hostSourceStatus.textContent = st.slideShowActive
-          ? t('Đang trình chiếu trên PowerPoint')
-          : t('Đã kết nối PowerPoint — đang soạn thảo');
+          ? t('Đang chiếu trên PowerPoint')
+          : t('Đã kết nối PowerPoint — đang chỉnh sửa');
       } else if (st.source === 'pptx-file') {
-        hostSourceStatus.textContent = t('Đã nạp tệp .pptx — chưa trình chiếu');
+        hostSourceStatus.textContent = t('Đã mở file .pptx — chưa chiếu');
       } else {
         hostSourceStatus.textContent = st.powerpointRunning
           ? t('Chưa mở bài trong PowerPoint')
-          : t('Chưa có bài thuyết trình');
+          : t('Chưa có bài');
       }
     }
 
@@ -348,23 +348,23 @@
     );
     if (!sent) return;
     hostBtnStartFullscreen.disabled = true;
-    hostBtnStartFullscreen.textContent = isExit ? t('Đang tắt…') : t('Đang mở PowerPoint…');
+    hostBtnStartFullscreen.textContent = isExit ? t('Đang thoát…') : t('Đang mở PowerPoint…');
     scheduleShowActionReset();
   });
 
   hostBtnStartWindow.addEventListener('click', () => {
     if (!sendAction({ type: 'start_show', mode: 'window' })) return;
     hostBtnStartWindow.disabled = true;
-    hostBtnStartWindow.textContent = t('Đang mở cửa sổ…');
+    hostBtnStartWindow.textContent = t('Đang mở…');
     scheduleShowActionReset();
   });
 
   async function uploadPptxFile(file) {
     if (!file || !file.name.toLowerCase().endsWith('.pptx')) {
-      uploadStatusText.textContent = t('Vui lòng chọn tệp định dạng .pptx');
+      uploadStatusText.textContent = t('Hãy chọn file định dạng .pptx');
       return;
     }
-    uploadStatusText.textContent = t('Đang đọc {file}…', { file: file.name });
+    uploadStatusText.textContent = t('Đang tải {file}…', { file: file.name });
     const buf = await file.arrayBuffer();
     const res = await fetch('/api/host/upload-pptx', {
       method: 'POST',
@@ -377,12 +377,12 @@
     if (res.ok) {
       const out = await res.json();
       uploadStatusText.textContent = t(
-        'Đã nạp {deck} ({count} slide) — bấm trình chiếu để bắt đầu',
+        'Đã mở {deck} ({count} slide) — bấm Chiếu để bắt đầu',
         { deck: out.deckName, count: out.totalSlides }
       );
       void refreshHostInfo();
     } else {
-      uploadStatusText.textContent = t('Không đọc được tệp .pptx này');
+      uploadStatusText.textContent = t('Không đọc được file .pptx này');
     }
   }
 

@@ -9,7 +9,7 @@
   const THEME_OPTIONS = [
     { value: 'dark', label: t('Tối dịu (IPS)') },
     { value: 'oled', label: t('Đen tuyền (OLED)') },
-    { value: 'light', label: t('Sáng (Phòng họp)') },
+    { value: 'light', label: t('Sáng (Phòng sáng)') },
   ];
 
   const THEME_META_COLORS = {
@@ -288,14 +288,14 @@
     const videoOn =
       keepAwakeVideo instanceof HTMLVideoElement && !keepAwakeVideo.paused;
     if (nativeOn) {
-      wakeLockStatusText.textContent = t('Đang bật (Screen Wake Lock)');
-      btnEnableWake.textContent = t('Đang giữ sáng');
+      wakeLockStatusText.textContent = t('Đang bật (Wake Lock)');
+      btnEnableWake.textContent = t('Đang bật');
     } else if (videoOn || videoKeepAwakeActive) {
-      wakeLockStatusText.textContent = t('Đang bật (chế độ LAN Keep-Awake)');
-      btnEnableWake.textContent = t('Đang giữ sáng');
+      wakeLockStatusText.textContent = t('Đang bật (giữ sáng qua LAN)');
+      btnEnableWake.textContent = t('Đang bật');
     } else {
-      wakeLockStatusText.textContent = t('Chạm nút bất kỳ để kích hoạt');
-      btnEnableWake.textContent = t('Kích hoạt');
+      wakeLockStatusText.textContent = t('Chạm nút bất kỳ để bật');
+      btnEnableWake.textContent = t('Bật');
     }
   }
 
@@ -576,24 +576,24 @@
       'aria-label',
       isShowActive
         ? t('Thoát trình chiếu toàn màn hình')
-        : t('Mở trình chiếu toàn màn hình')
+        : t('Bật trình chiếu toàn màn hình')
     );
     iconShowEnter.hidden = isShowActive;
     iconShowExit.hidden = !isShowActive;
 
     if (!navigator.onLine) {
-      renderBanner(t('Mất kết nối mạng nội bộ'), 'danger');
+      renderBanner(t('Mất kết nối tới máy tính'), 'danger');
     } else if (isBlack) {
       renderBanner(
-        t('Máy chiếu đang ở màn hình đen'),
+        t('Màn hình đang được che đen'),
         'warn',
         t('Chiếu tiếp'),
         () => sendAction({ type: 'toggle_black' }),
-        t('Đang bật lại…')
+        t('Đang chiếu lại…')
       );
     } else if (state.source === 'pptx-file') {
       renderBanner(
-        t('Đang mở tệp độc lập (chưa chiếu trên máy tính)'),
+        t('Đang xem trước file (chưa chiếu trên máy tính)'),
         'warn',
         state.canLaunchPowerPoint ? t('Trình chiếu') : '',
         state.canLaunchPowerPoint
@@ -603,15 +603,15 @@
       );
     } else if (state.source === 'powerpoint-live' && !state.slideShowActive) {
       renderBanner(
-        t('PowerPoint đang ở màn hình soạn thảo'),
+        t('PowerPoint chưa bật trình chiếu'),
         'warn',
-        t('Bật toàn màn hình'),
+        t('Chiếu toàn màn hình'),
         () => sendAction({ type: 'start_show', mode: 'fullscreen' }),
         t('Đang mở PowerPoint…')
       );
     } else if (state.source === 'empty' || !hasSlides) {
       renderBanner(
-        t('Chưa có bài thuyết trình — mở tệp .pptx trên máy tính để bắt đầu'),
+        t('Chưa có bài — hãy mở file .pptx trên máy tính'),
         'warn'
       );
     } else {
@@ -630,7 +630,7 @@
         }
       : {
           index: 0,
-          title: t('Chưa có bài thuyết trình'),
+          title: t('Chưa có bài'),
           bodyLines: [],
           notes: '',
           previewUrl: '',
@@ -641,7 +641,7 @@
         : null;
 
     if (!hasSlides) {
-      curPreviewBadge.textContent = t('Chưa có bài');
+      curPreviewBadge.textContent = t('Chưa có slide');
       curSkeleton.hidden = true;
       curPreviewFrame.setAttribute('aria-busy', 'false');
       curPreviewImg.hidden = true;
@@ -653,7 +653,7 @@
       nextPreviewImg.hidden = true;
       nextPreviewImg.removeAttribute('src');
       nextPreviewEnd.hidden = true;
-      nextCueCaption.textContent = t('Mở tệp .pptx trên máy tính');
+      nextCueCaption.textContent = t('Mở file .pptx trên máy tính');
     } else {
       curPreviewBadge.textContent = `Slide ${currentIdx}`;
       curPreviewImg.hidden = false;
@@ -676,7 +676,7 @@
         nextPreviewFrame.setAttribute('aria-busy', 'false');
         nextPreviewImg.hidden = true;
         nextPreviewEnd.hidden = false;
-        nextCueCaption.textContent = t('Slide cuối cùng');
+        nextCueCaption.textContent = t('Slide cuối');
       }
     }
 
@@ -712,12 +712,12 @@
         heading.className = 'notes-fallback-caption';
         if (!hasSlides) {
           heading.textContent =
-            t('Mở tệp trong PowerPoint hoặc kéo thả tệp .pptx trên máy tính để xem ghi chú');
+            t('Mở bài trong PowerPoint hoặc kéo thả file .pptx vào app trên máy tính để xem ghi chú');
         } else {
           heading.textContent =
             curSlide.bodyLines && curSlide.bodyLines.length > 0
-              ? t('Slide chưa có ghi chú — nội dung chính:')
-              : t('Slide không có ghi chú diễn giả');
+              ? t('Slide chưa có ghi chú — nội dung trên slide:')
+              : t('Slide này không có ghi chú');
         }
         notesContent.appendChild(heading);
 
@@ -739,22 +739,22 @@
 
     if (state.source === 'powerpoint-live') {
       pptSourceHint.textContent = state.slideShowActive
-        ? t('Đang trình chiếu: {deck}', { deck: state.deckName })
-        : t('Đang soạn thảo: {deck}', { deck: state.deckName });
+        ? t('Đang chiếu: {deck}', { deck: state.deckName })
+        : t('Đang chỉnh sửa: {deck}', { deck: state.deckName });
       btnToggleShow.disabled = false;
       btnToggleShow.textContent = state.slideShowActive
-        ? t('Tắt toàn màn hình')
-        : t('Bật toàn màn hình');
+        ? t('Thoát toàn màn hình')
+        : t('Chiếu toàn màn hình');
     } else if (state.source === 'pptx-file') {
-      pptSourceHint.textContent = t('Đã nạp tệp: {deck}', { deck: state.deckName });
+      pptSourceHint.textContent = t('Đã mở file: {deck}', { deck: state.deckName });
       btnToggleShow.disabled = !state.canLaunchPowerPoint;
       btnToggleShow.textContent = state.canLaunchPowerPoint
         ? t('Mở & trình chiếu')
-        : t('Chưa mở PowerPoint');
+        : t('PowerPoint chưa mở');
     } else {
       pptSourceHint.textContent = state.powerpointRunning
         ? t('PowerPoint đang mở (chưa có bài)')
-        : t('Chưa mở PowerPoint');
+        : t('PowerPoint chưa mở');
       btnToggleShow.disabled = true;
       btnToggleShow.textContent = t('Chưa mở bài');
     }
@@ -899,8 +899,8 @@
       pinDialogTitle.textContent = t('Nhập mã OTP');
       pinDialogDesc.textContent =
         navigator.maxTouchPoints > 0
-          ? t('Nhập mã OTP 6 số hiển thị trên máy tính để hoàn tất. Chạm vào màn hình để mở bàn phím')
-          : t('Nhập mã OTP 6 số hiển thị trên máy tính để hoàn tất');
+          ? t('Nhập 6 số OTP trên máy tính để kết nối. Chạm vào màn hình để mở bàn phím')
+          : t('Nhập 6 số OTP trên máy tính để kết nối');
       pinInput.hidden = false;
       btnSubmitPin.hidden = false;
       btnRequestOtpDisplay.hidden = false;
@@ -911,8 +911,8 @@
     } else {
       pinDialogTitle.textContent = t('Quét mã QR để kết nối');
       pinDialogDesc.textContent = info.networkMismatch
-        ? t('Thiết bị vừa đổi IP/mạng sau khi quét QR — tạo và quét lại mã QR mới trên máy tính')
-        : t('Mở camera quét mã QR trên máy tính, sau đó nhập mã OTP');
+        ? t('Mạng vừa thay đổi sau khi quét QR — hãy tạo mã QR mới trên máy tính và quét lại')
+        : t('Dùng camera quét mã QR trên máy tính, rồi nhập mã OTP');
       pinInput.hidden = true;
       btnSubmitPin.hidden = true;
       btnRequestOtpDisplay.hidden = true;
@@ -934,7 +934,7 @@
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        pinErrorText.textContent = err.error || t('Cần quét lại mã QR mới trên máy tính');
+        pinErrorText.textContent = err.error || t('Hãy quét mã QR mới trên máy tính');
         pinErrorText.hidden = false;
         if (err.qrRequired) {
           renderAuthGate({ qrScanned: false }, true);
@@ -961,7 +961,7 @@
       connectWebSocket();
     } catch {
       connDot.dataset.state = 'offline';
-      renderBanner(t('Đang kết nối lại tới máy tính…'), 'danger');
+      renderBanner(t('Đang kết nối lại…'), 'danger');
       reconnectTimer = window.setTimeout(() => {
         void checkSessionAndConnect();
       }, 2000);
@@ -977,7 +977,7 @@
     }
     let remaining = Math.max(1, Math.trunc(seconds));
     btnSubmitPin.disabled = true;
-    pinErrorText.textContent = t('Quá số lần thử — thử lại sau {seconds} giây', { seconds: remaining });
+    pinErrorText.textContent = t('Nhập sai quá nhiều — thử lại sau {seconds} giây', { seconds: remaining });
     pinErrorText.hidden = false;
     pinInput.setAttribute('aria-invalid', 'true');
 
@@ -992,7 +992,7 @@
         pinInput.focus();
         return;
       }
-      pinErrorText.textContent = t('Quá số lần thử — thử lại sau {seconds} giây', { seconds: remaining });
+      pinErrorText.textContent = t('Nhập sai quá nhiều — thử lại sau {seconds} giây', { seconds: remaining });
     }, 1000);
   }
 
@@ -1026,7 +1026,7 @@
           startOtpLockCountdown(err.retryAfterSeconds);
           return;
         }
-        pinErrorText.textContent = err.error || t('Mã OTP chưa đúng');
+        pinErrorText.textContent = err.error || t('Mã OTP không đúng');
         pinErrorText.hidden = false;
         pinInput.setAttribute('aria-invalid', 'true');
         if (err.qrRequired || err.otpExpired || err.pairLocked || err.otpRotated) {
@@ -1036,7 +1036,7 @@
         pinInput.select();
       }
     } catch {
-      pinErrorText.textContent = t('Không kết nối được tới máy tính');
+      pinErrorText.textContent = t('Không kết nối được với máy tính');
       pinErrorText.hidden = false;
     } finally {
       if (!otpLockTimer) {
@@ -1047,7 +1047,7 @@
 
   window.addEventListener('offline', () => {
     connDot.dataset.state = 'offline';
-    renderBanner(t('Điện thoại đã mất kết nối Wi-Fi / Hotspot'), 'danger');
+    renderBanner(t('Không có kết nối Wi-Fi hoặc Hotspot'), 'danger');
   });
 
   window.addEventListener('online', () => {
@@ -1125,17 +1125,17 @@
   function getDockTooltipText(kind) {
     const hasDeck = Boolean(presenterState && (presenterState.totalSlides || 0) > 0);
     if (kind === 'black') {
-      if (!hasDeck) return t('Che đen màn hình chiếu (khi có bài)');
+      if (!hasDeck) return t('Che đen màn hình (mở bài trước)');
       return presenterState.screenMode === 'black'
         ? t('Đang che đen — chạm để chiếu lại')
-        : t('Che đen màn hình máy chiếu');
+        : t('Che đen màn hình');
     }
     if (kind === 'show') {
-      if (!hasDeck) return t('Mở trình chiếu toàn màn hình (khi có bài)');
+      if (!hasDeck) return t('Chiếu toàn màn hình (mở bài trước)');
       return presenterState.source === 'powerpoint-live' &&
         presenterState.slideShowActive
         ? t('Thoát trình chiếu toàn màn hình')
-        : t('Mở trình chiếu toàn màn hình');
+        : t('Bật trình chiếu toàn màn hình');
     }
     return '';
   }
