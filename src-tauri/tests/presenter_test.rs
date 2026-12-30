@@ -1330,7 +1330,7 @@ async fn server_localizes_device_and_host_independently() {
     let cookie = scanned.headers()["set-cookie"].to_str().unwrap();
     let cookie = cookie.split(';').next().unwrap().to_string();
     for (accept, used_title, wrong_otp) in [
-        ("en-US", "QR code already used", "Wrong OTP (attempts left: 4)"),
+        ("en-US", "QR code already used", "Incorrect OTP (4 left)"),
         ("vi-VN", "Mã QR đã được quét kết nối", "Mã OTP chưa đúng (còn 3 lần thử)"),
     ] {
         let used = client
