@@ -146,6 +146,14 @@ enum WsOut {
     Close4001(String),
 }
 
+type SocketMap = Mutex<HashMap<u64, mpsc::UnboundedSender<WsOut>>>;
+
+async fn close_sockets(sockets: &SocketMap, reason: &str) {
+    for tx in sockets.lock().await.values() {
+        let _ = tx.send(WsOut::Close4001(reason.to_string()));
+    }
+}
+
 pub struct AppState {
     actual_port: u16,
     enable_powerpoint_polling: bool,
@@ -156,8 +164,8 @@ pub struct AppState {
     slide_visuals: Mutex<SlideVisualCache>,
     poll_in_flight: AtomicBool,
     next_ws_id: AtomicU64,
-    host_sockets: Mutex<HashMap<u64, mpsc::UnboundedSender<WsOut>>>,
-    device_sockets: Mutex<HashMap<u64, mpsc::UnboundedSender<WsOut>>>,
+    host_sockets: SocketMap,
+    device_sockets: SocketMap,
     clock_fn: Arc<dyn Fn() -> u64 + Send + Sync>,
     on_quit_requested: Option<Arc<dyn Fn() + Send + Sync>>,
     host_language: RwLock<Lang>,
@@ -237,10 +245,13 @@ impl AppState {
     }
 
     async fn disconnect_all_device_sockets(&self, reason: &str) {
-        let guard = self.device_sockets.lock().await;
-        for tx in guard.values() {
-            let _ = tx.send(WsOut::Close4001(reason.to_string()));
-        }
+        close_sockets(&self.device_sockets, reason).await;
+    }
+
+    /// Socket đã nâng cấp sống ngoài `axum::serve` nên tắt server không tự đóng chúng.
+    async fn disconnect_all_sockets(&self, reason: &str) {
+        close_sockets(&self.device_sockets, reason).await;
+        close_sockets(&self.host_sockets, reason).await;
     }
 
     async fn broadcast_state(&self, force: bool) {
@@ -1617,7 +1628,7 @@ impl RunningPresenterServer {
     pub async fn stop(mut self) {
         self.poll_handle.abort();
         self.state
-            .disconnect_all_device_sockets("Server stopped")
+            .disconnect_all_sockets("Server stopped")
             .await;
         if let Some(tx) = self.shutdown_tx.take() {
             let _ = tx.send(());

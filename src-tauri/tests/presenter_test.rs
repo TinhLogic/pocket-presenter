@@ -1301,3 +1301,39 @@ async fn server_localizes_device_and_host_independently() {
     server.stop().await;
     let _ = std::fs::remove_dir_all(cache_dir);
 }
+
+#[tokio::test]
+async fn server_stop_closes_host_socket_so_panel_can_reconnect() {
+    let cache_dir = std::env::temp_dir().join(format!("pp-rust-stop-{}", std::process::id()));
+    let server = start_presenter_server(ServerOptions {
+        port: 0,
+        enable_powerpoint_polling: false,
+        cache_dir: cache_dir.clone(),
+        ..ServerOptions::default()
+    })
+    .await
+    .expect("start server");
+
+    let (mut host_ws, _) = connect_async(format!("ws://127.0.0.1:{}/ws?role=host", server.port))
+        .await
+        .expect("connect host ws");
+    let _initial_state = timeout(Duration::from_secs(3), host_ws.next())
+        .await
+        .unwrap();
+
+    timeout(Duration::from_secs(3), server.stop())
+        .await
+        .expect("stop must not hang on an open host socket");
+
+    let closed = timeout(Duration::from_secs(3), async {
+        while let Some(Ok(msg)) = host_ws.next().await {
+            if matches!(msg, Message::Close(_)) {
+                break;
+            }
+        }
+    })
+    .await;
+    assert!(closed.is_ok(), "host socket still open after server stopped");
+
+    let _ = std::fs::remove_dir_all(cache_dir);
+}
