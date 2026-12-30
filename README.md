@@ -1,147 +1,162 @@
 <p align="center">
-  <img src="public/icon.svg" alt="Biểu tượng Pocket Presenter" width="128" height="128" />
+  <img src="public/icon.svg" alt="Biểu tượng Pocket Presenter" width="112" height="112" />
 </p>
 
 <h1 align="center">Pocket Presenter</h1>
 
 <p align="center">
+  Biến điện thoại hoặc iPad thành điều khiển slide kiêm màn hình nhắc bài cho PowerPoint.
+</p>
+
+<p align="center">
   <b>Tiếng Việt</b> | <a href="README.en.md">English</a>
 </p>
 
-Ứng dụng điều khiển slide và màn hình nhắc bài (Presenter View) không dây giữa điện thoại / **iPad** và **macOS / Windows** — viết **100% thuần Rust (`Tauri v2` + `Axum`)**, đóng gói gọn thành một ứng dụng Desktop + System Tray / Menu Bar duy nhất (`Pocket Presenter.app` trên macOS và bộ cài `-setup.exe` trên Windows), không cần mở Terminal hay cài Node.js khi sử dụng.
+<p align="center">
+  <img src="docs/images/control-panel-vi.png" alt="Bảng điều phối trên máy tính: mã QR để kết nối, tên tệp đang mở và nút trình chiếu" height="380" />
+  &nbsp;
+  <img src="docs/images/phone-vi.png" alt="Màn hình điện thoại: slide đang chiếu, slide kế tiếp, ghi chú cỡ chữ lớn và nút chuyển slide" height="380" />
+</p>
 
-Giao diện điều phối trên Desktop giữ tông tối chuyên dụng (**Liquid Glass** / **Vibrancy** trên macOS và giao diện tối đồng bộ trên Windows), trong khi giao diện trên thiết bị trình chiếu giữ nền đen chuyên dụng (**Đen tuyền OLED `#000000`** trên iPhone và **Tối dịu IPS `#111316`** trên Android / iPad) để không hất sáng lên mặt người thuyết trình trong khán phòng tối.
+## Pocket Presenter là gì?
 
----
+Khi thuyết trình, khán giả nhìn slide, còn bạn cần nhìn ghi chú của mình. Pocket Presenter đưa phần ghi chú đó lên điện thoại hoặc iPad, kèm nút chuyển slide và đồng hồ. Bạn có thể rời bàn máy tính, đi lại và nói chuyện với khán giả mà vẫn biết mình đang ở đâu trong bài.
 
-## Tính năng nổi bật
+Bạn chỉ cần cài app trên máy tính (macOS hoặc Windows). Điện thoại và iPad **không phải cài gì**: quét mã QR, nhập mã OTP là dùng được ngay trong trình duyệt.
 
-- **Ứng dụng Desktop độc lập (macOS Menu Bar & Windows System Tray)**: Nhấp đúp mở `Pocket Presenter` là tự khởi chạy máy chủ LAN (mặc định cổng `4321`, tự chọn cổng trống nếu bận) lẫn cửa sổ điều phối. Đóng cửa sổ chính chỉ ẩn xuống **Menu Bar** (macOS) hoặc **System Tray** (Windows) để không làm đứt kết nối khi đang thuyết trình; có thể mở lại bảng điều phối, tạo mã QR mới, tạm dừng/bật lại server hoặc thoát hẳn bất cứ lúc nào.
-- **Xác thực 2 lớp (QR dùng 1 lần + OTP 6 số)**:
-  - Mã QR tự khóa ngay sau lượt quét đầu tiên (`410 Gone` với mọi thiết bị quét lại).
-  - Sau khi quét QR hợp lệ, máy tính bật Modal hiển thị **OTP 6 số** (hiệu lực 5 phút, giới hạn 5 lần thử sai/IP khóa 60 giây, tối đa 10 lần sai tự xoay cặp QR + OTP mới).
-  - Đảm bảo **chỉ duy nhất 1 phiên thiết bị hoạt động** tại một thời điểm (hạn 12 giờ, cookie `HttpOnly; SameSite=Strict`, kiểm tra Origin WebSocket chống CSWSH).
-- **Đồng bộ hai chiều với Microsoft PowerPoint (macOS & Windows)**: Giao tiếp trực tiếp qua AppleEvents gốc (`osascript`) trên macOS và COM Automation (`PowerPoint.Application`) trên Windows nên vẫn chuyển slide mượt mà ngay cả khi cửa sổ PowerPoint không được focus (khi đang họp Zoom / Google Meet), đồng thời tự nhảy lời nhắc trên điện thoại/iPad nếu bạn bấm chuyển slide trực tiếp trên máy tính.
-- **Hỗ trợ nạp tệp `.pptx` độc lập**: Kéo thả trực tiếp tệp `.pptx` vào app để đọc tiêu đề, nội dung chính, ghi chú diễn giả và hình ảnh slide ngay cả khi chưa mở PowerPoint — hoặc bấm **Mở & trình chiếu toàn màn hình** từ app.
-- **Xem slide gần như bản gốc trên điện thoại / iPad**: App tự dựng slide từ tệp `.pptx` (nền, hình khối, ảnh, bảng, chữ, màu theo theme) thành SVG, không cần xuất ảnh từ PowerPoint. Chạm vào slide để phóng to toàn màn hình.
-  - Biểu đồ tạo bằng PowerPoint và SmartArt chỉ hiện khung có nhãn; không có hiệu ứng chuyển động; font không có trên thiết bị được thay bằng font hệ thống.
-  - Khi đồng bộ trực tiếp với PowerPoint, cần **lưu tệp** thì thiết bị mới thấy chỉnh sửa mới. Nếu không tìm thấy tệp trên máy hoặc không dựng được, app hiện bản xem trước dạng chữ.
-- **Chống tự tắt màn hình trên Safari iOS và Chrome Android**: Kết hợp `Screen Wake Lock API` và luồng video câm `1.5 KB` (`/keepawake.mp4`, hỗ trợ `206 Partial Content`) kích hoạt từ cú chạm đầu tiên qua mạng LAN HTTP.
-- **Giao diện tiếng Việt và tiếng Anh**: App trên máy tính theo ngôn ngữ hệ điều hành và có nút đổi ngay trong bảng điều phối. Điện thoại / iPad tự theo ngôn ngữ của trình duyệt trên thiết bị. Ngôn ngữ khác tiếng Việt sẽ hiện tiếng Anh.
-- **Danh sách các thiết bị di động, máy tính bảng đã được tối ưu cho việc thuyết trình**:
+App phù hợp khi bạn:
 
-| Thiết bị | Kích thước & Tấm nền | Viewport CSS | Chế độ tối ưu tự động |
-| :--- | :--- | :--- | :--- |
-| **Sony Xperia XZ2** | 5.7" IPS LCD (18:9, `1080×2160`) | `360 × 720 pt` (`@3x`) | Nền **Tối dịu IPS (`#111316`)**, chống lóa chữ, rung `Vibration API`, Fullscreen API gốc |
-| **iPhone 15** | 6.1" Super Retina XDR OLED (19.5:9, `1179×2556`) | `393 × 852 pt` (`@3x`) | Nền **Đen tuyền OLED (`#000000`)**, đệm Safe Area 4 cạnh tránh **Dynamic Island & Home Indicator**, rung **Taptic Engine** (iOS 18+) |
-| **iPhone 17 Pro** | 6.3" Super Retina XDR OLED 120Hz (19.5:9, `1206×2622`) | `402 × 874 pt` (`@3x`) | Nền **Đen tuyền OLED (`#000000`)**, bố cục rộng rãi theo chiều cao `874 pt`, Safe Area 4 cạnh dọc/ngang, rung **Taptic Engine** |
-| **iPad Gen 11 (A16)** | 11" Liquid Retina IPS LCD (`2360×1640`, 264 ppi) | `820 × 1180 pt` (dọc) / `1180 × 820 pt` (ngang, `@2x`) | Nhận diện iPadOS Safari (`Macintosh` + cảm ứng đa điểm), nền **Tối dịu IPS (`#111316`)**, bố cục 2 cột ngang cho bục giảng, cỡ chữ mặc định `24 px`, phím tắt bàn phím ngoài (`←`/`→`, `B`, `/`, `Cmd+K`), giữ sáng LAN Keep-Awake |
+- Đứng lớp, báo cáo, bảo vệ đồ án hoặc nói chuyện trước hội trường
+- Họp qua Zoom, Google Meet và muốn xem ghi chú mà không để lộ trên màn hình chia sẻ
+- Cần một chiếc điều khiển slide nhưng không muốn mua thêm thiết bị
 
----
+## App giúp bạn những gì?
+
+- **Đọc ghi chú thoải mái.** Chữ lớn, chỉnh được cỡ, giữ nguyên chữ đậm và danh sách bạn đã soạn trong PowerPoint.
+- **Biết trước slide kế tiếp.** Slide đang chiếu và slide sắp tới luôn nằm cạnh nhau. Chạm vào để phóng to, vuốt để chuyển.
+- **Chuyển slide từ bất cứ đâu trong phòng.** Bấm trên điện thoại hay trên máy tính đều được, hai bên luôn khớp nhau, kể cả khi PowerPoint đang nằm sau cửa sổ khác.
+- **Làm chủ thời gian.** Đồng hồ chuyển vàng khi còn 20% thời lượng và chuyển đỏ khi quá giờ. Điện thoại Android còn rung để bạn không cần nhìn màn hình.
+- **Kéo sự chú ý về phía bạn.** Một nút để che đen màn hình chiếu, bấm lần nữa để chiếu tiếp.
+- **Tìm nhanh một slide.** Khi có người hỏi lại phần trước, tìm theo số trang, tiêu đề hoặc nội dung ghi chú rồi nhảy thẳng tới đó.
+- **Dịu mắt trong phòng tối.** Nền tối không hắt sáng lên mặt, và màn hình được giữ sáng trong lúc bạn nói.
+
+Giao diện có tiếng Việt và tiếng Anh.
 
 ## Yêu cầu hệ thống
 
-- **Hệ điều hành**:
-  - **macOS 12.0 trở lên** (tự dùng hiệu ứng Liquid Glass trên macOS 26+ và fallback sang kính mờ `hudWindow` trên macOS 12–15).
-  - **Windows 10 / 11 (x64)** với Microsoft Edge WebView2 (có sẵn trên Windows 11 và tự động cài cùng bộ cài NSIS nếu thiếu).
-- **Trình chiếu trực tiếp**: **Microsoft PowerPoint** (tùy chọn — nếu chưa mở PowerPoint, bạn có thể kéo thả tệp `.pptx` trực tiếp vào app).
-- **Quyền hệ thống (lần dùng đầu tiên)**:
-  - **macOS**: Quyền **Local Network** (quét QR qua mạng nội bộ) và **Automation (`Microsoft PowerPoint`)**.
-  - **Windows**: Cho phép **Windows Defender Firewall** mở kết nối Private/Public cho `Pocket Presenter` khi được hỏi ở lần chạy đầu; bộ cài `.exe` chưa ký số có thể hiện **Windows SmartScreen** -> bấm *More info -> Run anyway*.
-- **Nếu tự build từ mã nguồn**: Cần cài sẵn **Rust / Cargo** và **Tauri CLI v2** (`cargo tauri`). Để cross-compile bộ cài Windows `.exe` ngay từ macOS cần thêm `brew install llvm nsis`, `rustup target add x86_64-pc-windows-msvc` và `cargo install --locked cargo-xwin`.
+| | Cần có |
+| :--- | :--- |
+| **Máy tính** | macOS 12 trở lên, hoặc Windows 10 / 11 (x64) |
+| **Điện thoại / iPad** | Trình duyệt có sẵn: Safari trên iPhone, iPad hoặc Chrome trên Android |
+| **Kết nối** | Hai thiết bị dùng chung Wi-Fi, hotspot hoặc cáp USB. Không cần Internet |
+| **PowerPoint** | Cần để trình chiếu. Nếu chưa có, bạn vẫn kéo thả tệp `.pptx` vào app để xem slide và ghi chú trên điện thoại |
 
----
+## Cài đặt
 
-## Hướng dẫn cài đặt
-
-### Cách 1: Cài đặt từ bộ cài dựng sẵn (`.app` / `.dmg` / `-setup.exe`)
-
-**Trên macOS:**
-1. Lấy tệp cài đặt trong thư mục `output/` (`Pocket Presenter.app` hoặc tệp `.dmg`).
-2. Kéo **`Pocket Presenter.app`** vào thư mục **`Applications`** (`/Applications`).
-3. Mở ứng dụng từ Launchpad / Applications / Spotlight.
-   > **Lưu ý macOS Gatekeeper**: Nếu ứng dụng chưa được ký bằng chứng chỉ Apple Developer ID và macOS hiện cảnh báo không xác minh nhà phát triển ở lần mở đầu tiên, bấm chuột phải vào `Pocket Presenter.app` -> chọn **Open** (hoặc vào **System Settings -> Privacy & Security -> Open Anyway**).
-
-**Trên Windows 10 / 11 (x64):**
-1. Chạy tệp cài đặt `Pocket Presenter_0.1.0_x64-setup.exe` trong thư mục `output/`.
-2. Nếu Windows SmartScreen hiện cảnh báo ứng dụng chưa ký số, chọn **More info -> Run anyway** để tiếp tục cài đặt.
-3. Khi mở ứng dụng lần đầu và Windows Defender Firewall hỏi quyền mạng, tích chọn cho phép kết nối để điện thoại / iPad truy cập được vào máy tính qua Wi-Fi hoặc Hotspot.
-
-### Cách 2: Build và cài đặt từ mã nguồn
+Hiện dự án chưa phát hành bộ cài sẵn, nên bạn cần tự build trên máy Mac. Việc này cần [Rust](https://www.rust-lang.org/tools/install) và Tauri CLI:
 
 ```bash
-# 1. Tải mã nguồn
-git clone <url-repo>
+cargo install tauri-cli --version "^2" --locked
+```
+
+**macOS** — tải mã nguồn, build và cài vào thư mục Applications:
+
+```bash
+git clone https://github.com/TinhLogic/pocket-presenter.git
 cd pocket-presenter
-
-# 2. Chạy kiểm thử tự động
-make test
-
-# 3. Đóng gói Pocket Presenter.app ra ./output/ và cài thẳng vào /Applications
 make install
 ```
 
-Các lệnh hỗ trợ khác trong `Makefile`:
+**Windows** — tạo bộ cài từ máy Mac, rồi chép tệp `-setup.exe` trong thư mục `output/` sang máy Windows để chạy:
 
 ```bash
-make build   # Chỉ đóng gói Pocket Presenter.app vào ./output/
-make dmg     # Đóng gói cả Pocket Presenter.app và bộ cài .dmg vào ./output/
-make exe     # Cross-compile bộ cài Windows NSIS (*-setup.exe) từ macOS vào ./output/
-make dev     # Chạy ở chế độ phát triển (cargo tauri dev)
-make clean   # Xóa thư mục output/ và cache build trong src-tauri/target/
+brew install llvm nsis
+rustup target add x86_64-pc-windows-msvc
+cargo install --locked cargo-xwin
+make exe
 ```
 
----
+### Lần mở đầu tiên
 
-## Hướng dẫn sử dụng
+App chưa được ký số nên hệ điều hành có thể hỏi lại. Hãy cho phép các quyền dưới đây để app hoạt động:
 
-### Bước 1: Mở ứng dụng và chuẩn bị bài thuyết trình trên máy tính
+- **macOS:** cho phép truy cập **Local Network** để điện thoại kết nối được, và quyền điều khiển **Microsoft PowerPoint** để chuyển slide. Nếu macOS không cho mở app, vào **System Settings → Privacy & Security → Open Anyway**.
+- **Windows:** nếu SmartScreen cảnh báo, chọn **More info → Run anyway**. Khi Windows Defender Firewall hỏi, hãy cho phép kết nối mạng.
 
-1. Mở **`Pocket Presenter`** trên macOS (`Pocket Presenter.app`) hoặc Windows (cửa sổ điều phối tự bật lên, đồng thời biểu tượng xuất hiện trên **Menu Bar** / **System Tray**).
-2. Chọn một trong hai nguồn bài thuyết trình:
-   - **Đồng bộ trực tiếp**: Mở sẵn tệp bài giảng trong **Microsoft PowerPoint** — app tự động phát hiện và đồng bộ 2 chiều (qua AppleEvents trên macOS hoặc COM Automation trên Windows).
-   - **Nạp tệp độc lập**: Kéo thả tệp `.pptx` vào khung Dropzone trên bảng điều phối (hoặc bấm để chọn tệp), sau đó bấm **Mở & trình chiếu toàn màn hình** hoặc **Trình chiếu trong cửa sổ** khi sẵn sàng.
+## Bắt đầu sử dụng
 
-3. Muốn đổi ngôn ngữ app trên máy tính, bấm **Tiếng Việt** / **English** ở góc phải bảng điều phối. Lựa chọn được nhớ cho lần mở sau và không ảnh hưởng tới điện thoại / iPad.
-4. Bấm nút **ⓘ** cạnh phần chọn ngôn ngữ để xem phiên bản app, mở mã nguồn hoặc báo lỗi trên GitHub.
+### 1. Mở bài thuyết trình
 
-### Bước 2: Kết nối điện thoại / iPad qua QR + OTP 6 số
+Mở Pocket Presenter, rồi mở bài của bạn trong PowerPoint. App tự nhận ra bài đang mở. Bạn cũng có thể kéo thả một tệp `.pptx` vào cửa sổ app.
 
-1. Tại mục **Mạng kết nối** trên app máy tính, chọn đúng mạng mà thiết bị đang dùng chung (như **Wi-Fi / LAN chính**, **Hotspot / USB macOS**, **Hotspot Windows**, hoặc **Hotspot USB (iPhone / iPad)**).
-2. Dùng camera mặc định trên iPhone, iPad Gen 11 hoặc Android quét **mã QR** trên màn hình máy tính rồi mở liên kết.
-3. Ngay khi quét xong, màn hình máy tính sẽ bật hộp thoại hiển thị **mã OTP 6 số** (hiệu lực 5 phút). Nhập 6 số này trên điện thoại / iPad và bấm **Kết nối**.
-   - Nếu bàn phím chưa bật, chạm một lần vào màn hình (iOS và Android chặn trang web tự mở bàn phím).
-   - Nếu lỡ đóng hộp thoại OTP, bấm **Hiện lại OTP trên máy tính** ngay trên màn hình thiết bị hoặc nút **Hiện mã OTP** trên app máy tính.
-   - Để ngắt thiết bị hiện tại và ghép nối lại máy khác, bấm **Ngắt phiên hiện tại** / **Tạo mã QR mới** (hoặc chọn **Tạo mã QR mới** từ icon trên **Menu Bar** / **System Tray**).
+Muốn thử nhanh, hãy dùng tệp mẫu trong thư mục [`samples/`](samples).
 
-### Bước 3: Điều khiển trên điện thoại / iPad khi thuyết trình
+### 2. Kết nối điện thoại hoặc iPad
 
-- **Thanh công cụ phía trên**:
-  - **Nút số trang (`01 / 01`)**: Mở danh sách toàn bộ slide kèm thanh tìm kiếm nhanh theo số trang, tiêu đề hoặc ghi chú (hỗ trợ phím tắt `/` hoặc `Cmd+K` / `Ctrl+K`).
-  - **Đồng hồ (`00:00`)**: Bấm để bắt đầu / tạm dừng / đặt lại thời gian nói và chọn thời lượng mục tiêu (`5`–`60 phút`). Đồng hồ chuyển vàng khi còn `20%` thời lượng và chuyển đỏ khi quá giờ, kèm nhịp rung ở mỗi mốc trên máy Android (Safari trên iPhone / iPad không hỗ trợ rung hẹn giờ).
-  - **Ẩn / hiện ảnh xem trước**: Thu gọn dải ảnh slide hiện tại & slide kế tiếp để dành tối đa diện tích cho lời nhắc diễn giả.
-  - **Tùy chỉnh**: Chỉnh cỡ chữ lời nhắc (`16–36 px`), chuyển tông màu màn hình (**Tối dịu (IPS)** / **Đen tuyền (OLED)** / **Sáng (Phòng họp)**), bật giữ màn hình sáng thủ công và bật/tắt trình chiếu PowerPoint.
-- **Phóng to slide**: Chạm vào ảnh slide để xem toàn màn hình. Cầm dọc hiện slide đang chiếu và slide kế tiếp; xoay ngang dành gần trọn màn hình cho slide đang chiếu. Vẫn chuyển slide được khi đang phóng to bằng nút hoặc vuốt trái / phải, bấm **✕** (hoặc `Esc`) để quay lại ghi chú.
-- **Cụm nút thao tác 1 tay phía dưới (Thumb Bar)**:
-  - **Trước / Tiếp theo**: Lùi hoặc sang slide kế tiếp (có phản hồi rung xúc giác nhẹ và đồng bộ tức thì qua WebSocket).
-  - **Màn hình đen** & **Toàn màn hình trình chiếu** (2 nút ở giữa): Bấm nhanh để che đen máy chiếu hoặc bật/thoát Slide Show; nhấn giữ để xem chú thích chức năng.
+1. Trên máy tính, chọn mạng mà hai thiết bị đang dùng chung ở mục **Mạng kết nối**.
+2. Mở camera trên điện thoại, quét mã QR và mở liên kết.
+3. Nhập mã OTP 6 số vừa hiện trên máy tính, rồi bấm **Kết nối**.
 
-### Khi đi thuyết trình thực tế (Wi-Fi hội trường bật Client Isolation)
+Lỡ đóng mã OTP thì bấm **Hiện mã OTP** trên máy tính. Muốn đổi sang thiết bị khác thì bấm **Ngắt phiên hiện tại**.
 
-Nhiều mạng Wi-Fi công cộng/hội trường chặn các thiết bị trong cùng mạng nhìn thấy nhau:
+### 3. Thuyết trình
 
-- **Kết nối không dây (iPhone, iPad & Android)**: Bật **Điểm truy cập cá nhân (Personal Hotspot)** trên điện thoại (hoặc iPad bản Cellular), hoặc bật **Mobile Hotspot** trên Windows, cho các thiết bị dùng chung mạng đó, chọn mạng tương ứng (**Wi-Fi / LAN chính** hoặc **Hotspot Windows**) trong mục **Mạng kết nối** rồi quét mã QR.
-- **Kết nối có dây qua USB-C với iPad Gen 11**:
-  - **iPad Gen 11 bản Wi-Fi + Cellular**: Cắm cáp USB-C vào MacBook, bật **Điểm truy cập cá nhân** trên iPad rồi chọn **Hotspot USB (iPhone / iPad)** trên app Mac và quét mã QR.
-  - **iPad Gen 11 bản Wi-Fi**: Cắm cáp USB-C vào MacBook, vào **System Settings -> General -> Sharing -> Internet Sharing**, chọn chia sẻ tới **iPad USB** và bật Internet Sharing, sau đó chọn **Hotspot / USB macOS** trên app Mac và quét mã QR.
+| Bạn muốn | Hãy làm |
+| :--- | :--- |
+| Chuyển slide | Bấm **Trước** / **Tiếp theo** |
+| Bật hoặc thoát trình chiếu, che đen màn hình | Dùng hai nút ở giữa thanh dưới. Nhấn giữ để xem tên từng nút |
+| Phóng to slide | Chạm vào ảnh slide. Vuốt trái / phải để chuyển, bấm **✕** để quay lại |
+| Tìm một slide | Bấm vào số trang, ví dụ `02 / 04` |
+| Đặt giờ nói | Bấm vào đồng hồ, chọn thời lượng từ 5 đến 60 phút |
+| Đổi cỡ chữ, màu nền | Bấm nút tùy chỉnh ở góc trên bên phải |
 
----
+Nếu dùng bàn phím rời với iPad: `←` / `→` để chuyển slide, `B` để che đen, `/` để tìm slide.
 
-## Cấu trúc dự án
+Khi bạn đóng cửa sổ trên máy tính, app vẫn chạy ở Menu Bar (macOS) hoặc System Tray (Windows) để không ngắt kết nối giữa chừng. Muốn tắt hẳn, bấm vào biểu tượng đó và chọn **Tắt hẳn & Thoát**.
+
+## Khi Wi-Fi hội trường không kết nối được
+
+Nhiều mạng công cộng chặn các thiết bị nhìn thấy nhau. Bạn nên thử trước giờ nói, và chuẩn bị một trong các cách sau:
+
+- **Dùng hotspot:** bật Điểm truy cập cá nhân trên điện thoại, hoặc Mobile Hotspot trên Windows, rồi cho hai thiết bị vào chung mạng đó.
+- **Cắm cáp iPad bản Cellular vào máy Mac:** bật Điểm truy cập cá nhân trên iPad, rồi chọn **Hotspot USB (iPhone / iPad)** trong app.
+- **Cắm cáp iPad bản Wi-Fi vào máy Mac:** vào **System Settings → General → Sharing → Internet Sharing**, chia sẻ tới **iPad USB**, rồi chọn **Hotspot / USB macOS** trong app.
+
+Sau khi đổi mạng, hãy tạo và quét lại mã QR mới.
+
+## Riêng tư và bảo mật
+
+- Bài thuyết trình chỉ truyền giữa máy tính và thiết bị của bạn trong mạng nội bộ. App không cần tài khoản và không tải tệp lên Internet.
+- Mỗi mã QR chỉ quét được một lần và phải kèm mã OTP. Mỗi lúc chỉ một thiết bị được điều khiển.
+- Kết nối trong mạng nội bộ dùng HTTP, **chưa được mã hóa**. Nếu nội dung nhạy cảm, hãy dùng hotspot riêng thay vì Wi-Fi công cộng.
+
+## Một vài giới hạn
+
+- Slide trên điện thoại gần giống bản gốc, nhưng không có hiệu ứng chuyển động. Biểu đồ và SmartArt chỉ hiện khung có nhãn. Màn hình chiếu không bị ảnh hưởng.
+- Sau khi sửa bài trong PowerPoint, hãy lưu tệp để điện thoại thấy nội dung mới.
+- Bài chưa lưu hoặc mở từ OneDrive có thể chỉ hiện chữ, không có hình slide và định dạng ghi chú.
+- iPhone và iPad không hỗ trợ rung nhắc giờ.
+
+## Dành cho nhà phát triển
+
+Pocket Presenter được viết bằng Rust với [Tauri v2](https://tauri.app) và [Axum](https://github.com/tokio-rs/axum). Giao diện là HTML, CSS và JavaScript thuần, nhúng thẳng vào app nên không cần Node.js. App giao tiếp với PowerPoint qua AppleEvents trên macOS và COM Automation trên Windows, rồi đồng bộ với điện thoại qua WebSocket.
+
+```bash
+make dev     # Chạy ở chế độ phát triển
+make test    # Chạy kiểm thử tự động
+make build   # Đóng gói Pocket Presenter.app vào output/
+make dmg     # Đóng gói thêm bộ cài .dmg
+make exe     # Tạo bộ cài Windows từ macOS
+make clean   # Xóa output/ và cache build
+```
+
+<details>
+<summary>Cấu trúc dự án</summary>
 
 ```text
 pocket-presenter/
 ├── Makefile                        # Đóng gói .app/.dmg/.exe (cargo-xwin), cài macOS, dev & test
+├── docs/images/                    # Ảnh minh họa cho README
 ├── output/                         # Chứa Pocket Presenter.app, .dmg và *-setup.exe sau khi build
 ├── public/                         # Giao diện web tĩnh (nhúng vào binary Rust qua include_bytes!)
 │   ├── host.html / host.js         # Bảng điều phối Desktop (Liquid Glass macOS & dark UI Windows)
@@ -167,6 +182,7 @@ pocket-presenter/
     │   ├── server.rs               # Máy chủ HTTP/WebSocket Axum & phục vụ tài nguyên tĩnh
     │   ├── auth.rs                 # Xác thực 2 lớp QR dùng 1 lần + OTP 6 số (gắn IP & TTL)
     │   ├── powerpoint_bridge.rs    # Cầu nối 2 chiều với PowerPoint (AppleEvents macOS & COM Windows)
+    │   ├── powershell_worker.rs    # Tiến trình PowerShell dùng chung để gọi PowerPoint (Windows)
     │   ├── pptx_parser.rs          # Giải nén và trích xuất slide + speaker notes từ .pptx
     │   ├── slide_render.rs         # Dựng slide .pptx thành SVG gần với bản gốc
     │   ├── slide_svg.rs            # Bản xem trước dạng chữ, dùng khi không dựng được slide
@@ -177,8 +193,8 @@ pocket-presenter/
         └── presenter_test.rs       # Bộ test tích hợp (2FA IP/TTL, WS, Range 206, parser, dựng slide, UI)
 ```
 
----
+</details>
 
 ## Đóng góp
 
-Xem [CONTRIBUTING.md](CONTRIBUTING.md) để biết cách báo lỗi, chạy dự án trên máy và gửi pull request.
+Mọi góp ý đều được chào đón. Bạn có thể [báo lỗi hoặc đề xuất tính năng](https://github.com/TinhLogic/pocket-presenter/issues), hoặc xem [CONTRIBUTING.md](CONTRIBUTING.md) để bắt đầu gửi pull request.

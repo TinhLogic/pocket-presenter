@@ -1,148 +1,164 @@
 <p align="center">
-  <img src="public/icon.svg" alt="Pocket Presenter icon" width="128" height="128" />
+  <img src="public/icon.svg" alt="Pocket Presenter icon" width="112" height="112" />
 </p>
 
 <h1 align="center">Pocket Presenter</h1>
 
 <p align="center">
+  Turn your phone or iPad into a slide remote and speaker notes screen for PowerPoint.
+</p>
+
+<p align="center">
   <a href="README.md">Tiếng Việt</a> | <b>English</b>
+</p>
+
+<p align="center">
+  <img src="docs/images/control-panel-en.png" alt="Control panel on the computer: QR code to connect, the open file and the present buttons" height="380" />
+  &nbsp;
+  <img src="docs/images/phone-en.png" alt="Phone screen: current slide, next slide, large speaker notes and slide buttons" height="380" />
 </p>
 
 > This page was automatically translated from Vietnamese by AI. If anything is unclear or differs, the [Vietnamese version](README.md) takes precedence.
 
-A wireless slide remote and Presenter View that connects your phone or **iPad** to **macOS / Windows**. It is written **entirely in Rust (`Tauri v2` + `Axum`)** and ships as a single desktop + system tray / menu bar app (`Pocket Presenter.app` on macOS, a `-setup.exe` installer on Windows). You don't need a terminal or Node.js to use it.
+## What is Pocket Presenter?
 
-The desktop control panel uses a dark interface (**Liquid Glass** / **Vibrancy** on macOS, a matching dark UI on Windows). The phone and tablet interface keeps a black or near-black background (**OLED black `#000000`** on iPhone, **soft IPS dark `#111316`** on Android / iPad), so the screen doesn't light up the presenter's face in a dark room.
+When you present, your audience watches the slides while you need to see your notes. Pocket Presenter puts those notes on your phone or iPad, along with slide buttons and a timer. You can step away from the computer, move around and talk to people, and still know where you are in your talk.
 
----
+You only install the app on your computer (macOS or Windows). Your phone or iPad **needs no app**: scan the QR code, enter the OTP and it runs in the browser.
 
-## Highlights
+It's a good fit if you:
 
-- **Standalone desktop app (macOS menu bar & Windows system tray)**: Double-click `Pocket Presenter` to start both the LAN server (port `4321` by default, or a free port if that one is busy) and the control window. Closing the window only hides it to the **menu bar** (macOS) or **system tray** (Windows), so your connection survives mid-talk. From there you can reopen the control panel, create a new QR code, pause or resume the server, or quit.
-- **Two-step pairing (single-use QR + 6-digit OTP)**:
-  - The QR code locks after the first scan (`410 Gone` for any other device that scans it).
-  - After a valid scan, the computer shows a **6-digit OTP**. It is valid for 5 minutes. Five wrong attempts lock that IP for 60 seconds, and 10 wrong attempts in total replace the QR + OTP pair.
-  - **Only one device session is active** at a time (12-hour lifetime, `HttpOnly; SameSite=Strict` cookie, WebSocket Origin check against CSWSH).
-- **Two-way sync with Microsoft PowerPoint (macOS & Windows)**: Uses native AppleEvents (`osascript`) on macOS and COM Automation (`PowerPoint.Application`) on Windows. Slides change even when PowerPoint isn't focused, such as during a Zoom / Google Meet call, and the notes on your device follow when you change slides on the computer.
-- **Works with standalone `.pptx` files**: Drag a `.pptx` file into the app to read its titles, main content, speaker notes and slide visuals without opening PowerPoint, or press **Open & present full screen**.
-- **Near-original slides on your phone / iPad**: The app renders slides from the `.pptx` file (backgrounds, shapes, pictures, tables, text, theme colors) to SVG, with no image export from PowerPoint. Tap a slide to enlarge it to full screen.
-  - Native PowerPoint charts and SmartArt appear only as labeled boxes. Animations aren't shown, and fonts missing from the device are replaced with system fonts.
-  - When syncing live with PowerPoint, **save the file** for new edits to appear on the device. If the file can't be found on the computer or can't be rendered, the app shows a text-only preview.
-- **Keeps the screen awake on iOS Safari and Android Chrome**: Combines the `Screen Wake Lock API` with a silent `1.5 KB` video (`/keepawake.mp4`, with `206 Partial Content` support) that starts on your first tap over LAN HTTP.
-- **English and Vietnamese interface**: The desktop app follows your operating system's language and has a switch in the control panel. Phones and iPads follow their own browser language. Any language other than Vietnamese shows English.
-- **Phones and tablets optimized for presenting**:
+- Teach, give reports, defend a thesis or speak to a large room
+- Meet over Zoom or Google Meet and want your notes off the shared screen
+- Need a slide remote but don't want to buy another gadget
 
-| Device | Size & panel | CSS viewport | Automatic adjustments |
-| :--- | :--- | :--- | :--- |
-| **Sony Xperia XZ2** | 5.7" IPS LCD (18:9, `1080×2160`) | `360 × 720 pt` (`@3x`) | **Soft IPS dark (`#111316`)** background, reduced text glare, `Vibration API` haptics, native Fullscreen API |
-| **iPhone 15** | 6.1" Super Retina XDR OLED (19.5:9, `1179×2556`) | `393 × 852 pt` (`@3x`) | **OLED black (`#000000`)** background, safe-area padding on all four sides for the **Dynamic Island & Home Indicator**, **Taptic Engine** haptics (iOS 18+) |
-| **iPhone 17 Pro** | 6.3" Super Retina XDR OLED 120Hz (19.5:9, `1206×2622`) | `402 × 874 pt` (`@3x`) | **OLED black (`#000000`)** background, roomier layout for the `874 pt` height, safe-area padding in portrait and landscape, **Taptic Engine** haptics |
-| **iPad Gen 11 (A16)** | 11" Liquid Retina IPS LCD (`2360×1640`, 264 ppi) | `820 × 1180 pt` (portrait) / `1180 × 820 pt` (landscape, `@2x`) | Detects iPadOS Safari (`Macintosh` + multi-touch), **soft IPS dark (`#111316`)** background, two-column landscape layout for the podium, `24 px` default notes size, hardware keyboard shortcuts (`←`/`→`, `B`, `/`, `Cmd+K`), LAN keep-awake |
+## What it does for you
 
----
+- **Comfortable notes.** Large, adjustable text that keeps the bold words and lists you wrote in PowerPoint.
+- **See what's coming.** The current and next slides sit side by side. Tap to enlarge, swipe to move on.
+- **Change slides from anywhere in the room.** Use your phone or the computer. They stay in step, even when PowerPoint is behind another window.
+- **Stay on time.** The timer turns yellow with 20% of your time left and red when you run over. Android phones also vibrate, so you don't have to look down.
+- **Bring attention back to you.** One button blacks out the projector. Press it again to carry on.
+- **Find a slide fast.** When someone asks about an earlier point, search by number, title or notes and jump straight there.
+- **Easy on the eyes in dark rooms.** The dark background doesn't light up your face, and the screen stays on while you speak.
+
+The interface is available in English and Vietnamese.
 
 ## Requirements
 
-- **Operating system**:
-  - **macOS 12.0 or later** (uses Liquid Glass on macOS 26+ and falls back to `hudWindow` blur on macOS 12–15).
-  - **Windows 10 / 11 (x64)** with Microsoft Edge WebView2 (included with Windows 11; the NSIS installer adds it if missing).
-- **Live presenting**: **Microsoft PowerPoint** (optional; without it, you can drag a `.pptx` file straight into the app).
-- **System permissions (first launch)**:
-  - **macOS**: **Local Network** (so devices on your network can connect) and **Automation (`Microsoft PowerPoint`)**.
-  - **Windows**: Allow `Pocket Presenter` on Private/Public networks when **Windows Defender Firewall** asks. The `.exe` installer isn't code-signed, so **Windows SmartScreen** may appear; choose *More info -> Run anyway*.
-- **Building from source**: Requires **Rust / Cargo** and **Tauri CLI v2** (`cargo tauri`). To cross-compile the Windows `.exe` installer from macOS, you also need `brew install llvm nsis`, `rustup target add x86_64-pc-windows-msvc` and `cargo install --locked cargo-xwin`.
-
----
+| | What you need |
+| :--- | :--- |
+| **Computer** | macOS 12 or later, or Windows 10 / 11 (x64) |
+| **Phone / iPad** | The built-in browser: Safari on iPhone and iPad, or Chrome on Android |
+| **Connection** | Both devices on the same Wi-Fi, hotspot or USB cable. No internet needed |
+| **PowerPoint** | Needed to present. Without it, you can still drop a `.pptx` file into the app to view its slides and notes on your phone |
 
 ## Installation
 
-### Option 1: Prebuilt app (`.app` / `.dmg` / `-setup.exe`)
-
-**On macOS:**
-1. Get the app from the `output/` folder (`Pocket Presenter.app` or the `.dmg` file).
-2. Drag **`Pocket Presenter.app`** into **`Applications`** (`/Applications`).
-3. Open it from Launchpad, Applications or Spotlight.
-   > **macOS Gatekeeper**: If the app isn't signed with an Apple Developer ID and macOS says it can't verify the developer on first launch, right-click `Pocket Presenter.app` and choose **Open** (or go to **System Settings -> Privacy & Security -> Open Anyway**).
-
-**On Windows 10 / 11 (x64):**
-1. Run `Pocket Presenter_0.1.0_x64-setup.exe` from the `output/` folder.
-2. If Windows SmartScreen warns that the app isn't signed, choose **More info -> Run anyway**.
-3. When Windows Defender Firewall asks for network access on first launch, allow it so your phone / iPad can reach the computer over Wi-Fi or a hotspot.
-
-### Option 2: Build and install from source
+There is no prebuilt installer yet, so you need to build the app on a Mac. This requires [Rust](https://www.rust-lang.org/tools/install) and the Tauri CLI:
 
 ```bash
-# 1. Get the source
+cargo install tauri-cli --version "^2" --locked
+```
+
+**macOS**: get the source, build it and install it to Applications:
+
+```bash
 git clone https://github.com/TinhLogic/pocket-presenter.git
 cd pocket-presenter
-
-# 2. Run the automated tests
-make test
-
-# 3. Build Pocket Presenter.app into ./output/ and install it to /Applications
 make install
 ```
 
-Other `Makefile` commands:
+**Windows**: create the installer on a Mac, then copy the `-setup.exe` file from `output/` to your Windows computer and run it:
 
 ```bash
-make build   # Build Pocket Presenter.app into ./output/ only
-make dmg     # Build both Pocket Presenter.app and the .dmg installer into ./output/
-make exe     # Cross-compile the Windows NSIS installer (*-setup.exe) from macOS into ./output/
-make dev     # Run in development mode (cargo tauri dev)
-make clean   # Remove output/ and the build cache in src-tauri/target/
+brew install llvm nsis
+rustup target add x86_64-pc-windows-msvc
+cargo install --locked cargo-xwin
+make exe
 ```
 
----
+### First launch
 
-## How to use
+The app isn't code-signed, so your system may ask for confirmation. Allow the following so it can work:
 
-### Step 1: Open the app and prepare your presentation
+- **macOS:** allow **Local Network** access so your phone can connect, and control of **Microsoft PowerPoint** so the app can change slides. If macOS won't open the app, go to **System Settings → Privacy & Security → Open Anyway**.
+- **Windows:** if SmartScreen shows a warning, choose **More info → Run anyway**. When Windows Defender Firewall asks, allow network access.
 
-1. Open **`Pocket Presenter`** on macOS or Windows. The control window opens and an icon appears in the **menu bar** / **system tray**.
-2. Choose where your presentation comes from:
-   - **Live sync**: Open your deck in **Microsoft PowerPoint**. The app detects it and syncs both ways (AppleEvents on macOS, COM Automation on Windows).
-   - **Standalone file**: Drag a `.pptx` file onto the drop zone in the control panel (or click to pick one). When you're ready, press **Open & present full screen** or **Present in a window**.
-3. To change the desktop app's language, press **Tiếng Việt** / **English** at the top right of the control panel. Your choice is remembered and doesn't affect your phone / iPad.
-4. Press **ⓘ** next to the language buttons to see the app version, open the source code or report a problem on GitHub.
+## Getting started
 
-### Step 2: Connect your phone / iPad with the QR code and OTP
+### 1. Open your presentation
 
-1. Under **Network** in the desktop app, choose the network your device shares with the computer: **Main Wi-Fi / LAN**, **Hotspot / USB macOS**, **Hotspot Windows** or **Hotspot USB (iPhone / iPad)**.
-2. Scan the **QR code** on the computer with the built-in camera on your iPhone, iPad Gen 11 or Android device, then open the link.
-3. Right after the scan, the computer shows a **6-digit OTP** (valid for 5 minutes). Enter it on your device and press **Connect**.
-   - If the keyboard doesn't appear, tap the screen once (iOS and Android don't let web pages open the keyboard on their own).
-   - If you closed the OTP dialog, press **Show OTP on the computer again** on your device, or **Show OTP** in the desktop app.
-   - To disconnect the current device and pair another one, press **End current session** / **Create new QR code**. The latter is also in the **menu bar** / **system tray** menu.
+Open Pocket Presenter, then open your deck in PowerPoint. The app detects it on its own. You can also drag a `.pptx` file into the app window.
 
-### Step 3: Control your slides from the phone / iPad
+For a quick try, use the sample file in [`samples/`](samples).
 
-- **Top toolbar**:
-  - **Slide number (`01 / 01`)**: Opens the full slide list, with quick search by number, title or notes (shortcuts: `/`, or `Cmd+K` / `Ctrl+K`).
-  - **Timer (`00:00`)**: Start, pause or reset your speaking time and choose a target length (`5`–`60 minutes`). The timer turns yellow when `20%` of the time is left and red when you run over, with a vibration at each point on Android (Safari on iPhone / iPad doesn't support timed vibration).
-  - **Show / hide slide previews**: Collapses the current and next slide previews to leave more room for speaker notes.
-  - **Settings**: Change the notes text size (`16–36 px`), switch the theme (**Soft dark (IPS)** / **Black (OLED)** / **Light (Meeting room)**), turn on keep-awake manually, and start or stop the PowerPoint slide show.
-- **Enlarged slide view**: Tap a slide image to view it full screen. Portrait shows the current and next slides; landscape gives nearly the whole screen to the current slide. You can still change slides while enlarged, using the buttons or by swiping left / right. Press **✕** (or `Esc`) to return to your notes.
-- **Thumb bar at the bottom**:
-  - **Back / Next**: Change slides, with light haptic feedback and instant sync over WebSocket.
-  - **Black screen** & **full-screen slide show** (the two middle buttons): Black out the projector, or start / exit the slide show. Press and hold to see what each button does.
+### 2. Connect your phone or iPad
 
-### Presenting at a venue (Wi-Fi with client isolation)
+1. On the computer, choose the network both devices share under **Network**.
+2. Open the camera on your phone, scan the QR code and open the link.
+3. Enter the 6-digit OTP that appears on the computer, then press **Connect**.
 
-Many public and venue Wi-Fi networks stop devices on the same network from seeing each other. In that case:
+If you closed the OTP, press **Show OTP** on the computer. To switch to another device, press **End current session**.
 
-- **Wireless (iPhone, iPad & Android)**: Turn on **Personal Hotspot** on your phone (or a cellular iPad), or **Mobile Hotspot** on Windows, and connect your devices to it. Then choose the matching network (**Main Wi-Fi / LAN** or **Hotspot Windows**) under **Network** and scan the QR code.
-- **Wired over USB-C with iPad Gen 11**:
-  - **Wi-Fi + Cellular iPad Gen 11**: Connect it to your MacBook with a USB-C cable, turn on **Personal Hotspot** on the iPad, choose **Hotspot USB (iPhone / iPad)** in the Mac app and scan the QR code.
-  - **Wi-Fi iPad Gen 11**: Connect it to your MacBook with a USB-C cable, open **System Settings -> General -> Sharing -> Internet Sharing**, share to **iPad USB** and turn on Internet Sharing. Then choose **Hotspot / USB macOS** in the Mac app and scan the QR code.
+### 3. Present
 
----
+| To | Do this |
+| :--- | :--- |
+| Change slides | Press **Back** / **Next** |
+| Start or exit the slide show, or black out the screen | Use the two middle buttons at the bottom. Press and hold to see what each one does |
+| Enlarge a slide | Tap its image. Swipe left / right to change slides, press **✕** to go back |
+| Find a slide | Press the slide number, for example `02 / 04` |
+| Set your speaking time | Press the timer and choose 5 to 60 minutes |
+| Change text size or theme | Press the settings button at the top right |
 
-## Project structure
+With a keyboard attached to your iPad: `←` / `→` changes slides, `B` blacks out the screen and `/` searches.
+
+When you close the window on the computer, the app keeps running in the menu bar (macOS) or system tray (Windows) so you stay connected. To close it completely, click that icon and choose **Quit Pocket Presenter**.
+
+## If the venue Wi-Fi won't connect
+
+Many public networks stop devices from seeing each other. Test before your talk, and have one of these ready:
+
+- **Use a hotspot:** turn on Personal Hotspot on your phone, or Mobile Hotspot on Windows, and connect both devices to it.
+- **Plug a cellular iPad into your Mac:** turn on Personal Hotspot on the iPad, then choose **Hotspot USB (iPhone / iPad)** in the app.
+- **Plug a Wi-Fi iPad into your Mac:** open **System Settings → General → Sharing → Internet Sharing**, share to **iPad USB**, then choose **Hotspot / USB macOS** in the app.
+
+After changing networks, create and scan a new QR code.
+
+## Privacy and security
+
+- Your presentation only travels between your computer and your device on the local network. The app needs no account and doesn't upload files to the internet.
+- Each QR code works once and also needs an OTP. Only one device can be in control at a time.
+- The local connection uses HTTP and is **not encrypted**. For sensitive content, use your own hotspot instead of public Wi-Fi.
+
+## Known limits
+
+- Slides on the phone look close to the original but don't show animations. Charts and SmartArt appear as labeled boxes. The projected slides aren't affected.
+- After editing in PowerPoint, save the file so your phone shows the changes.
+- Unsaved decks and decks opened from OneDrive may show text only, without slide images or notes formatting.
+- iPhone and iPad don't support timer vibration.
+
+## For developers
+
+Pocket Presenter is written in Rust with [Tauri v2](https://tauri.app) and [Axum](https://github.com/tokio-rs/axum). The interface is plain HTML, CSS and JavaScript embedded in the app, so Node.js isn't needed. The app talks to PowerPoint through AppleEvents on macOS and COM Automation on Windows, and syncs with the phone over WebSocket.
+
+```bash
+make dev     # Run in development mode
+make test    # Run the automated tests
+make build   # Build Pocket Presenter.app into output/
+make dmg     # Also build the .dmg installer
+make exe     # Create the Windows installer from macOS
+make clean   # Remove output/ and the build cache
+```
+
+<details>
+<summary>Project structure</summary>
 
 ```text
 pocket-presenter/
 ├── Makefile                        # Builds .app/.dmg/.exe (cargo-xwin), macOS install, dev & test
+├── docs/images/                    # Screenshots used in the READMEs
 ├── output/                         # Pocket Presenter.app, .dmg and *-setup.exe after a build
 ├── public/                         # Static web UI (embedded in the Rust binary with include_bytes!)
 │   ├── host.html / host.js         # Desktop control panel (Liquid Glass on macOS, dark UI on Windows)
@@ -168,6 +184,7 @@ pocket-presenter/
     │   ├── server.rs               # Axum HTTP/WebSocket server & static assets
     │   ├── auth.rs                 # Two-step pairing: single-use QR + 6-digit OTP (IP-bound, TTL)
     │   ├── powerpoint_bridge.rs    # Two-way PowerPoint bridge (AppleEvents macOS & COM Windows)
+    │   ├── powershell_worker.rs    # Shared PowerShell process that talks to PowerPoint (Windows)
     │   ├── pptx_parser.rs          # Extracts slides + speaker notes from .pptx
     │   ├── slide_render.rs         # Renders .pptx slides to near-original SVG
     │   ├── slide_svg.rs            # Text-only preview, used when a slide can't be rendered
@@ -178,8 +195,8 @@ pocket-presenter/
         └── presenter_test.rs       # Integration tests (2FA IP/TTL, WS, Range 206, parser, rendering, UI)
 ```
 
----
+</details>
 
 ## Contributing
 
-See [CONTRIBUTING.en.md](CONTRIBUTING.en.md) for how to report bugs, run the project locally and send pull requests.
+Feedback is welcome. You can [report a bug or suggest a feature](https://github.com/TinhLogic/pocket-presenter/issues), or read [CONTRIBUTING.en.md](CONTRIBUTING.en.md) to start sending pull requests.
