@@ -397,6 +397,40 @@
   btnViewerNext.addEventListener('click', () => btnNext.click());
   btnViewerClose.addEventListener('click', () => closeAllDialogs());
 
+  // Vuốt ngang để chuyển slide. Chỉ gắn ở khung phóng to: ở vùng ghi chú sẽ lẫn với cuộn đọc.
+  const SWIPE_MIN_DISTANCE = 50;
+  const viewerStage = slideViewer.querySelector('.viewer-stage');
+  /** @type {{ x: number, y: number } | null} */
+  let swipeStart = null;
+
+  viewerStage.addEventListener(
+    'touchstart',
+    (e) => {
+      // Hai ngón là phóng to; đang phóng to thì kéo ngang là để xem phần khác của slide
+      const isZoomed = (window.visualViewport?.scale ?? 1) > 1.01;
+      swipeStart =
+        e.touches.length === 1 && !isZoomed
+          ? { x: e.touches[0].clientX, y: e.touches[0].clientY }
+          : null;
+    },
+    { passive: true }
+  );
+  viewerStage.addEventListener(
+    'touchend',
+    (e) => {
+      if (!swipeStart) return;
+      const dx = e.changedTouches[0].clientX - swipeStart.x;
+      const dy = e.changedTouches[0].clientY - swipeStart.y;
+      swipeStart = null;
+      if (Math.abs(dx) < SWIPE_MIN_DISTANCE || Math.abs(dx) < Math.abs(dy) * 2) return;
+      (dx < 0 ? btnViewerNext : btnViewerPrev).click();
+    },
+    { passive: true }
+  );
+  viewerStage.addEventListener('touchcancel', () => {
+    swipeStart = null;
+  });
+
   // =========================================================================
   // GHI CHÚ CÓ CHỮ ĐẬM & DANH SÁCH
   // =========================================================================
