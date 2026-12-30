@@ -946,25 +946,24 @@
   // =========================================================================
   // CỤM NÚT ĐIỀU KHIỂN SLIDE + HAPTIC (Android Vibration & iOS Taptic)
   // =========================================================================
+  // Khi đang trình chiếu, một lần bấm có thể chỉ chạy thêm một bước hiệu ứng mà chưa sang trang,
+  // nên số trang phải đợi máy tính báo về; đoán trước sẽ làm giao diện nhảy tới rồi giật lùi.
+  function previewSlideStep(delta) {
+    if (!presenterState || presenterState.slideShowActive) return;
+    const target = presenterState.currentSlide + delta;
+    if (target < 1 || target > presenterState.totalSlides) return;
+    renderPresenterState({ ...presenterState, currentSlide: target });
+  }
+
   btnNext.addEventListener('click', () => {
     vibrateHaptic(22);
-    if (presenterState && presenterState.currentSlide < presenterState.totalSlides) {
-      renderPresenterState({
-        ...presenterState,
-        currentSlide: presenterState.currentSlide + 1,
-      });
-    }
+    previewSlideStep(1);
     sendAction({ type: 'next' });
   });
 
   btnPrev.addEventListener('click', () => {
     vibrateHaptic(18);
-    if (presenterState && presenterState.currentSlide > 1) {
-      renderPresenterState({
-        ...presenterState,
-        currentSlide: presenterState.currentSlide - 1,
-      });
-    }
+    previewSlideStep(-1);
     sendAction({ type: 'prev' });
   });
 
