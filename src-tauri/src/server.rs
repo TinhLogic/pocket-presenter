@@ -1416,6 +1416,7 @@ async fn handle_host_upload_pptx(
             title: s.title,
             body_lines: s.body_lines,
             notes: s.notes,
+            note_paragraphs: s.note_paragraphs,
             preview_url: format!("/api/slides/{}/{}.svg", deck_id, s.index),
         })
         .collect();

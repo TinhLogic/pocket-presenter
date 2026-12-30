@@ -1,12 +1,35 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct NoteRun {
+    pub text: String,
+    pub bold: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum NoteList {
+    Bullet,
+    /// `format` theo thuộc tính `type` của thẻ `<ol>`: `1`, `a`, `A`, `i`, `I`.
+    Number { start: u32, format: char },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct NoteParagraph {
+    pub runs: Vec<NoteRun>,
+    pub list: Option<NoteList>,
+    pub level: u8,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct SlideData {
     pub index: usize,
     pub title: String,
     pub body_lines: Vec<String>,
     pub notes: String,
+    /// Ghi chú kèm chữ đậm và danh sách; rỗng khi `notes` không có định dạng nào.
+    pub note_paragraphs: Vec<NoteParagraph>,
     pub preview_url: String,
 }
 
@@ -17,6 +40,7 @@ pub struct RawSlide {
     pub title: String,
     pub body_lines: Vec<String>,
     pub notes: String,
+    pub note_paragraphs: Vec<NoteParagraph>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]

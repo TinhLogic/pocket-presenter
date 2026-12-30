@@ -398,6 +398,59 @@
   btnViewerClose.addEventListener('click', () => closeAllDialogs());
 
   // =========================================================================
+  // GHI CHÚ CÓ CHỮ ĐẬM & DANH SÁCH
+  // =========================================================================
+  function appendNoteRuns(parent, runs) {
+    for (const run of runs) {
+      if (run.bold) {
+        const strong = document.createElement('strong');
+        strong.textContent = run.text;
+        parent.appendChild(strong);
+      } else {
+        parent.appendChild(document.createTextNode(run.text));
+      }
+    }
+  }
+
+  // Hai danh sách liền nhau cùng cấp nhưng khác kiểu đánh số hoặc số bắt đầu là hai danh sách riêng
+  function isSameNoteList(a, b) {
+    return a.kind === b.kind && a.format === b.format && a.start === b.start;
+  }
+
+  function renderRichNotes(container, paragraphs) {
+    /** Các danh sách đang mở, từ cấp ngoài vào cấp trong. */
+    let openLists = [];
+    for (const { runs, list, level } of paragraphs) {
+      if (!list) {
+        openLists = [];
+        const p = document.createElement('p');
+        p.className = 'notes-paragraph';
+        appendNoteRuns(p, runs);
+        container.appendChild(p);
+        continue;
+      }
+      openLists = openLists.filter(
+        (l) => l.level < level || (l.level === level && isSameNoteList(l.list, list))
+      );
+      let target = openLists[openLists.length - 1];
+      if (!target || target.level < level) {
+        const el = document.createElement(list.kind === 'number' ? 'ol' : 'ul');
+        el.className = 'notes-list';
+        if (list.kind === 'number') {
+          el.start = list.start;
+          el.type = list.format;
+        }
+        (target ? target.el.lastElementChild : container).appendChild(el);
+        target = { el, level, list };
+        openLists.push(target);
+      }
+      const li = document.createElement('li');
+      appendNoteRuns(li, runs);
+      target.el.appendChild(li);
+    }
+  }
+
+  // =========================================================================
   // RENDER TRẠNG THÁI PRESENTER
   // =========================================================================
   function pad2(n) {
@@ -604,7 +657,9 @@
       slideTitle.textContent = curSlide.title;
       notesContent.replaceChildren();
 
-      if (curSlide.notes && curSlide.notes.trim().length > 0) {
+      if (curSlide.noteParagraphs?.length > 0) {
+        renderRichNotes(notesContent, curSlide.noteParagraphs);
+      } else if (curSlide.notes && curSlide.notes.trim().length > 0) {
         const paragraphs = curSlide.notes.split(/\n{2,}/);
         for (const para of paragraphs) {
           const trimmed = para.trim();

@@ -730,6 +730,20 @@ button,
   margin-block-end: 0;
 }
 
+.notes-list {
+  margin-block: 0 var(--space-4);
+  padding-inline-start: 1.4em;
+}
+
+.notes-list:last-child {
+  margin-block-end: 0;
+}
+
+.notes-list li + li,
+.notes-list .notes-list {
+  margin-block-start: var(--space-2);
+}
+
 .notes-fallback-caption {
   margin: 0 0 var(--space-3) 0;
   font-size: 13px;

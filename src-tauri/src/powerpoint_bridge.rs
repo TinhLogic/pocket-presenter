@@ -383,6 +383,7 @@ Write-Output ("OK" + $sep + $pName + $sep + $pPath + $sep + $totalCnt + $sep + $
                 title: s.title.clone(),
                 body_lines: s.body_lines.clone(),
                 notes: s.notes.clone(),
+                note_paragraphs: s.note_paragraphs.clone(),
                 preview_url: format!("/api/slides/{}/{}.svg", entry.deck_id, s.index),
             })
             .collect();
@@ -401,6 +402,7 @@ Write-Output ("OK" + $sep + $pName + $sep + $pPath + $sep + $totalCnt + $sep + $
                     title: format!("Slide {}", idx + 1),
                     body_lines: Vec::new(),
                     notes: String::new(),
+                    note_paragraphs: Vec::new(),
                 })
                 .collect::<Vec<_>>()
         };
@@ -556,6 +558,7 @@ Write-Output $sb.ToString()
                     title,
                     body_lines,
                     notes,
+                    note_paragraphs: Vec::new(),
                 }
             })
             .collect()

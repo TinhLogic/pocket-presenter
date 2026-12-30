@@ -10,7 +10,7 @@ use pocket_presenter_lib::{
     server::{start_presenter_server, ServerOptions},
     slide_render::render_pptx_slide_svg,
     slide_svg::render_slide_preview_svg,
-    types::SlideData,
+    types::{NoteList, NoteParagraph, NoteRun, SlideData},
 };
 use reqwest::{redirect::Policy, Client, StatusCode};
 use serde_json::{json, Value};
@@ -203,6 +203,63 @@ fn pptx_parser_extracts_vietnamese_slides_and_notes_without_sld_num() {
     assert!(!slides[0].notes.ends_with("\n1"));
 }
 
+#[test]
+fn pptx_parser_keeps_bold_and_lists_in_notes() {
+    let notes = r#"<p:notes xmlns:a="a" xmlns:p="p"><p:cSld><p:spTree><p:sp>
+<p:nvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:txBody><a:bodyPr/><a:lstStyle/>
+<a:p><a:r><a:rPr lang="vi-VN" dirty="0"/><a:t>Nhớ nhắc </a:t></a:r><a:r><a:rPr lang="vi-VN" b="1" dirty="0"/><a:t> doanh thu </a:t></a:r><a:r><a:t>quý &amp; năm</a:t></a:r><a:endParaRPr b="1"/></a:p>
+<a:p><a:pPr marL="171450" indent="-171450"><a:buFont typeface="Arial"/><a:buChar char="•"/></a:pPr><a:r><a:rPr b="0"/><a:t>Ý một</a:t></a:r></a:p>
+<a:p><a:pPr marL="685800" lvl='1' indent="-228600"><a:buAutoNum type='alphaLcParenR' startAt='3'/></a:pPr><a:r><a:t>Ý con</a:t></a:r></a:p>
+<a:p><a:pPr><a:buNone/></a:pPr><a:r><a:t/></a:r><a:r><a:t>Kết</a:t></a:r></a:p>
+</p:txBody></p:sp></p:spTree></p:cSld></p:notes>"#;
+    let pptx = build_zip(&[
+        ("ppt/slides/slide1.xml", "<p:sld/>"),
+        (
+            "ppt/slides/_rels/slide1.xml.rels",
+            r#"<Relationships><Relationship Id="r1" Type="x/notesSlide" Target="../notesSlides/notesSlide1.xml"/></Relationships>"#,
+        ),
+        ("ppt/notesSlides/notesSlide1.xml", notes),
+    ]);
+    let slide = parse_pptx_bytes(&pptx).unwrap().remove(0);
+    assert_eq!(
+        slide.notes,
+        "Nhớ nhắc doanh thu quý & năm\n\nÝ một\n\nÝ con\n\nKết"
+    );
+
+    let run = |text: &str, bold| NoteRun {
+        text: text.to_string(),
+        bold,
+    };
+    let para = |runs, list, level| NoteParagraph { runs, list, level };
+    assert_eq!(
+        slide.note_paragraphs,
+        vec![
+            para(
+                vec![
+                    run("Nhớ nhắc", false),
+                    run(" doanh thu", true),
+                    run(" quý & năm", false)
+                ],
+                None,
+                0
+            ),
+            para(vec![run("Ý một", false)], Some(NoteList::Bullet), 0),
+            para(
+                vec![run("Ý con", false)],
+                Some(NoteList::Number {
+                    start: 3,
+                    format: 'a'
+                }),
+                1
+            ),
+            para(vec![run("Kết", false)], None, 0),
+        ]
+    );
+
+    let plain = build_minimal_pptx(&[("Tiêu đề", &["A"], "Không định dạng")]);
+    assert!(parse_pptx_bytes(&plain).unwrap()[0].note_paragraphs.is_empty());
+}
+
 fn build_visual_pptx() -> Vec<u8> {
     let slide = r#"<p:sld xmlns:a="a" xmlns:p="p" xmlns:r="r"><p:cSld>
 <p:bg><p:bgPr><a:solidFill><a:srgbClr val="102030"/></a:solidFill></p:bgPr></p:bg><p:spTree>
@@ -253,6 +310,7 @@ fn slide_svg_escapes_xss_payloads() {
             title: "<script>alert(\"xss\")</script>".to_string(),
             body_lines: vec!["<img src=x onerror=alert(1)>".to_string()],
             notes: String::new(),
+            note_paragraphs: Vec::new(),
             preview_url: "/api/slides/test/1.svg".to_string(),
         },
         3,
