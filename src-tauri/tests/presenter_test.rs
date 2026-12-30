@@ -1438,3 +1438,44 @@ async fn server_removes_only_stale_uploads() {
     server.stop().await;
     let _ = std::fs::remove_dir_all(cache_dir);
 }
+
+#[tokio::test]
+async fn host_panel_shows_app_info_and_opens_only_known_links() {
+    let cache_dir = std::env::temp_dir().join(format!("pp-rust-about-{}", std::process::id()));
+    let server = start_presenter_server(ServerOptions {
+        port: 0,
+        enable_powerpoint_polling: false,
+        cache_dir: cache_dir.clone(),
+        ..ServerOptions::default()
+    })
+    .await
+    .expect("start server");
+    let base_url = format!("http://127.0.0.1:{}", server.port);
+    let client = Client::new();
+
+    let info: Value = client
+        .get(format!("{base_url}/api/host/info"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    // Bộ cài lấy phiên bản từ tauri.conf.json, hộp thoại lấy từ Cargo.toml: hai nơi phải khớp nhau
+    let tauri_conf: Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+    assert_eq!(info["app"]["version"], tauri_conf["version"]);
+    assert_eq!(info["app"]["author"], env!("CARGO_PKG_AUTHORS"));
+
+    for body in [json!({ "link": "https://example.com" }), json!({})] {
+        let res = client
+            .post(format!("{base_url}/api/host/open-link"))
+            .json(&body)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    }
+
+    server.stop().await;
+    let _ = std::fs::remove_dir_all(cache_dir);
+}

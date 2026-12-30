@@ -1219,6 +1219,10 @@ async fn handle_host_info(
             "connectedClients": host_ws_cnt + dev_ws_cnt,
             "externalClients": dev_ws_cnt,
             "state": presenter_state,
+            "app": {
+                "version": env!("CARGO_PKG_VERSION"),
+                "author": env!("CARGO_PKG_AUTHORS"),
+            },
         }),
     )
 }
@@ -1307,6 +1311,49 @@ async fn handle_host_language(
         cb(lang);
     }
     json_response(StatusCode::OK, json!({ "language": lang.as_str() }))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum ProjectLink {
+    Source,
+    Issues,
+}
+
+#[derive(Deserialize)]
+struct HostOpenLinkBody {
+    link: ProjectLink,
+}
+
+/// Mở trang của dự án bằng trình duyệt mặc định, vì cửa sổ Tauri chặn link mở ra ngoài.
+/// Chỉ nhận các link cố định để trang web khác không lợi dụng mở địa chỉ tùy ý.
+async fn handle_host_open_link(
+    State(state): State<Arc<AppState>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    body: Bytes,
+) -> Response {
+    if !is_loopback_addr(peer) {
+        return json_response(StatusCode::FORBIDDEN, json!({ "error": "Forbidden" }));
+    }
+    let Ok(HostOpenLinkBody { link }) = serde_json::from_slice(&body) else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({ "error": state.host_lang().err_invalid_data() }),
+        );
+    };
+    let url = match link {
+        ProjectLink::Source => env!("CARGO_PKG_REPOSITORY"),
+        ProjectLink::Issues => concat!(env!("CARGO_PKG_REPOSITORY"), "/issues"),
+    };
+    let opened = tokio::task::spawn_blocking(move || open::that_detached(url)).await;
+    if matches!(opened, Ok(Ok(()))) {
+        json_response(StatusCode::OK, json!({ "ok": true }))
+    } else {
+        json_response(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            json!({ "error": "OPEN_LINK_FAILED" }),
+        )
+    }
 }
 
 async fn handle_host_quit_app(
@@ -1794,6 +1841,7 @@ pub async fn start_presenter_server(
         .route("/api/host/rotate-otp", post(handle_host_rotate_pairing))
         .route("/api/host/revoke-sessions", post(handle_host_revoke_sessions))
         .route("/api/host/language", post(handle_host_language))
+        .route("/api/host/open-link", post(handle_host_open_link))
         .route("/api/host/quit-app", post(handle_host_quit_app))
         .route(
             "/api/host/upload-pptx",

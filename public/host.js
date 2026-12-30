@@ -20,6 +20,11 @@
   const hostSlideProgress = document.getElementById('hostSlideProgress');
   const hostBtnStartFullscreen = document.getElementById('hostBtnStartFullscreen');
   const hostBtnStartWindow = document.getElementById('hostBtnStartWindow');
+  const hostBtnAbout = document.getElementById('hostBtnAbout');
+  const hostAboutBackdrop = document.getElementById('hostAboutBackdrop');
+  const hostAboutBtnClose = document.getElementById('hostAboutBtnClose');
+  const hostAboutVersion = document.getElementById('hostAboutVersion');
+  const hostAboutAuthor = document.getElementById('hostAboutAuthor');
   const hostTitlebarDrag = document.getElementById('hostTitlebarDrag');
 
   const isDesktopApp =
@@ -93,6 +98,9 @@
     const res = await fetch(`/api/host/info${qs}`);
     if (!res.ok) return;
     const data = await res.json();
+
+    hostAboutVersion.textContent = data.app.version;
+    hostAboutAuthor.textContent = data.app.author;
 
     otpEnabled = Boolean(data.otpEnabled);
     otpExpiresAtMs = Number(data.otpExpiresAtMs || 0);
@@ -273,10 +281,36 @@
     }
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !hostOtpModalBackdrop.hidden) {
+    if (e.key !== 'Escape') return;
+    if (!hostOtpModalBackdrop.hidden) {
       closeHostOtpModal();
+    } else if (!hostAboutBackdrop.hidden) {
+      closeHostAbout();
     }
   });
+
+  function closeHostAbout() {
+    hostAboutBackdrop.hidden = true;
+    hostBtnAbout.focus();
+  }
+
+  hostBtnAbout.addEventListener('click', () => {
+    hostAboutBackdrop.hidden = false;
+    hostAboutBtnClose.focus();
+  });
+  hostAboutBtnClose.addEventListener('click', closeHostAbout);
+  hostAboutBackdrop.addEventListener('click', (e) => {
+    if (e.target === hostAboutBackdrop) closeHostAbout();
+  });
+  for (const btn of document.querySelectorAll('[data-project-link]')) {
+    btn.addEventListener('click', () => {
+      void fetch('/api/host/open-link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ link: btn.dataset.projectLink }),
+      });
+    });
+  }
 
   async function resetSessionAndCreateQr(triggerBtn) {
     triggerBtn.disabled = true;

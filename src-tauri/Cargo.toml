@@ -3,6 +3,7 @@ name = "pocket-presenter"
 version = "0.1.0"
 description = "Wireless macOS PowerPoint Presenter View with 2FA QR + OTP pairing"
 authors = ["Nguyen Duy Tinh"]
+repository = "https://github.com/TinhLogic/pocket-presenter"
 edition = "2021"
 
 [lib]
@@ -31,6 +32,7 @@ roxmltree = "0.21"
 get_if_addrs = "0.5"
 sys-locale = "0.3"
 urlencoding = "2.1"
+open = "5"
 
 [dev-dependencies]
 tokio-tungstenite = "0.24"

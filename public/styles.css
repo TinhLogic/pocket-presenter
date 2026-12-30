@@ -1660,6 +1660,36 @@ button,
   gap: var(--space-3);
 }
 
+.host-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.host-about-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-block: var(--space-3) var(--space-5);
+}
+
+.host-about-identity img {
+  flex-shrink: 0;
+  border-radius: 14px;
+}
+
+.host-about-name {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.host-about-links {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin-block-start: var(--space-5);
+}
+
 .host-kv-list {
   display: flex;
   flex-direction: column;
