@@ -20,6 +20,11 @@
   const hostSlideProgress = document.getElementById('hostSlideProgress');
   const hostBtnStartFullscreen = document.getElementById('hostBtnStartFullscreen');
   const hostBtnStartWindow = document.getElementById('hostBtnStartWindow');
+  const hostBtnAbout = document.getElementById('hostBtnAbout');
+  const hostAboutBackdrop = document.getElementById('hostAboutBackdrop');
+  const hostAboutBtnClose = document.getElementById('hostAboutBtnClose');
+  const hostAboutVersion = document.getElementById('hostAboutVersion');
+  const hostAboutAuthor = document.getElementById('hostAboutAuthor');
   const hostTitlebarDrag = document.getElementById('hostTitlebarDrag');
 
   const isDesktopApp =
@@ -93,6 +98,9 @@
     const res = await fetch(`/api/host/info${qs}`);
     if (!res.ok) return;
     const data = await res.json();
+
+    hostAboutVersion.textContent = data.app.version;
+    hostAboutAuthor.textContent = data.app.author;
 
     otpEnabled = Boolean(data.otpEnabled);
     otpExpiresAtMs = Number(data.otpExpiresAtMs || 0);
@@ -233,20 +241,36 @@
     }
   });
 
-  const wsProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const ws = new WebSocket(`${wsProto}//${window.location.host}/ws?role=host`);
+  /** @type {WebSocket | null} */
+  let socket = null;
 
-  ws.addEventListener('message', (event) => {
-    try {
-      const msg = JSON.parse(event.data);
-      if (msg.type === 'auth_updated' && msg.reopenOtpModal) {
-        otpModalDismissed = false;
+  function connectWebSocket() {
+    const wsProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    socket = new WebSocket(`${wsProto}//${window.location.host}/ws?role=host`);
+
+    socket.addEventListener('message', (event) => {
+      try {
+        const msg = JSON.parse(event.data);
+        if (msg.type === 'auth_updated' && msg.reopenOtpModal) {
+          otpModalDismissed = false;
+        }
+      } catch {
+        // Bỏ qua nếu không phải JSON
       }
-    } catch {
-      // Bỏ qua nếu không phải JSON
-    }
-    void refreshHostInfo();
-  });
+      void refreshHostInfo();
+    });
+
+    // Tạm dừng rồi bật lại server không tải lại trang này nên phải tự kết nối lại
+    socket.addEventListener('close', () => {
+      window.setTimeout(connectWebSocket, 1500);
+    });
+  }
+
+  function sendAction(payload) {
+    if (socket?.readyState !== WebSocket.OPEN) return false;
+    socket.send(JSON.stringify(payload));
+    return true;
+  }
 
   hostBtnShowOtpModal.addEventListener('click', openHostOtpModal);
   hostModalBtnClose.addEventListener('click', closeHostOtpModal);
@@ -257,10 +281,36 @@
     }
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !hostOtpModalBackdrop.hidden) {
+    if (e.key !== 'Escape') return;
+    if (!hostOtpModalBackdrop.hidden) {
       closeHostOtpModal();
+    } else if (!hostAboutBackdrop.hidden) {
+      closeHostAbout();
     }
   });
+
+  function closeHostAbout() {
+    hostAboutBackdrop.hidden = true;
+    hostBtnAbout.focus();
+  }
+
+  hostBtnAbout.addEventListener('click', () => {
+    hostAboutBackdrop.hidden = false;
+    hostAboutBtnClose.focus();
+  });
+  hostAboutBtnClose.addEventListener('click', closeHostAbout);
+  hostAboutBackdrop.addEventListener('click', (e) => {
+    if (e.target === hostAboutBackdrop) closeHostAbout();
+  });
+  for (const btn of document.querySelectorAll('[data-project-link]')) {
+    btn.addEventListener('click', () => {
+      void fetch('/api/host/open-link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ link: btn.dataset.projectLink }),
+      });
+    });
+  }
 
   async function resetSessionAndCreateQr(triggerBtn) {
     triggerBtn.disabled = true;
@@ -292,23 +342,20 @@
   }
 
   hostBtnStartFullscreen.addEventListener('click', () => {
-    if (ws.readyState !== WebSocket.OPEN) return;
+    const isExit = hostBtnStartFullscreen.dataset.action === 'exit_show';
+    const sent = sendAction(
+      isExit ? { type: 'exit_show' } : { type: 'start_show', mode: 'fullscreen' }
+    );
+    if (!sent) return;
     hostBtnStartFullscreen.disabled = true;
-    if (hostBtnStartFullscreen.dataset.action === 'exit_show') {
-      hostBtnStartFullscreen.textContent = t('Đang tắt…');
-      ws.send(JSON.stringify({ type: 'exit_show' }));
-    } else {
-      hostBtnStartFullscreen.textContent = t('Đang mở PowerPoint…');
-      ws.send(JSON.stringify({ type: 'start_show', mode: 'fullscreen' }));
-    }
+    hostBtnStartFullscreen.textContent = isExit ? t('Đang tắt…') : t('Đang mở PowerPoint…');
     scheduleShowActionReset();
   });
 
   hostBtnStartWindow.addEventListener('click', () => {
-    if (ws.readyState !== WebSocket.OPEN) return;
+    if (!sendAction({ type: 'start_show', mode: 'window' })) return;
     hostBtnStartWindow.disabled = true;
     hostBtnStartWindow.textContent = t('Đang mở cửa sổ…');
-    ws.send(JSON.stringify({ type: 'start_show', mode: 'window' }));
     scheduleShowActionReset();
   });
 
@@ -382,6 +429,7 @@
     });
   }
 
+  connectWebSocket();
   void refreshHostInfo();
   window.setInterval(updateOtpCountdown, 1000);
   window.setInterval(refreshHostInfo, 4000);

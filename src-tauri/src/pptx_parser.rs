@@ -1,4 +1,4 @@
-use crate::types::RawSlide;
+use crate::types::{NoteList, NoteParagraph, NoteRun, RawSlide};
 use regex::Regex;
 use std::collections::{HashMap, HashSet};
 use std::io::{Cursor, Read};
@@ -117,33 +117,109 @@ pub(crate) fn resolve_zip_path(base_file: &str, relative_target: &str) -> String
 
 struct ExtractedShape {
     placeholder_type: Option<String>,
-    paragraphs: Vec<String>,
+    paragraphs: Vec<NoteParagraph>,
 }
 
-fn extract_paragraphs_from_tx_body(tx_body_xml: &str) -> Vec<String> {
+fn paragraph_text(paragraph: &NoteParagraph) -> String {
+    paragraph.runs.iter().map(|r| r.text.as_str()).collect()
+}
+
+/// Gộp khoảng trắng liên tiếp (kể cả khi nằm ở hai run kề nhau) và cắt hai đầu đoạn.
+#[derive(Default)]
+struct RunBuilder {
+    runs: Vec<NoteRun>,
+    pending_space: bool,
+}
+
+impl RunBuilder {
+    fn push(&mut self, text: &str, bold: bool) {
+        for c in text.chars() {
+            if matches!(c, ' ' | '\t' | '\r' | '\n') {
+                self.pending_space = !self.runs.is_empty();
+                continue;
+            }
+            if self.runs.last().map(|r| r.bold) != Some(bold) {
+                self.runs.push(NoteRun {
+                    text: String::new(),
+                    bold,
+                });
+            }
+            if let Some(run) = self.runs.last_mut() {
+                if std::mem::take(&mut self.pending_space) {
+                    run.text.push(' ');
+                }
+                run.text.push(c);
+            }
+        }
+    }
+}
+
+fn xml_attr<'a>(attrs: &'a str, name: &str) -> Option<&'a str> {
+    attrs.split_ascii_whitespace().find_map(|pair| {
+        let value = pair.strip_prefix(name)?.strip_prefix('=')?;
+        let quote = value.chars().next().filter(|c| matches!(c, '"' | '\''))?;
+        value[1..].split(quote).next()
+    })
+}
+
+fn numbered_list(attrs: &str) -> NoteList {
+    let scheme = xml_attr(attrs, "type").unwrap_or("");
+    let format = match scheme {
+        s if s.starts_with("alphaLc") => 'a',
+        s if s.starts_with("alphaUc") => 'A',
+        s if s.starts_with("romanLc") => 'i',
+        s if s.starts_with("romanUc") => 'I',
+        _ => '1',
+    };
+    NoteList::Number {
+        start: xml_attr(attrs, "startAt")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(1),
+        format,
+    }
+}
+
+fn extract_paragraphs_from_tx_body(tx_body_xml: &str) -> Vec<NoteParagraph> {
     static P_RE: OnceLock<Regex> = OnceLock::new();
     static TOK_RE: OnceLock<Regex> = OnceLock::new();
-    static WS_RE: OnceLock<Regex> = OnceLock::new();
 
     let p_re = P_RE.get_or_init(|| Regex::new(r"(?s)<a:p\b[^>]*>(.*?)</a:p>").unwrap());
-    let tok_re =
-        TOK_RE.get_or_init(|| Regex::new(r"(?s)<a:br\b[^>]*?/?>|<a:t\b[^>]*>(.*?)</a:t>").unwrap());
-    let ws_re = WS_RE.get_or_init(|| Regex::new(r"[\r\n \t]+").unwrap());
+    let tok_re = TOK_RE.get_or_init(|| {
+        Regex::new(
+            r"(?s)<a:t\s*/>|<a:t\b[^>]*>(?P<text>.*?)</a:t>|<a:(?P<tag>br|r|fld|rPr|pPr|buChar|buBlip|buAutoNum)\b(?P<attrs>[^>]*)>",
+        )
+        .unwrap()
+    });
 
     let mut paragraphs = Vec::new();
     for p_cap in p_re.captures_iter(tx_body_xml) {
-        let p_inner = &p_cap[1];
-        let mut buf = String::new();
-        for tok in tok_re.captures_iter(p_inner) {
-            if tok[0].starts_with("<a:br") {
-                buf.push(' ');
-            } else if let Some(inner_t) = tok.get(1) {
-                buf.push_str(&decode_xml_entities(inner_t.as_str()));
+        let mut builder = RunBuilder::default();
+        let mut bold = false;
+        let mut list = None;
+        let mut level = 0;
+        for tok in tok_re.captures_iter(&p_cap[1]) {
+            if let Some(text) = tok.name("text") {
+                builder.push(&decode_xml_entities(text.as_str()), bold);
+                continue;
+            }
+            let attrs = tok.name("attrs").map_or("", |m| m.as_str());
+            match tok.name("tag").map_or("", |m| m.as_str()) {
+                "br" => builder.push(" ", bold),
+                // Run không có rPr thì không được kế thừa chữ đậm của run trước
+                "r" | "fld" => bold = false,
+                "rPr" => bold = matches!(xml_attr(attrs, "b"), Some("1" | "true")),
+                "pPr" => level = xml_attr(attrs, "lvl").and_then(|v| v.parse().ok()).unwrap_or(0),
+                "buChar" | "buBlip" => list = Some(NoteList::Bullet),
+                "buAutoNum" => list = Some(numbered_list(attrs)),
+                _ => {}
             }
         }
-        let cleaned = ws_re.replace_all(&buf, " ").trim().to_string();
-        if !cleaned.is_empty() {
-            paragraphs.push(cleaned);
+        if !builder.runs.is_empty() {
+            paragraphs.push(NoteParagraph {
+                runs: builder.runs,
+                list,
+                level,
+            });
         }
     }
     paragraphs
@@ -279,6 +355,7 @@ pub fn parse_pptx_bytes(bytes: &[u8]) -> Result<Vec<RawSlide>, String> {
         let mut raw_body_lines: Vec<String> = Vec::new();
 
         for shape in slide_shapes {
+            let paragraphs: Vec<String> = shape.paragraphs.iter().map(paragraph_text).collect();
             if let Some(ref ph) = shape.placeholder_type {
                 if ignored_slide_ph.contains(ph.as_str()) {
                     continue;
@@ -289,12 +366,12 @@ pub fn parse_pptx_bytes(bytes: &[u8]) -> Result<Vec<RawSlide>, String> {
                 Some("title") | Some("ctrTitle")
             );
             if title.is_empty() && is_title_ph {
-                let candidate = shape.paragraphs.join(" ").trim().to_string();
+                let candidate = paragraphs.join(" ").trim().to_string();
                 if !candidate.is_empty() && !is_counter_badge(&candidate) {
                     title = candidate;
                 }
             } else {
-                raw_body_lines.extend(shape.paragraphs);
+                raw_body_lines.extend(paragraphs);
             }
         }
 
@@ -326,6 +403,7 @@ pub fn parse_pptx_bytes(bytes: &[u8]) -> Result<Vec<RawSlide>, String> {
         };
 
         let mut notes = String::new();
+        let mut note_paragraphs = Vec::new();
         if let Some(slide_rels_xml) = entries.get(&slide_rels_path) {
             if let Some(notes_target) =
                 find_relationship_by_type_suffix(slide_rels_xml, "/notesSlide")
@@ -333,7 +411,6 @@ pub fn parse_pptx_bytes(bytes: &[u8]) -> Result<Vec<RawSlide>, String> {
                 let notes_path = resolve_zip_path(slide_path, &notes_target);
                 if let Some(notes_xml) = entries.get(&notes_path) {
                     let note_shapes = extract_shapes(notes_xml);
-                    let mut note_paragraphs = Vec::new();
                     for shape in note_shapes {
                         if let Some(ref ph) = shape.placeholder_type {
                             if ignored_notes_ph.contains(ph.as_str()) {
@@ -342,9 +419,21 @@ pub fn parse_pptx_bytes(bytes: &[u8]) -> Result<Vec<RawSlide>, String> {
                         }
                         note_paragraphs.extend(shape.paragraphs);
                     }
-                    notes = note_paragraphs.join("\n\n").trim().to_string();
+                    notes = note_paragraphs
+                        .iter()
+                        .map(paragraph_text)
+                        .collect::<Vec<_>>()
+                        .join("\n\n");
                 }
             }
+        }
+
+        // Trạng thái được phát lại mỗi lần chuyển slide nên không gửi kèm bản trùng với `notes`
+        let has_formatting = note_paragraphs
+            .iter()
+            .any(|p| p.list.is_some() || p.runs.iter().any(|r| r.bold));
+        if !has_formatting {
+            note_paragraphs.clear();
         }
 
         slides.push(RawSlide {
@@ -352,6 +441,7 @@ pub fn parse_pptx_bytes(bytes: &[u8]) -> Result<Vec<RawSlide>, String> {
             title,
             body_lines,
             notes,
+            note_paragraphs,
         });
     }
 

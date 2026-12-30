@@ -10,7 +10,7 @@ use pocket_presenter_lib::{
     server::{start_presenter_server, ServerOptions},
     slide_render::render_pptx_slide_svg,
     slide_svg::render_slide_preview_svg,
-    types::SlideData,
+    types::{NoteList, NoteParagraph, NoteRun, SlideData},
 };
 use reqwest::{redirect::Policy, Client, StatusCode};
 use serde_json::{json, Value};
@@ -203,6 +203,63 @@ fn pptx_parser_extracts_vietnamese_slides_and_notes_without_sld_num() {
     assert!(!slides[0].notes.ends_with("\n1"));
 }
 
+#[test]
+fn pptx_parser_keeps_bold_and_lists_in_notes() {
+    let notes = r#"<p:notes xmlns:a="a" xmlns:p="p"><p:cSld><p:spTree><p:sp>
+<p:nvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:txBody><a:bodyPr/><a:lstStyle/>
+<a:p><a:r><a:rPr lang="vi-VN" dirty="0"/><a:t>Nhớ nhắc </a:t></a:r><a:r><a:rPr lang="vi-VN" b="1" dirty="0"/><a:t> doanh thu </a:t></a:r><a:r><a:t>quý &amp; năm</a:t></a:r><a:endParaRPr b="1"/></a:p>
+<a:p><a:pPr marL="171450" indent="-171450"><a:buFont typeface="Arial"/><a:buChar char="•"/></a:pPr><a:r><a:rPr b="0"/><a:t>Ý một</a:t></a:r></a:p>
+<a:p><a:pPr marL="685800" lvl='1' indent="-228600"><a:buAutoNum type='alphaLcParenR' startAt='3'/></a:pPr><a:r><a:t>Ý con</a:t></a:r></a:p>
+<a:p><a:pPr><a:buNone/></a:pPr><a:r><a:t/></a:r><a:r><a:t>Kết</a:t></a:r></a:p>
+</p:txBody></p:sp></p:spTree></p:cSld></p:notes>"#;
+    let pptx = build_zip(&[
+        ("ppt/slides/slide1.xml", "<p:sld/>"),
+        (
+            "ppt/slides/_rels/slide1.xml.rels",
+            r#"<Relationships><Relationship Id="r1" Type="x/notesSlide" Target="../notesSlides/notesSlide1.xml"/></Relationships>"#,
+        ),
+        ("ppt/notesSlides/notesSlide1.xml", notes),
+    ]);
+    let slide = parse_pptx_bytes(&pptx).unwrap().remove(0);
+    assert_eq!(
+        slide.notes,
+        "Nhớ nhắc doanh thu quý & năm\n\nÝ một\n\nÝ con\n\nKết"
+    );
+
+    let run = |text: &str, bold| NoteRun {
+        text: text.to_string(),
+        bold,
+    };
+    let para = |runs, list, level| NoteParagraph { runs, list, level };
+    assert_eq!(
+        slide.note_paragraphs,
+        vec![
+            para(
+                vec![
+                    run("Nhớ nhắc", false),
+                    run(" doanh thu", true),
+                    run(" quý & năm", false)
+                ],
+                None,
+                0
+            ),
+            para(vec![run("Ý một", false)], Some(NoteList::Bullet), 0),
+            para(
+                vec![run("Ý con", false)],
+                Some(NoteList::Number {
+                    start: 3,
+                    format: 'a'
+                }),
+                1
+            ),
+            para(vec![run("Kết", false)], None, 0),
+        ]
+    );
+
+    let plain = build_minimal_pptx(&[("Tiêu đề", &["A"], "Không định dạng")]);
+    assert!(parse_pptx_bytes(&plain).unwrap()[0].note_paragraphs.is_empty());
+}
+
 fn build_visual_pptx() -> Vec<u8> {
     let slide = r#"<p:sld xmlns:a="a" xmlns:p="p" xmlns:r="r"><p:cSld>
 <p:bg><p:bgPr><a:solidFill><a:srgbClr val="102030"/></a:solidFill></p:bgPr></p:bg><p:spTree>
@@ -253,6 +310,7 @@ fn slide_svg_escapes_xss_payloads() {
             title: "<script>alert(\"xss\")</script>".to_string(),
             body_lines: vec!["<img src=x onerror=alert(1)>".to_string()],
             notes: String::new(),
+            note_paragraphs: Vec::new(),
             preview_url: "/api/slides/test/1.svg".to_string(),
         },
         3,
@@ -1296,6 +1354,126 @@ async fn server_localizes_device_and_host_independently() {
             .await
             .unwrap();
         assert_eq!(rejected["error"], wrong_otp);
+    }
+
+    server.stop().await;
+    let _ = std::fs::remove_dir_all(cache_dir);
+}
+
+#[tokio::test]
+async fn server_stop_closes_host_socket_so_panel_can_reconnect() {
+    let cache_dir = std::env::temp_dir().join(format!("pp-rust-stop-{}", std::process::id()));
+    let server = start_presenter_server(ServerOptions {
+        port: 0,
+        enable_powerpoint_polling: false,
+        cache_dir: cache_dir.clone(),
+        ..ServerOptions::default()
+    })
+    .await
+    .expect("start server");
+
+    let (mut host_ws, _) = connect_async(format!("ws://127.0.0.1:{}/ws?role=host", server.port))
+        .await
+        .expect("connect host ws");
+    let _initial_state = timeout(Duration::from_secs(3), host_ws.next())
+        .await
+        .unwrap();
+
+    timeout(Duration::from_secs(3), server.stop())
+        .await
+        .expect("stop must not hang on an open host socket");
+
+    let closed = timeout(Duration::from_secs(3), async {
+        while let Some(Ok(msg)) = host_ws.next().await {
+            if matches!(msg, Message::Close(_)) {
+                break;
+            }
+        }
+    })
+    .await;
+    assert!(closed.is_ok(), "host socket still open after server stopped");
+
+    let _ = std::fs::remove_dir_all(cache_dir);
+}
+
+#[tokio::test]
+async fn server_removes_only_stale_uploads() {
+    let cache_dir = std::env::temp_dir().join(format!("pp-rust-uploads-{}", std::process::id()));
+    let uploads = cache_dir.join("uploads");
+    std::fs::create_dir_all(&uploads).unwrap();
+    let write_aged = |name: &str, days: u64| {
+        let path = uploads.join(name);
+        let file = std::fs::File::create(&path).unwrap();
+        file.set_modified(std::time::SystemTime::now() - Duration::from_secs(days * 86_400))
+            .unwrap();
+        path
+    };
+    let stale = write_aged("cu.pptx", 8);
+    let recent = write_aged("moi.pptx", 6);
+
+    let server = start_presenter_server(ServerOptions {
+        port: 0,
+        enable_powerpoint_polling: false,
+        cache_dir: cache_dir.clone(),
+        ..ServerOptions::default()
+    })
+    .await
+    .expect("start server");
+    assert!(!stale.exists());
+    assert!(recent.exists());
+
+    let stale_later = write_aged("cu-2.pptx", 8);
+    let res = Client::new()
+        .post(format!("http://127.0.0.1:{}/api/host/upload-pptx", server.port))
+        .header("X-File-Name", "deck.pptx")
+        .body(build_minimal_pptx(&[("Trang Một", &["A"], "")]))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert!(!stale_later.exists());
+    assert!(recent.exists());
+    assert!(uploads.join("deck.pptx").exists());
+
+    server.stop().await;
+    let _ = std::fs::remove_dir_all(cache_dir);
+}
+
+#[tokio::test]
+async fn host_panel_shows_app_info_and_opens_only_known_links() {
+    let cache_dir = std::env::temp_dir().join(format!("pp-rust-about-{}", std::process::id()));
+    let server = start_presenter_server(ServerOptions {
+        port: 0,
+        enable_powerpoint_polling: false,
+        cache_dir: cache_dir.clone(),
+        ..ServerOptions::default()
+    })
+    .await
+    .expect("start server");
+    let base_url = format!("http://127.0.0.1:{}", server.port);
+    let client = Client::new();
+
+    let info: Value = client
+        .get(format!("{base_url}/api/host/info"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    // Bộ cài lấy phiên bản từ tauri.conf.json, hộp thoại lấy từ Cargo.toml: hai nơi phải khớp nhau
+    let tauri_conf: Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+    assert_eq!(info["app"]["version"], tauri_conf["version"]);
+    assert_eq!(info["app"]["author"], env!("CARGO_PKG_AUTHORS"));
+
+    for body in [json!({ "link": "https://example.com" }), json!({})] {
+        let res = client
+            .post(format!("{base_url}/api/host/open-link"))
+            .json(&body)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::BAD_REQUEST);
     }
 
     server.stop().await;

@@ -397,6 +397,93 @@
   btnViewerNext.addEventListener('click', () => btnNext.click());
   btnViewerClose.addEventListener('click', () => closeAllDialogs());
 
+  // Vuốt ngang để chuyển slide. Chỉ gắn ở khung phóng to: ở vùng ghi chú sẽ lẫn với cuộn đọc.
+  const SWIPE_MIN_DISTANCE = 50;
+  const viewerStage = slideViewer.querySelector('.viewer-stage');
+  /** @type {{ x: number, y: number } | null} */
+  let swipeStart = null;
+
+  viewerStage.addEventListener(
+    'touchstart',
+    (e) => {
+      // Hai ngón là phóng to; đang phóng to thì kéo ngang là để xem phần khác của slide
+      const isZoomed = (window.visualViewport?.scale ?? 1) > 1.01;
+      swipeStart =
+        e.touches.length === 1 && !isZoomed
+          ? { x: e.touches[0].clientX, y: e.touches[0].clientY }
+          : null;
+    },
+    { passive: true }
+  );
+  viewerStage.addEventListener(
+    'touchend',
+    (e) => {
+      if (!swipeStart) return;
+      const dx = e.changedTouches[0].clientX - swipeStart.x;
+      const dy = e.changedTouches[0].clientY - swipeStart.y;
+      swipeStart = null;
+      if (Math.abs(dx) < SWIPE_MIN_DISTANCE || Math.abs(dx) < Math.abs(dy) * 2) return;
+      (dx < 0 ? btnViewerNext : btnViewerPrev).click();
+    },
+    { passive: true }
+  );
+  viewerStage.addEventListener('touchcancel', () => {
+    swipeStart = null;
+  });
+
+  // =========================================================================
+  // GHI CHÚ CÓ CHỮ ĐẬM & DANH SÁCH
+  // =========================================================================
+  function appendNoteRuns(parent, runs) {
+    for (const run of runs) {
+      if (run.bold) {
+        const strong = document.createElement('strong');
+        strong.textContent = run.text;
+        parent.appendChild(strong);
+      } else {
+        parent.appendChild(document.createTextNode(run.text));
+      }
+    }
+  }
+
+  // Hai danh sách liền nhau cùng cấp nhưng khác kiểu đánh số hoặc số bắt đầu là hai danh sách riêng
+  function isSameNoteList(a, b) {
+    return a.kind === b.kind && a.format === b.format && a.start === b.start;
+  }
+
+  function renderRichNotes(container, paragraphs) {
+    /** Các danh sách đang mở, từ cấp ngoài vào cấp trong. */
+    let openLists = [];
+    for (const { runs, list, level } of paragraphs) {
+      if (!list) {
+        openLists = [];
+        const p = document.createElement('p');
+        p.className = 'notes-paragraph';
+        appendNoteRuns(p, runs);
+        container.appendChild(p);
+        continue;
+      }
+      openLists = openLists.filter(
+        (l) => l.level < level || (l.level === level && isSameNoteList(l.list, list))
+      );
+      let target = openLists[openLists.length - 1];
+      if (!target || target.level < level) {
+        const el = document.createElement(list.kind === 'number' ? 'ol' : 'ul');
+        el.className = 'notes-list';
+        if (list.kind === 'number') {
+          el.start = list.start;
+          el.type = list.format;
+        }
+        (target ? target.el.lastElementChild : container).appendChild(el);
+        target = { el, level, list };
+        openLists.push(target);
+      }
+      const li = document.createElement('li');
+      appendNoteRuns(li, runs);
+      target.el.appendChild(li);
+    }
+  }
+
   // =========================================================================
   // RENDER TRẠNG THÁI PRESENTER
   // =========================================================================
@@ -604,7 +691,9 @@
       slideTitle.textContent = curSlide.title;
       notesContent.replaceChildren();
 
-      if (curSlide.notes && curSlide.notes.trim().length > 0) {
+      if (curSlide.noteParagraphs?.length > 0) {
+        renderRichNotes(notesContent, curSlide.noteParagraphs);
+      } else if (curSlide.notes && curSlide.notes.trim().length > 0) {
         const paragraphs = curSlide.notes.split(/\n{2,}/);
         for (const para of paragraphs) {
           const trimmed = para.trim();
@@ -680,6 +769,27 @@
   // =========================================================================
   // ĐỒNG HỒ ĐẾM GIỜ SÂN KHẤU (Cảnh báo 20% còn lại & quá giờ)
   // =========================================================================
+  // Dài hơn hẳn các nhịp rung khi bấm nút (14–24 ms) để nhận ra mà không cần nhìn màn hình
+  const TIMER_CUE_PATTERNS = {
+    warn: [250, 150, 250],
+    overtime: [600, 200, 600, 200, 600],
+  };
+  /** @type {{ urgency: string, targetSec: number } | null} */
+  let lastTimerCue = null;
+
+  // Chỉ rung khi đồng hồ tự chạy qua mốc, không rung khi vừa mở trang hoặc vừa đổi thời lượng
+  function cueTimerMilestone(urgency, targetSec, isRunning) {
+    const crossed =
+      isRunning &&
+      lastTimerCue !== null &&
+      lastTimerCue.targetSec === targetSec &&
+      lastTimerCue.urgency !== urgency;
+    lastTimerCue = { urgency, targetSec };
+    if (crossed && TIMER_CUE_PATTERNS[urgency]) {
+      vibrateHaptic(TIMER_CUE_PATTERNS[urgency]);
+    }
+  }
+
   function updateTimerTick() {
     if (!presenterState || !presenterState.timer) return;
     const timer = presenterState.timer;
@@ -703,13 +813,14 @@
     }
 
     const remainingRatio = (targetSec - elapsedSec) / targetSec;
+    let urgency = 'normal';
     if (elapsedSec >= targetSec) {
-      btnOpenTimer.dataset.urgency = 'overtime';
+      urgency = 'overtime';
     } else if (remainingRatio <= 0.2 && elapsedSec > 0) {
-      btnOpenTimer.dataset.urgency = 'warn';
-    } else {
-      btnOpenTimer.dataset.urgency = 'normal';
+      urgency = 'warn';
     }
+    btnOpenTimer.dataset.urgency = urgency;
+    cueTimerMilestone(urgency, targetSec, timer.status === 'running');
   }
 
   window.setInterval(updateTimerTick, 500);
@@ -946,25 +1057,24 @@
   // =========================================================================
   // CỤM NÚT ĐIỀU KHIỂN SLIDE + HAPTIC (Android Vibration & iOS Taptic)
   // =========================================================================
+  // Khi đang trình chiếu, một lần bấm có thể chỉ chạy thêm một bước hiệu ứng mà chưa sang trang,
+  // nên số trang phải đợi máy tính báo về; đoán trước sẽ làm giao diện nhảy tới rồi giật lùi.
+  function previewSlideStep(delta) {
+    if (!presenterState || presenterState.slideShowActive) return;
+    const target = presenterState.currentSlide + delta;
+    if (target < 1 || target > presenterState.totalSlides) return;
+    renderPresenterState({ ...presenterState, currentSlide: target });
+  }
+
   btnNext.addEventListener('click', () => {
     vibrateHaptic(22);
-    if (presenterState && presenterState.currentSlide < presenterState.totalSlides) {
-      renderPresenterState({
-        ...presenterState,
-        currentSlide: presenterState.currentSlide + 1,
-      });
-    }
+    previewSlideStep(1);
     sendAction({ type: 'next' });
   });
 
   btnPrev.addEventListener('click', () => {
     vibrateHaptic(18);
-    if (presenterState && presenterState.currentSlide > 1) {
-      renderPresenterState({
-        ...presenterState,
-        currentSlide: presenterState.currentSlide - 1,
-      });
-    }
+    previewSlideStep(-1);
     sendAction({ type: 'prev' });
   });
 

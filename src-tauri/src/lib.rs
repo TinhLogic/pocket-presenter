@@ -2,6 +2,8 @@ pub mod auth;
 pub mod i18n;
 pub mod network;
 pub mod powerpoint_bridge;
+#[cfg(any(target_os = "windows", test))]
+mod powershell_worker;
 pub mod pptx_parser;
 pub mod server;
 pub mod slide_render;
@@ -12,7 +14,10 @@ use auth::AuthConfig;
 use i18n::Lang;
 use server::{start_presenter_server, RunningPresenterServer, ServerOptions};
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
 use tauri::{
     menu::{MenuBuilder, MenuItem, MenuItemBuilder, PredefinedMenuItem},
     tray::TrayIconBuilder,
@@ -23,6 +28,7 @@ use tokio::sync::Mutex;
 struct ManagedServerState {
     running: Mutex<Option<RunningPresenterServer>>,
     cache_dir: PathBuf,
+    window_visible: Arc<AtomicBool>,
     status_item: MenuItem<Wry>,
     show_item: MenuItem<Wry>,
     toggle_item: MenuItem<Wry>,
@@ -75,6 +81,7 @@ fn save_language(app_handle: &AppHandle, lang: Lang) {
 async fn boot_embedded_server(
     app_handle: &AppHandle,
     cache_dir: PathBuf,
+    window_visible: Arc<AtomicBool>,
 ) -> Result<RunningPresenterServer, String> {
     let quit_handle = app_handle.clone();
     let on_quit: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
@@ -103,6 +110,7 @@ async fn boot_embedded_server(
         on_quit_requested: Some(on_quit.clone()),
         language,
         on_language_changed: Some(on_language_changed.clone()),
+        host_window_visible: window_visible.clone(),
     };
 
     match start_presenter_server(opts_primary).await {
@@ -117,9 +125,16 @@ async fn boot_embedded_server(
                 on_quit_requested: Some(on_quit),
                 language,
                 on_language_changed: Some(on_language_changed),
+                host_window_visible: window_visible,
             };
             start_presenter_server(opts_fallback).await
         }
+    }
+}
+
+fn set_window_visible(app_handle: &AppHandle, visible: bool) {
+    if let Some(st) = app_handle.try_state::<Arc<ManagedServerState>>() {
+        st.window_visible.store(visible, Ordering::Relaxed);
     }
 }
 
@@ -138,6 +153,7 @@ fn show_host_window(app_handle: &AppHandle, port_opt: Option<u16>) {
             }
         }
         let _ = window.show();
+        set_window_visible(app_handle, true);
         let _ = window.unminimize();
         let _ = window.set_focus();
     }
@@ -152,9 +168,12 @@ pub fn run() {
                 .app_cache_dir()
                 .unwrap_or_else(|_| std::env::temp_dir().join("pocket-presenter"));
 
+            let window_visible = Arc::new(AtomicBool::new(false));
+
             let server = tauri::async_runtime::block_on(boot_embedded_server(
                 &app_handle,
                 cache_dir.clone(),
+                window_visible.clone(),
             ))
             .map_err(|e| std::io::Error::other(format!("Failed to start server: {}", e)))?;
             let initial_port = server.port;
@@ -188,6 +207,7 @@ pub fn run() {
             let managed = Arc::new(ManagedServerState {
                 running: Mutex::new(Some(server)),
                 cache_dir,
+                window_visible,
                 status_item,
                 show_item,
                 toggle_item,
@@ -241,9 +261,15 @@ pub fn run() {
                                     let _ = st.new_qr_item.set_enabled(false);
                                     if let Some(win) = h.get_webview_window("main") {
                                         let _ = win.hide();
+                                        set_window_visible(&h, false);
                                     }
                                 } else if let Ok(new_srv) =
-                                    boot_embedded_server(&h, st.cache_dir.clone()).await
+                                    boot_embedded_server(
+                                        &h,
+                                        st.cache_dir.clone(),
+                                        st.window_visible.clone(),
+                                    )
+                                    .await
                                 {
                                     let port = new_srv.port;
                                     *st.running.lock().await = Some(new_srv);
@@ -272,6 +298,7 @@ pub fn run() {
                 // Đóng cửa sổ chỉ ẩn xuống Menu Bar để không làm đứt kết nối điện thoại khi đang thuyết trình
                 api.prevent_close();
                 let _ = window.hide();
+                set_window_visible(window.app_handle(), false);
             }
         })
         .build(tauri::generate_context!())

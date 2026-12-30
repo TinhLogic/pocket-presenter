@@ -37,7 +37,7 @@ use std::{
         atomic::{AtomicBool, AtomicU64, Ordering},
         Arc, RwLock,
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tokio::{
     net::TcpListener,
@@ -48,6 +48,9 @@ use tokio::{
 const SESSION_COOKIE_NAME: &str = "pp_session";
 const QR_CHALLENGE_COOKIE_NAME: &str = "pp_qr_challenge";
 const MAX_UPLOAD_BYTES: usize = 80 * 1024 * 1024;
+const UPLOAD_RETENTION: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+const ACTIVE_POLL_INTERVAL: Duration = Duration::from_millis(350);
+const IDLE_POLL_INTERVAL: Duration = Duration::from_secs(2);
 
 // Nhúng toàn bộ giao diện tĩnh public/* và bài mẫu .pptx thẳng vào file binary Rust
 const ASSET_INDEX_HTML: &str = include_str!("../../public/index.html");
@@ -75,6 +78,8 @@ pub struct ServerOptions {
     /// Ngôn ngữ của app trên máy tính; thiết bị điều khiển tự theo `Accept-Language` của nó.
     pub language: Lang,
     pub on_language_changed: Option<Arc<dyn Fn(Lang) + Send + Sync>>,
+    /// Cửa sổ điều phối có đang hiện không; ẩn và không có thiết bị nào thì giãn nhịp đồng bộ.
+    pub host_window_visible: Arc<AtomicBool>,
 }
 
 impl Default for ServerOptions {
@@ -89,6 +94,7 @@ impl Default for ServerOptions {
             on_quit_requested: None,
             language: Lang::default(),
             on_language_changed: None,
+            host_window_visible: Arc::new(AtomicBool::new(true)),
         }
     }
 }
@@ -122,9 +128,6 @@ fn empty_presenter_state(
         powerpoint_running,
         slide_show_active: false,
         can_launch_power_point: false,
-        can_export_png: false,
-        png_exported: false,
-        exporting_png: false,
         current_slide: 0,
         total_slides: 0,
         screen_mode: ScreenMode::Standalone,
@@ -149,6 +152,14 @@ enum WsOut {
     Close4001(String),
 }
 
+type SocketMap = Mutex<HashMap<u64, mpsc::UnboundedSender<WsOut>>>;
+
+async fn close_sockets(sockets: &SocketMap, reason: &str) {
+    for tx in sockets.lock().await.values() {
+        let _ = tx.send(WsOut::Close4001(reason.to_string()));
+    }
+}
+
 pub struct AppState {
     actual_port: u16,
     enable_powerpoint_polling: bool,
@@ -159,8 +170,9 @@ pub struct AppState {
     slide_visuals: Mutex<SlideVisualCache>,
     poll_in_flight: AtomicBool,
     next_ws_id: AtomicU64,
-    host_sockets: Mutex<HashMap<u64, mpsc::UnboundedSender<WsOut>>>,
-    device_sockets: Mutex<HashMap<u64, mpsc::UnboundedSender<WsOut>>>,
+    host_sockets: SocketMap,
+    device_sockets: SocketMap,
+    host_window_visible: Arc<AtomicBool>,
     clock_fn: Arc<dyn Fn() -> u64 + Send + Sync>,
     on_quit_requested: Option<Arc<dyn Fn() + Send + Sync>>,
     host_language: RwLock<Lang>,
@@ -240,10 +252,19 @@ impl AppState {
     }
 
     async fn disconnect_all_device_sockets(&self, reason: &str) {
-        let guard = self.device_sockets.lock().await;
-        for tx in guard.values() {
-            let _ = tx.send(WsOut::Close4001(reason.to_string()));
-        }
+        close_sockets(&self.device_sockets, reason).await;
+    }
+
+    /// Socket đã nâng cấp sống ngoài `axum::serve` nên tắt server không tự đóng chúng.
+    async fn disconnect_all_sockets(&self, reason: &str) {
+        close_sockets(&self.device_sockets, reason).await;
+        close_sockets(&self.host_sockets, reason).await;
+    }
+
+    /// Không có ai xem trạng thái: chưa thiết bị nào kết nối và cửa sổ trên máy tính đang ẩn.
+    async fn is_unwatched(&self) -> bool {
+        !self.host_window_visible.load(Ordering::Relaxed)
+            && self.device_sockets.lock().await.is_empty()
     }
 
     async fn broadcast_state(&self, force: bool) {
@@ -313,9 +334,6 @@ impl AppState {
                         powerpoint_running: true,
                         slide_show_active: live.slide_show_active,
                         can_launch_power_point: true,
-                        can_export_png: false,
-                        png_exported: false,
-                        exporting_png: false,
                         current_slide: live.current_slide,
                         total_slides,
                         screen_mode: live.screen_mode,
@@ -340,9 +358,6 @@ impl AppState {
                         powerpoint_running: live.running,
                         slide_show_active: false,
                         can_launch_power_point: deck.file_path.exists(),
-                        can_export_png: false,
-                        png_exported: false,
-                        exporting_png: false,
                         current_slide: deck.current_slide,
                         total_slides: deck.slides.len(),
                         screen_mode: deck.screen_mode,
@@ -371,9 +386,6 @@ impl AppState {
                     powerpoint_running: false,
                     slide_show_active: false,
                     can_launch_power_point: false,
-                    can_export_png: false,
-                    png_exported: false,
-                    exporting_png: false,
                     current_slide: deck.current_slide,
                     total_slides: deck.slides.len(),
                     screen_mode: deck.screen_mode,
@@ -440,7 +452,7 @@ impl AppState {
                 }
                 self.broadcast_state(true).await;
             }
-            ClientActionMessage::Refresh | ClientActionMessage::ExportPng => {
+            ClientActionMessage::Refresh => {
                 self.sync_presenter_state(true).await;
             }
             ClientActionMessage::StartShow { mode } => {
@@ -1207,6 +1219,10 @@ async fn handle_host_info(
             "connectedClients": host_ws_cnt + dev_ws_cnt,
             "externalClients": dev_ws_cnt,
             "state": presenter_state,
+            "app": {
+                "version": env!("CARGO_PKG_VERSION"),
+                "author": env!("CARGO_PKG_AUTHORS"),
+            },
         }),
     )
 }
@@ -1297,6 +1313,49 @@ async fn handle_host_language(
     json_response(StatusCode::OK, json!({ "language": lang.as_str() }))
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum ProjectLink {
+    Source,
+    Issues,
+}
+
+#[derive(Deserialize)]
+struct HostOpenLinkBody {
+    link: ProjectLink,
+}
+
+/// Mở trang của dự án bằng trình duyệt mặc định, vì cửa sổ Tauri chặn link mở ra ngoài.
+/// Chỉ nhận các link cố định để trang web khác không lợi dụng mở địa chỉ tùy ý.
+async fn handle_host_open_link(
+    State(state): State<Arc<AppState>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    body: Bytes,
+) -> Response {
+    if !is_loopback_addr(peer) {
+        return json_response(StatusCode::FORBIDDEN, json!({ "error": "Forbidden" }));
+    }
+    let Ok(HostOpenLinkBody { link }) = serde_json::from_slice(&body) else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({ "error": state.host_lang().err_invalid_data() }),
+        );
+    };
+    let url = match link {
+        ProjectLink::Source => env!("CARGO_PKG_REPOSITORY"),
+        ProjectLink::Issues => concat!(env!("CARGO_PKG_REPOSITORY"), "/issues"),
+    };
+    let opened = tokio::task::spawn_blocking(move || open::that_detached(url)).await;
+    if matches!(opened, Ok(Ok(()))) {
+        json_response(StatusCode::OK, json!({ "ok": true }))
+    } else {
+        json_response(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            json!({ "error": "OPEN_LINK_FAILED" }),
+        )
+    }
+}
+
 async fn handle_host_quit_app(
     State(state): State<Arc<AppState>>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -1312,6 +1371,27 @@ async fn handle_host_quit_app(
         });
     }
     json_response(StatusCode::OK, json!({ "ok": true }))
+}
+
+/// Xóa các bản sao .pptx lâu không đụng tới. Không xóa hết mỗi lần khởi động vì PowerPoint có thể
+/// vẫn đang mở, hoặc người dùng đã sửa và lưu ngay trên bản sao đó.
+async fn remove_stale_uploads(uploads_dir: &std::path::Path) {
+    let Ok(mut entries) = tokio::fs::read_dir(uploads_dir).await else {
+        return;
+    };
+    while let Ok(Some(entry)) = entries.next_entry().await {
+        let Ok(meta) = entry.metadata().await else {
+            continue;
+        };
+        let is_stale = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|age| age > UPLOAD_RETENTION);
+        if meta.is_file() && is_stale {
+            let _ = tokio::fs::remove_file(entry.path()).await;
+        }
+    }
 }
 
 async fn handle_host_upload_pptx(
@@ -1374,6 +1454,7 @@ async fn handle_host_upload_pptx(
     let saved_path = state.uploads_dir.join(final_disk_name);
     let _ = tokio::fs::create_dir_all(&state.uploads_dir).await;
     let _ = tokio::fs::write(&saved_path, &body).await;
+    remove_stale_uploads(&state.uploads_dir).await;
 
     let slides: Vec<SlideData> = parsed_slides
         .into_iter()
@@ -1382,6 +1463,7 @@ async fn handle_host_upload_pptx(
             title: s.title,
             body_lines: s.body_lines,
             notes: s.notes,
+            note_paragraphs: s.note_paragraphs,
             preview_url: format!("/api/slides/{}/{}.svg", deck_id, s.index),
         })
         .collect();
@@ -1629,7 +1711,7 @@ impl RunningPresenterServer {
     pub async fn stop(mut self) {
         self.poll_handle.abort();
         self.state
-            .disconnect_all_device_sockets("Server stopped")
+            .disconnect_all_sockets("Server stopped")
             .await;
         if let Some(tx) = self.shutdown_tx.take() {
             let _ = tx.send(());
@@ -1652,6 +1734,7 @@ pub async fn start_presenter_server(
 
     let uploads_dir = options.cache_dir.join("uploads");
     let _ = tokio::fs::create_dir_all(&uploads_dir).await;
+    remove_stale_uploads(&uploads_dir).await;
 
     let clock_fn = options
         .clock_fn
@@ -1684,6 +1767,7 @@ pub async fn start_presenter_server(
         next_ws_id: AtomicU64::new(1),
         host_sockets: Mutex::new(HashMap::new()),
         device_sockets: Mutex::new(HashMap::new()),
+        host_window_visible: options.host_window_visible,
         clock_fn,
         on_quit_requested: options.on_quit_requested,
         host_language: RwLock::new(options.language),
@@ -1757,6 +1841,7 @@ pub async fn start_presenter_server(
         .route("/api/host/rotate-otp", post(handle_host_rotate_pairing))
         .route("/api/host/revoke-sessions", post(handle_host_revoke_sessions))
         .route("/api/host/language", post(handle_host_language))
+        .route("/api/host/open-link", post(handle_host_open_link))
         .route("/api/host/quit-app", post(handle_host_quit_app))
         .route(
             "/api/host/upload-pptx",
@@ -1767,10 +1852,16 @@ pub async fn start_presenter_server(
 
     let poll_state = app_state.clone();
     let poll_handle = tokio::spawn(async move {
-        let mut interval = tokio::time::interval(Duration::from_millis(350));
+        let mut interval = tokio::time::interval(ACTIVE_POLL_INTERVAL);
+        let mut last_sync = Instant::now();
         loop {
             interval.tick().await;
+            // Vẫn kiểm tra theo nhịp nhanh để đồng bộ lại ngay khi có thiết bị vào hoặc cửa sổ hiện
+            if last_sync.elapsed() < IDLE_POLL_INTERVAL && poll_state.is_unwatched().await {
+                continue;
+            }
             poll_state.sync_presenter_state(false).await;
+            last_sync = Instant::now();
         }
     });
 

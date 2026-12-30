@@ -180,6 +180,13 @@
     'Đã nạp {deck} ({count} slide) — bấm trình chiếu để bắt đầu':
       'Loaded {deck} (slides: {count}) — press Present to start',
     'Không đọc được tệp .pptx này': "Couldn't read this .pptx file",
+    'Thông tin ứng dụng': 'About this app',
+    'Điều khiển PowerPoint và xem ghi chú từ điện thoại, iPad':
+      'Control PowerPoint and read your notes from a phone or iPad',
+    'Phiên bản': 'Version',
+    'Tác giả': 'Author',
+    'Mã nguồn trên GitHub': 'Source on GitHub',
+    'Báo lỗi': 'Report a problem',
     'Mã OTP kết nối': 'Connection OTP',
     'Nhập 6 số dưới đây trên thiết bị vừa quét mã':
       'Enter these 6 digits on the device that scanned the code',
