@@ -1,8 +1,9 @@
 [package]
 name = "pocket-presenter"
 version = "0.1.0"
-description = "Wireless macOS PowerPoint Presenter View with 2FA QR + OTP pairing"
+description = "Wireless PowerPoint Presenter View for macOS & Windows with 2FA QR + OTP pairing"
 authors = ["Nguyen Duy Tinh"]
+license = "MIT"
 repository = "https://github.com/TinhLogic/pocket-presenter"
 edition = "2021"
 
