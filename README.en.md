@@ -12,6 +12,18 @@
   <a href="README.md">Tiếng Việt</a> | <b>English</b>
 </p>
 
+<p align="center">
+  <a href="#installation"><img src="https://img.shields.io/badge/INSTALL%20ON-MACOS-2F3B49?style=for-the-badge" alt="Install on macOS" /></a>
+  <a href="#installation"><img src="https://img.shields.io/badge/INSTALL%20ON-WINDOWS-0078D6?style=for-the-badge" alt="Install on Windows" /></a>
+</p>
+
+<p align="center">
+  <a href="src-tauri/Cargo.toml"><img src="https://img.shields.io/badge/version-v0.1.0-fe7d37" alt="Version v0.1.0" /></a>
+  <a href="#for-developers"><img src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows-Rust%20%C2%B7%20Tauri%20v2-CE422B" alt="macOS · Windows - Rust · Tauri v2" /></a>
+  <a href="#requirements"><img src="https://img.shields.io/badge/iOS%20%C2%B7%20iPadOS%20%C2%B7%20Android-Web%20Browser-2ea44f" alt="iOS · iPadOS · Android - Web Browser" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-007ec6" alt="MIT License" /></a>
+</p>
+
 <table>
   <tbody>
     <tr>
