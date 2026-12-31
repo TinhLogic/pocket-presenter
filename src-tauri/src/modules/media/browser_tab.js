@@ -13,12 +13,30 @@
     else if (session && session.playbackState !== 'none') status = session.playbackState;
     else if (meta) status = 'unknown';
     const covers = [...(meta?.artwork || [])].map((a) => a.src).filter((s) => s.startsWith('https:'));
+    let artwork = covers[covers.length - 1] || '';
+    if (!artwork) {
+      const host = location.hostname.replace(/^www\./, '');
+      if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'music.youtube.com') {
+        const params = new URLSearchParams(location.search);
+        const pathMatch = location.pathname.match(/^\/(?:shorts|live)\/([A-Za-z0-9_-]{6,32})/);
+        const vid = params.get('v') || (pathMatch && pathMatch[1]) || '';
+        if (/^[A-Za-z0-9_-]{6,32}$/.test(vid)) {
+          artwork = `https://i.ytimg.com/vi/${vid}/maxresdefault.jpg`;
+        }
+      }
+    }
+    if (!artwork) {
+      const poster = media?.poster || '';
+      const og = document.querySelector('meta[property="og:image"]')?.content || '';
+      const fallback = poster.startsWith('https:') ? poster : og.startsWith('https:') ? og : '';
+      artwork = fallback;
+    }
     return JSON.stringify({
       status,
       title: meta?.title || '',
       artist: meta?.artist || '',
       album: meta?.album || '',
-      artwork: covers[covers.length - 1] || '',
+      artwork,
       position: media ? media.currentTime : null,
       // Buổi phát trực tiếp có thời lượng vô hạn, JSON sẽ ghi thành null
       duration: media ? media.duration : null,
@@ -28,6 +46,13 @@
   if (command === 'seek') {
     if (!media) return 'miss';
     media.currentTime = value;
+    return 'ok';
+  }
+
+  if (command === 'seekBy') {
+    if (!media) return 'miss';
+    const max = Number.isFinite(media.duration) ? media.duration : Infinity;
+    media.currentTime = Math.max(0, Math.min(max, media.currentTime + value));
     return 'ok';
   }
 

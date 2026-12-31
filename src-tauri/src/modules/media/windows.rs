@@ -190,6 +190,18 @@ fn act_on_session(session: &Session, action: MediaAction) -> WinResult<()> {
                     .saturating_mul(TICKS_PER_MS),
             )?
             .join()?,
+        MediaAction::MediaSeekRelative { delta_seconds } => {
+            if let Ok(timeline) = session.GetTimelineProperties() {
+                let end = timeline.EndTime()?.Duration;
+                let cur = timeline.Position()?.Duration;
+                let next = cur
+                    .saturating_add(i64::from(delta_seconds).saturating_mul(10_000_000))
+                    .clamp(0, end.max(0));
+                session.TryChangePlaybackPositionAsync(next)?.join()?
+            } else {
+                false
+            }
+        }
         MediaAction::MediaVolume { .. } => false,
     };
     Ok(())

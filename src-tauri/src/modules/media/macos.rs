@@ -182,16 +182,23 @@ impl Player {
                     album: String::new(),
                     position_ms: None,
                     duration_ms: None,
-                    artwork: Artwork::None,
+                    artwork: youtube_thumbnail_url(&tab.url)
+                        .map(Artwork::Url)
+                        .unwrap_or(Artwork::None),
                 },
             }));
         }
 
         let mut best: Option<Found> = None;
         for (tab, reply) in tabs.iter().zip(replies) {
-            let Some(sample) = reply.and_then(|r| parse_tab_reply(app, &tab.title, &r)) else {
+            let Some(mut sample) = reply.and_then(|r| parse_tab_reply(app, &tab.title, &r)) else {
                 continue;
             };
+            if sample.artwork == Artwork::None {
+                if let Some(url) = youtube_thumbnail_url(&tab.url) {
+                    sample.artwork = Artwork::Url(url);
+                }
+            }
             let found = Found {
                 target: Target {
                     app,
@@ -254,17 +261,20 @@ impl Player {
     }
 
     async fn act_on_player(&self, app: App, action: MediaAction) {
-        let command = match action {
+        let body = match action {
             MediaAction::MediaPlayPause => "playpause".to_string(),
             MediaAction::MediaNext => "next track".to_string(),
             MediaAction::MediaPrev => "previous track".to_string(),
             MediaAction::MediaSeek { position_ms } => {
                 format!("set player position to {}", position_ms / 1000)
             }
+            MediaAction::MediaSeekRelative { delta_seconds } => format!(
+                "set targetPos to (player position) + ({delta_seconds})\n  if targetPos < 0 then set targetPos to 0\n  set player position to targetPos"
+            ),
             MediaAction::MediaVolume { .. } => return,
         };
         let script = format!(
-            "tell application \"{}\" to {command}",
+            "tell application \"{}\"\n  {body}\nend tell",
             app.process_name()
         );
         let _ = run_script(&script, &[]).await;
@@ -278,11 +288,15 @@ impl Player {
             MediaAction::MediaSeek { position_ms } => {
                 format!("('seek', {})", position_ms as f64 / 1000.0)
             }
+            MediaAction::MediaSeekRelative { delta_seconds } => {
+                format!("('seekBy', {delta_seconds})")
+            }
             MediaAction::MediaVolume { .. } => return true,
         };
         let js = format!("{}{call}", TAB_JS.trim_end());
         let tab = Tab {
             reference,
+            url: String::new(),
             title: String::new(),
         };
         matches!(
@@ -297,7 +311,9 @@ impl Player {
             MediaAction::MediaPlayPause => "16",
             MediaAction::MediaNext => "17",
             MediaAction::MediaPrev => "18",
-            MediaAction::MediaSeek { .. } | MediaAction::MediaVolume { .. } => return,
+            MediaAction::MediaSeek { .. }
+            | MediaAction::MediaSeekRelative { .. }
+            | MediaAction::MediaVolume { .. } => return,
         };
         let reply = run_osascript(&["-l", "JavaScript", "-e", PRESS_MEDIA_KEY, key]).await;
         if let Ok(reply) = reply {
@@ -370,17 +386,26 @@ set rowSep to character id 30
 set out to ""
 tell application "Google Chrome"
   repeat with w in windows
-    if mode of w is not "incognito" then
-      set wid to id of w as text
-      set activeId to id of active tab of w as text
-      set tabIds to id of tabs of w
-      set tabUrls to URL of tabs of w
-      set tabTitles to title of tabs of w
-      repeat with i from 1 to count of tabIds
-        set tid to item i of tabIds as text
-        set out to out & wid & fieldSep & tid & fieldSep & (tid is activeId) & fieldSep & (item i of tabUrls) & fieldSep & (item i of tabTitles) & rowSep
-      end repeat
-    end if
+    try
+      if mode of w is not "incognito" then
+        set wid to id of w as text
+        set activeId to id of active tab of w as text
+        set tabIds to id of tabs of w
+        set tabUrls to URL of tabs of w
+        set tabTitles to title of tabs of w
+        repeat with i from 1 to count of tabIds
+          try
+            set u to item i of tabUrls
+            if u is not missing value then
+              set tid to item i of tabIds as text
+              set t to item i of tabTitles
+              if t is missing value then set t to ""
+              set out to out & wid & fieldSep & tid & fieldSep & (tid is activeId) & fieldSep & (u as text) & fieldSep & (t as text) & rowSep
+            end if
+          end try
+        end repeat
+      end if
+    end try
   end repeat
 end tell
 return out
@@ -398,7 +423,14 @@ tell application "Safari"
       set tabUrls to URL of tabs of w
       set tabTitles to name of tabs of w
       repeat with i from 1 to count of tabUrls
-        set out to out & wid & fieldSep & i & fieldSep & (i is activeIdx) & fieldSep & (item i of tabUrls) & fieldSep & (item i of tabTitles) & rowSep
+        try
+          set u to item i of tabUrls
+          if u is not missing value then
+            set t to item i of tabTitles
+            if t is missing value then set t to ""
+            set out to out & wid & fieldSep & i & fieldSep & (i is activeIdx) & fieldSep & (u as text) & fieldSep & (t as text) & rowSep
+          end if
+        end try
       end repeat
     end try
   end repeat
@@ -412,8 +444,18 @@ on run argv
   set rowSep to character id 30
   set out to ""
   repeat with i from 2 to (count of argv) by 2
-    set wid to item i of argv
-    set tid to item (i + 1) of argv
+    set widRaw to item i of argv
+    set tidRaw to item (i + 1) of argv
+    try
+      set wid to widRaw as integer
+    on error
+      set wid to widRaw
+    end try
+    try
+      set tid to tidRaw as integer
+    on error
+      set tid to tidRaw
+    end try
     try
       with timeout of 2 seconds
         tell application "Google Chrome"
@@ -583,7 +625,30 @@ fn parse_player_row(app: App, out: &str) -> Option<Found> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Tab {
     reference: TabRef,
+    url: String,
     title: String,
+}
+
+/// Lấy thumbnail công khai của YouTube / YouTube Music ngay từ URL tab, kể cả khi trình duyệt chưa bật JS.
+fn youtube_thumbnail_url(raw_url: &str) -> Option<String> {
+    let url = reqwest::Url::parse(raw_url).ok()?;
+    let host = url.host_str()?.trim_start_matches("www.");
+    if !matches!(host, "youtube.com" | "m.youtube.com" | "music.youtube.com") {
+        return None;
+    }
+    let id = url
+        .query_pairs()
+        .find_map(|(k, v)| (k == "v").then(|| v.into_owned()))
+        .or_else(|| {
+            let mut segs = url.path_segments()?;
+            let kind = segs.next()?;
+            matches!(kind, "shorts" | "live").then(|| segs.next().map(str::to_string))?
+        })?;
+    let valid = (6..=32).contains(&id.len())
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    valid.then(|| format!("https://i.ytimg.com/vi/{id}/maxresdefault.jpg"))
 }
 
 /// Trang chỉ dùng để nghe nhạc hoặc xem video. Các tab khác không bao giờ được đọc nội dung.
@@ -624,7 +689,14 @@ fn pick_media_tabs(out: &str, previous: Option<&TabRef>) -> Vec<Tab> {
             } else {
                 2
             };
-            Some((rank, Tab { reference, title }))
+            Some((
+                rank,
+                Tab {
+                    reference,
+                    url: url.to_string(),
+                    title,
+                },
+            ))
         })
         .collect();
     ranked.sort_by_key(|(rank, _)| *rank);
@@ -778,6 +850,24 @@ mod tests {
     fn tab_titles_lose_only_known_decorations() {
         assert_eq!(clean_tab_title("(Acoustic) Bài hát - YouTube Music"), "(Acoustic) Bài hát");
         assert_eq!(clean_tab_title("Bài - Ca sĩ"), "Bài - Ca sĩ");
+    }
+
+    #[test]
+    fn extracts_youtube_thumbnails_from_tab_urls() {
+        assert_eq!(
+            youtube_thumbnail_url("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42").as_deref(),
+            Some("https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg")
+        );
+        assert_eq!(
+            youtube_thumbnail_url("https://music.youtube.com/watch?v=abcDEF_1234").as_deref(),
+            Some("https://i.ytimg.com/vi/abcDEF_1234/maxresdefault.jpg")
+        );
+        assert_eq!(
+            youtube_thumbnail_url("https://www.youtube.com/shorts/xyz12345678").as_deref(),
+            Some("https://i.ytimg.com/vi/xyz12345678/maxresdefault.jpg")
+        );
+        assert!(youtube_thumbnail_url("https://www.youtube.com/").is_none());
+        assert!(youtube_thumbnail_url("https://www.youtube.com/watch?v=../evil").is_none());
     }
 
     #[test]

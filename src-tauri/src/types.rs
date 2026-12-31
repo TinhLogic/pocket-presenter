@@ -232,6 +232,10 @@ pub enum MediaAction {
     MediaSeek {
         position_ms: u64,
     },
+    #[serde(rename_all = "camelCase")]
+    MediaSeekRelative {
+        delta_seconds: i32,
+    },
     MediaVolume {
         percent: u8,
     },

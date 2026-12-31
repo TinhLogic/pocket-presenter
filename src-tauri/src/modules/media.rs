@@ -168,7 +168,15 @@ impl MediaModule {
     }
 
     async fn download_artwork(&self, raw_url: &str) -> Option<Bytes> {
-        let url = public_https_url(raw_url)?;
+        for url in artwork_candidates(raw_url) {
+            if let Some(bytes) = self.fetch_artwork_bytes(url).await {
+                return Some(bytes);
+            }
+        }
+        None
+    }
+
+    async fn fetch_artwork_bytes(&self, url: Url) -> Option<Bytes> {
         let mut res = self.http.get(url).send().await.ok()?;
         if !res.status().is_success() {
             return None;
@@ -180,8 +188,50 @@ impl MediaModule {
             }
             body.extend_from_slice(&chunk);
         }
+        image_type(&body)?;
         Some(Bytes::from(body))
     }
+}
+
+/// Với thumbnail YouTube (`hqdefault.jpg` 4:3 có sẵn viền đen trên/dưới), ưu tiên bản 16:9 không
+/// viền (`maxresdefault.jpg` HD → `mqdefault.jpg` SD) rồi mới tới URL gốc.
+fn artwork_candidates(raw_url: &str) -> Vec<Url> {
+    let Some(url) = public_https_url(raw_url) else {
+        return Vec::new();
+    };
+    let host = url.domain().unwrap_or("");
+    if matches!(host, "i.ytimg.com" | "img.youtube.com") {
+        let segs: Vec<&str> = url
+            .path_segments()
+            .map(|s| s.collect())
+            .unwrap_or_default();
+        if let ["vi" | "vi_webp", id, file] = segs.as_slice() {
+            let letterboxed_or_default = matches!(
+                *file,
+                "maxresdefault.jpg"
+                    | "hqdefault.jpg"
+                    | "sddefault.jpg"
+                    | "default.jpg"
+                    | "0.jpg"
+                    | "hqdefault.webp"
+            );
+            if letterboxed_or_default {
+                let mut list = Vec::with_capacity(3);
+                for variant in ["maxresdefault.jpg", "mqdefault.jpg"] {
+                    if let Ok(candidate) =
+                        Url::parse(&format!("https://i.ytimg.com/vi/{id}/{variant}"))
+                    {
+                        list.push(candidate);
+                    }
+                }
+                if !list.contains(&url) {
+                    list.push(url);
+                }
+                return list;
+            }
+        }
+    }
+    vec![url]
 }
 
 /// Địa chỉ ảnh do trang web đang phát nhạc tự khai, nên chỉ nhận tên miền công khai qua HTTPS để
@@ -238,5 +288,21 @@ mod tests {
         assert_eq!(image_type(b"RIFF\0\0\0\0WEBPVP8 "), Some("image/webp"));
         assert_eq!(image_type(b"<svg onload=alert(1)>"), None);
         assert_eq!(image_type(b""), None);
+    }
+
+    #[test]
+    fn youtube_artwork_prefers_borderless_16x9_variants() {
+        let urls: Vec<String> = artwork_candidates("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg")
+            .into_iter()
+            .map(String::from)
+            .collect();
+        assert_eq!(
+            urls,
+            [
+                "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg",
+                "https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg",
+                "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+            ]
+        );
     }
 }
