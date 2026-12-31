@@ -47,11 +47,17 @@
     'Mở nhạc trên máy tính để điều khiển tại đây':
       'Play something on your computer to control it here',
     'Vị trí trong bài': 'Position in track',
+    'Tua lùi 10 giây': 'Rewind 10 seconds',
+    'Tua tới 10 giây': 'Forward 10 seconds',
     'Bài trước': 'Previous track',
     'Bài tiếp': 'Next track',
     'Phát': 'Play',
     'Phát hoặc dừng': 'Play or pause',
+    'Tắt tiếng': 'Mute',
+    'Bật tiếng': 'Unmute',
     'Âm lượng máy tính': 'Computer volume',
+    'Bật Allow JavaScript from Apple Events trong {app} để tua và xem thời lượng':
+      'Enable Allow JavaScript from Apple Events in {app} to scrub and see time',
 
     // Tùy chỉnh
     'Ghi nhớ thiết bị': 'Remembered device',

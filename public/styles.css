@@ -1060,9 +1060,9 @@ button,
    POCKET BOX — iOS 26 Liquid Glass: Ambient Mesh, Specular Rim, Capsule Dock
    ========================================================================== */
 :root {
-  --dock-height: 70px;
-  --dock-gap: 14px;
-  --dock-tile-size: 46px;
+  --dock-height: 62px;
+  --dock-gap: 12px;
+  --dock-btn-size: 46px;
   /* Khoảng trống dưới đáy để nội dung không nằm sau Dock */
   --dock-space: calc(var(--dock-height) + var(--dock-gap) * 2 + var(--safe-bottom));
 
@@ -1099,16 +1099,17 @@ button,
     0 24px 52px -16px rgba(0, 0, 0, 0.78), 0 4px 12px rgba(0, 0, 0, 0.32);
   --box-float: rgba(20, 20, 28, 0.48);
   --box-sheet: rgba(18, 19, 26, 0.78);
+  --box-popover: rgba(22, 23, 32, 0.92);
   --box-track: rgba(255, 255, 255, 0.18);
-  --dock-dot: rgba(255, 255, 255, 0.94);
+  --dock-dot: rgba(255, 255, 255, 0.85);
+  --dock-icon-idle: rgba(255, 255, 255, 0.56);
+  --dock-icon-active: #ffffff;
+  --dock-pill-hover: rgba(255, 255, 255, 0.08);
+  --dock-pill-active: rgba(255, 255, 255, 0.14);
+  --dock-pill-rim: rgba(255, 255, 255, 0.22);
   --bolt-color: #fb923c;
   --phone-icon-color: #a5b4fc;
   --computer-icon-color: #cbd5e1;
-
-  --tile-home-glow: rgba(56, 189, 248, 0.46);
-  --tile-music-glow: rgba(232, 121, 249, 0.48);
-  --tile-presenter-glow: rgba(251, 146, 60, 0.46);
-  --tile-settings-glow: rgba(167, 139, 250, 0.42);
 }
 
 [data-theme="oled"] {
@@ -1116,6 +1117,7 @@ button,
   --glow-strength: 0.32;
   --box-float: rgba(14, 14, 20, 0.56);
   --box-sheet: rgba(10, 11, 16, 0.84);
+  --box-popover: rgba(14, 15, 22, 0.94);
 }
 
 [data-theme="light"] {
@@ -1146,8 +1148,14 @@ button,
     0 22px 44px -14px rgba(32, 36, 68, 0.2), 0 2px 8px rgba(32, 36, 68, 0.08);
   --box-float: rgba(255, 255, 255, 0.54);
   --box-sheet: rgba(248, 249, 253, 0.84);
+  --box-popover: rgba(250, 251, 255, 0.94);
   --box-track: rgba(17, 19, 22, 0.15);
-  --dock-dot: rgba(20, 23, 28, 0.85);
+  --dock-dot: rgba(20, 23, 28, 0.75);
+  --dock-icon-idle: rgba(20, 23, 28, 0.54);
+  --dock-icon-active: #14171c;
+  --dock-pill-hover: rgba(20, 23, 28, 0.06);
+  --dock-pill-active: rgba(255, 255, 255, 0.72);
+  --dock-pill-rim: rgba(255, 255, 255, 0.95);
   --bolt-color: #ea580c;
   --phone-icon-color: #6366f1;
   --computer-icon-color: #475569;
@@ -1209,7 +1217,7 @@ body[data-view="presenter"]::before {
   }
 }
 
-/* --- Thanh Dock nổi hình viên thuốc (Floating Liquid Glass Capsule) --- */
+/* --- Thanh Dock nổi hình viên thuốc (iOS 26 Liquid Glass đơn sắc tối giản) --- */
 .dock {
   position: fixed;
   left: 50%;
@@ -1217,12 +1225,12 @@ body[data-view="presenter"]::before {
   transform: translateX(-50%);
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   max-width: calc(100vw - var(--space-4));
-  padding: 9px 14px 15px;
+  padding: 7px 10px 11px;
   background: var(--box-fill), var(--box-float);
-  -webkit-backdrop-filter: blur(40px) saturate(210%);
-  backdrop-filter: blur(40px) saturate(210%);
+  -webkit-backdrop-filter: blur(40px) saturate(200%);
+  backdrop-filter: blur(40px) saturate(200%);
   border: 0;
   border-radius: 999px;
   box-shadow: var(--box-depth);
@@ -1265,88 +1273,54 @@ body[data-view="presenter"]::before {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--dock-tile-size);
-  height: var(--dock-tile-size);
+  width: var(--dock-btn-size);
+  height: var(--dock-btn-size);
   padding: 0;
   background: transparent;
   border: 0;
-  border-radius: 14px;
+  border-radius: 999px;
+  color: var(--dock-icon-idle);
   cursor: pointer;
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 180ms var(--ease-standard), color 180ms var(--ease-standard),
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.dock-tile {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  border-radius: 13px;
-  box-shadow: 0 10px 20px -8px var(--tile-glow, rgba(0, 0, 0, 0.6)),
-    0 2px 6px rgba(0, 0, 0, 0.35);
-  overflow: hidden;
-  transition: box-shadow 220ms var(--ease-standard), transform 220ms var(--ease-standard);
-}
-
-.dock-tile .dock-app-icon {
-  display: block;
-  width: 100%;
-  height: 100%;
-  stroke: none;
-  fill: none;
-}
-
-.dock-btn[data-view="home"] {
-  --tile-glow: var(--tile-home-glow);
-}
-
-.dock-btn[data-view="music"] {
-  --tile-glow: var(--tile-music-glow);
-}
-
-.dock-btn[data-view="presenter"] {
-  --tile-glow: var(--tile-presenter-glow);
-}
-
-.dock-btn[data-view="settings"] {
-  --tile-glow: var(--tile-settings-glow);
+.dock-btn .icon {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.75;
 }
 
 .dock-btn:hover {
-  transform: translateY(-4px) scale(1.08);
+  background-color: var(--dock-pill-hover);
+  color: var(--dock-icon-active);
 }
 
 .dock-btn:active {
-  transform: translateY(-1px) scale(0.93);
+  transform: scale(0.92);
 }
 
-.dock-btn[aria-current="page"] .dock-tile {
-  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.36),
-    0 12px 26px -6px var(--tile-glow, rgba(0, 0, 0, 0.65));
+.dock-btn[aria-current="page"] {
+  background-color: var(--dock-pill-active);
+  color: var(--dock-icon-active);
+  box-shadow: inset 0 1px 0 var(--dock-pill-rim), 0 4px 12px -4px rgba(0, 0, 0, 0.32);
 }
 
-/* Chấm sáng nhỏ nằm gọn bên trong đáy thanh Dock như macOS / iOS */
+/* Chấm nhỏ tinh gọn bên dưới icon đang mở */
 .dock-btn[aria-current="page"]::after {
   content: "";
   position: absolute;
-  bottom: -9px;
+  bottom: -6px;
   left: 50%;
-  width: 5px;
-  height: 5px;
+  width: 4px;
+  height: 4px;
   transform: translateX(-50%);
   border-radius: 50%;
   background-color: var(--dock-dot);
-  box-shadow: 0 0 8px var(--dock-dot);
 }
 
-body[data-view="presenter"] .dock:not(.is-open) {
-  display: none;
-}
-
-/* Đứng trên cụm nút Trước / Tiếp để không che chúng */
 body[data-view="presenter"] .dock {
-  bottom: calc(92px + var(--safe-bottom));
+  display: none;
 }
 
 /* --- Lớp kính dùng chung cho thẻ, hàng tùy chỉnh, bảng trượt và danh sách chọn --- */
@@ -1372,12 +1346,21 @@ body[data-view="presenter"] .dock {
 }
 
 body[data-view] .bottom-sheet,
-body[data-view] .pin-card,
-body[data-view] .custom-select-listbox {
+body[data-view] .pin-card {
   background: var(--box-fill), var(--box-sheet);
   -webkit-backdrop-filter: blur(32px) saturate(180%);
   backdrop-filter: blur(32px) saturate(180%);
   border-color: var(--box-line);
+  box-shadow: var(--box-depth);
+}
+
+body[data-view] .custom-select-listbox {
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--box-fill), var(--box-popover);
+  -webkit-backdrop-filter: blur(36px) saturate(190%);
+  backdrop-filter: blur(36px) saturate(190%);
+  border: 1px solid var(--box-line);
   box-shadow: var(--box-depth);
 }
 
@@ -1405,9 +1388,11 @@ body[data-view] .app-shell {
     --box-fill: linear-gradient(var(--bg-elevated), var(--bg-elevated));
     --box-float: var(--bg-elevated);
     --box-sheet: var(--bg-elevated);
+    --box-popover: var(--bg-elevated);
   }
 
   body[data-view]::before,
+  .music-backdrop,
   .dock::before,
   .dock::after,
   .home-music .player::before,
@@ -1618,7 +1603,7 @@ body[data-view] .app-shell {
 
 .home-music {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   min-width: 0;
   min-height: 0;
 }
@@ -1627,14 +1612,15 @@ body[data-view] .app-shell {
 .player {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: space-between;
   gap: var(--space-4);
   width: 100%;
   min-width: 0;
 }
 
 .home-music .player {
-  padding: clamp(18px, 3vw, 26px);
+  height: 100%;
+  padding: clamp(20px, 3vw, 28px);
   border-radius: 30px;
 }
 
@@ -1686,6 +1672,11 @@ body[data-view] .app-shell {
     0 0 28px -8px hsla(var(--art-hue), var(--art-saturation), 58%, 0.42),
     0 0 0 1px rgba(255, 255, 255, 0.16);
   color: rgba(255, 255, 255, 0.92);
+}
+
+/* Thumbnail video tỷ lệ 16:9 (YouTube...) tự mở khung ngang để không bị cắt mất nội dung */
+.player-art[data-shape="wide"] {
+  aspect-ratio: 16 / 9;
 }
 
 .player-art .icon {
@@ -1813,10 +1804,81 @@ body[data-view] .app-shell {
   stroke-width: 3.5;
 }
 
+.player-skip-btn {
+  width: 46px;
+  height: 46px;
+  color: var(--text-secondary);
+}
+
+.player-skip-btn:hover {
+  color: var(--text-primary);
+}
+
+.player-skip-btn .player-skip-icon {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+}
+
+.player-skip-text {
+  fill: currentColor;
+  stroke: none;
+  font-family: var(--font-sans);
+  font-size: 7.4px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.player-issue-hint {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background-color: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+[data-theme="light"] .player-issue-hint {
+  background-color: rgba(255, 255, 255, 0.6);
+  border-color: rgba(20, 23, 28, 0.08);
+}
+
+/* Màn hình chính giữ mini-player gọn như ảnh mẫu, nút ±10s và gợi ý chỉ hiện ở app Nghe nhạc */
+.home-music .player-skip-btn,
+.home-music .player-issue-hint {
+  display: none;
+}
+
+.player-mute-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color 140ms var(--ease-standard), color 140ms var(--ease-standard);
+}
+
+.player-mute-btn:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+}
+
 .player-volume {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   color: var(--text-secondary);
 }
 
@@ -1825,6 +1887,13 @@ body[data-view] .app-shell {
   height: 18px;
   fill: currentColor;
   stroke: none;
+}
+
+.player-volume .vol-wave {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
 }
 
 .player-volume-text {
@@ -1885,39 +1954,129 @@ body[data-view] .app-shell {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
-/* --- Nghe nhạc toàn màn hình --- */
+/* --- Nghe nhạc toàn màn hình (nền blur theo ảnh bìa kiểu Apple Music) --- */
 .music-view {
+  position: relative;
   display: flex;
+  isolation: isolate;
+}
+
+.music-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.music-backdrop-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.26);
+  filter: blur(64px) saturate(185%) brightness(0.56);
+  opacity: 0.88;
+}
+
+.music-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(7, 7, 12, 0.22) 0%,
+    rgba(7, 7, 12, 0.42) 55%,
+    rgba(7, 7, 12, 0.72) 100%
+  );
+}
+
+[data-theme="oled"] .music-backdrop-img {
+  filter: blur(68px) saturate(175%) brightness(0.42);
+  opacity: 0.78;
+}
+
+[data-theme="light"] .music-backdrop-img {
+  filter: blur(72px) saturate(165%) brightness(1.16);
+  opacity: 0.44;
+}
+
+[data-theme="light"] .music-backdrop::after {
+  background: linear-gradient(
+    180deg,
+    rgba(233, 237, 245, 0.36) 0%,
+    rgba(233, 237, 245, 0.56) 60%,
+    rgba(233, 237, 245, 0.78) 100%
+  );
 }
 
 .music-view .player {
+  justify-content: flex-start;
   max-width: 440px;
   margin-inline: auto;
-  gap: var(--space-5);
+  padding-bottom: var(--space-2);
+  gap: var(--space-4);
 }
 
 .music-view .player-open {
   flex-direction: column;
   align-items: stretch;
-  gap: var(--space-5);
+  gap: var(--space-4);
+}
+
+.music-view .player-panel {
+  margin-top: auto;
+  gap: var(--space-4);
 }
 
 .music-view .player-art {
-  width: min(100%, 46dvh);
+  width: min(100%, 44dvh);
   margin-inline: auto;
   border-radius: 22px;
 }
 
+.music-view .player-art[data-shape="wide"] {
+  width: 100%;
+  border-radius: 18px;
+}
+
 .music-view .player-title {
-  font-size: 24px;
+  font-size: 23px;
 }
 
 .music-view .player-artist {
-  font-size: 16px;
+  font-size: 15px;
 }
 
 .music-view .player-controls {
-  gap: var(--space-8);
+  gap: clamp(8px, 3vw, 20px);
+}
+
+/* Viên thuốc âm lượng tách biệt hẳn với thanh tua video để tránh kéo nhầm */
+.music-view .player-volume {
+  padding: 6px 14px 6px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+[data-theme="light"] .music-view .player-volume {
+  background: rgba(255, 255, 255, 0.62);
+  border-color: rgba(20, 23, 28, 0.08);
+}
+
+.music-view .volume-slider::-webkit-slider-runnable-track {
+  height: 7px;
+}
+
+.music-view .volume-slider::-moz-range-track {
+  height: 7px;
+}
+
+.music-view .volume-slider::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  margin-top: -4.5px;
 }
 
 .music-view .player-btn-main {
@@ -1927,18 +2086,55 @@ body[data-view] .app-shell {
 
 @media (orientation: portrait) {
   .home-view {
-    max-width: 480px;
+    justify-content: space-between;
+    max-width: 520px;
     gap: var(--space-5);
   }
 
-  .home-info,
+  .home-info {
+    flex: 0 0 auto;
+    justify-content: flex-start;
+    gap: clamp(12px, 2.2dvh, 20px);
+    padding-top: var(--space-1);
+  }
+
+  .weather-detail {
+    font-size: 12.5px;
+  }
+
+  .clock-time {
+    font-size: clamp(80px, 24vw, 128px);
+  }
+
   .home-music {
-    flex-shrink: 0;
+    flex: 0 0 auto;
+    min-height: 0;
+  }
+
+  .home-music .player {
+    height: auto;
+    justify-content: center;
+    padding: 18px 20px;
+    gap: var(--space-3);
+    border-radius: 26px;
+  }
+
+  .home-music .player[data-empty="true"] {
+    min-height: 0;
   }
 
   .home-music .player-art {
-    width: 82px;
+    width: 76px;
     border-radius: 16px;
+  }
+
+  .home-music .player[data-empty="false"] .player-art {
+    width: 84px;
+  }
+
+  .home-music .player[data-empty="false"] .player-art[data-shape="wide"] {
+    width: 118px;
+    border-radius: 14px;
   }
 
   .home-music .player-title {
@@ -1946,8 +2142,8 @@ body[data-view] .app-shell {
   }
 }
 
-/* Điện thoại đứng nhưng thấp, ví dụ khi trình duyệt còn thanh địa chỉ */
-@media (orientation: portrait) and (max-height: 760px) and (max-width: 767px) {
+/* Màn hình đứng rất thấp (iPhone SE / cửa sổ chia đôi) */
+@media (orientation: portrait) and (max-height: 640px) and (max-width: 767px) {
   .home-view {
     gap: var(--space-3);
   }
@@ -1957,7 +2153,7 @@ body[data-view] .app-shell {
   }
 
   .clock-time {
-    font-size: clamp(60px, 19vw, 96px);
+    font-size: clamp(62px, 20vw, 88px);
   }
 
   .clock-date {
@@ -1975,13 +2171,14 @@ body[data-view] .app-shell {
   }
 
   .home-music .player {
-    gap: var(--space-3);
-    padding: var(--space-4);
-    border-radius: 24px;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-radius: 22px;
   }
 
   .home-music .player-art {
-    width: 72px;
+    width: 64px;
+    border-radius: 14px;
   }
 
   .player-panel {
@@ -2000,8 +2197,13 @@ body[data-view] .app-shell {
   .home-view {
     display: grid;
     grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr);
-    gap: clamp(20px, 4vw, 48px);
-    align-items: center;
+    gap: clamp(20px, 4vw, 44px);
+    align-items: stretch;
+  }
+
+  .home-info {
+    justify-content: space-between;
+    padding-block: 4px;
   }
 
   .clock-time {
@@ -2028,8 +2230,16 @@ body[data-view] .app-shell {
     width: min(40vw, 100dvh - var(--dock-space) - var(--space-8));
   }
 
+  .music-view .player-art[data-shape="wide"] {
+    width: min(46vw, calc((100dvh - var(--dock-space) - var(--space-8)) * 16 / 9));
+  }
+
   .music-view .player-text {
     align-self: end;
+  }
+
+  .music-view .player-panel {
+    margin-top: 0;
   }
 
   .music-view .player-panel,
@@ -2041,13 +2251,13 @@ body[data-view] .app-shell {
 /* Điện thoại xoay ngang: thấp nên phải gọn lại */
 @media (orientation: landscape) and (max-height: 520px) {
   :root {
-    --dock-height: 58px;
+    --dock-height: 54px;
     --dock-gap: 8px;
-    --dock-tile-size: 38px;
+    --dock-btn-size: 40px;
   }
 
   .box-view {
-    padding-top: max(var(--space-2), var(--safe-top));
+    padding-top: max(var(--space-3), var(--safe-top));
   }
 
   .home-view {
@@ -2085,9 +2295,9 @@ body[data-view] .app-shell {
   }
 
   .home-music .player {
-    gap: var(--space-2);
-    padding: var(--space-3) var(--space-4);
-    border-radius: 24px;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-5);
+    border-radius: 26px;
   }
 
   .home-music .player[data-empty="true"] {
@@ -2095,12 +2305,17 @@ body[data-view] .app-shell {
   }
 
   .home-music .player-art {
-    width: clamp(64px, 23vh, 96px);
-    border-radius: 15px;
+    width: clamp(76px, 28vh, 118px);
+    border-radius: 16px;
+  }
+
+  .home-music .player-art[data-shape="wide"] {
+    width: clamp(120px, 38vh, 176px);
+    border-radius: 14px;
   }
 
   .home-music .player-title {
-    font-size: 17px;
+    font-size: 18px;
     -webkit-line-clamp: 1;
   }
 
@@ -2114,13 +2329,13 @@ body[data-view] .app-shell {
 
   .player-btn-main,
   .music-view .player-btn-main {
-    width: 48px;
-    height: 48px;
+    width: 52px;
+    height: 52px;
   }
 
   .player-btn {
-    width: 40px;
-    height: 40px;
+    width: 42px;
+    height: 42px;
   }
 
   .music-view .player-title {
@@ -2128,40 +2343,43 @@ body[data-view] .app-shell {
   }
 
   .dock {
-    gap: 10px;
-    padding: 7px 12px 13px;
+    gap: 6px;
+    padding: 5px 8px 9px;
   }
 
-  .dock-tile {
-    border-radius: 11px;
+  .dock-btn .icon {
+    width: 20px;
+    height: 20px;
   }
 
   .dock-btn[aria-current="page"]::after {
-    bottom: -8px;
-    width: 4px;
-    height: 4px;
-  }
-
-  body[data-view="presenter"] .dock {
-    bottom: calc(72px + var(--safe-bottom));
+    bottom: -5px;
+    width: 3.5px;
+    height: 3.5px;
   }
 }
 
-/* Màn hình ngang: nút phát và âm lượng nằm chung một hàng giống ảnh mẫu */
+/* Màn hình ngang: nút phát và âm lượng nằm chung một hàng, thẻ bung full chiều cao từ trên xuống sát dock */
 @media (orientation: landscape) and (min-width: 580px) {
   .home-music .player[data-empty="false"] {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    align-content: center;
+    grid-template-rows: 1fr auto auto;
+    align-content: stretch;
     align-items: center;
     column-gap: var(--space-4);
+    row-gap: var(--space-3);
   }
 
   .home-music .player[data-empty="false"] .player-panel {
     display: contents;
   }
 
-  .home-music .player-open,
+  .home-music .player-open {
+    grid-column: 1 / -1;
+    align-self: start;
+  }
+
   .home-music .player-progress {
     grid-column: 1 / -1;
   }
@@ -2173,16 +2391,20 @@ body[data-view] .app-shell {
 
 @media (orientation: landscape) and (min-width: 580px) and (max-height: 520px) {
   .home-music .player-art {
-    width: clamp(72px, 26vh, 108px);
+    width: clamp(82px, 30vh, 124px);
+  }
+
+  .home-music .player-art[data-shape="wide"] {
+    width: clamp(128px, 40vh, 186px);
   }
 }
 
 /* iPad và màn hình lớn */
 @media (min-width: 768px) and (min-height: 521px) {
   :root {
-    --dock-height: 78px;
-    --dock-gap: 18px;
-    --dock-tile-size: 52px;
+    --dock-height: 70px;
+    --dock-gap: 16px;
+    --dock-btn-size: 52px;
   }
 
   .box-view {
@@ -2192,16 +2414,17 @@ body[data-view] .app-shell {
   }
 
   .dock {
-    gap: 14px;
-    padding: 10px 16px 15px;
+    gap: 10px;
+    padding: 8px 12px 13px;
   }
 
-  .dock-tile {
-    border-radius: 14px;
+  .dock-btn .icon {
+    width: 24px;
+    height: 24px;
   }
 
   .dock-btn[aria-current="page"]::after {
-    bottom: -9px;
+    bottom: -7px;
   }
 
   .home-status {
@@ -2236,12 +2459,17 @@ body[data-view] .app-shell {
   }
 
   .home-music .player-art {
-    width: clamp(112px, 15vw, 136px);
-    border-radius: 20px;
+    width: clamp(124px, 28vh, 188px);
+    border-radius: 22px;
+  }
+
+  .home-music .player-art[data-shape="wide"] {
+    width: clamp(176px, 34vh, 256px);
+    border-radius: 18px;
   }
 
   .player-title {
-    font-size: 23px;
+    font-size: 24px;
   }
 
   .player-artist {
@@ -2277,8 +2505,17 @@ body[data-view] .app-shell {
 }
 
 .settings-page .setting-row {
+  position: relative;
+  z-index: 1;
   padding: var(--space-3) var(--space-4);
   border-radius: 18px;
+}
+
+/* Mỗi .setting-row có backdrop-filter nên tự tạo stacking context; nâng hàng đang mở dropdown lên trên các hàng còn lại */
+.setting-row.is-select-open,
+.setting-row:has(.custom-select-trigger[aria-expanded="true"]) {
+  position: relative;
+  z-index: 35;
 }
 
 .settings-page .settings-stack {
@@ -2553,10 +2790,15 @@ body[data-view] .app-shell {
   min-width: 156px;
 }
 
+.setting-row .custom-select {
+  flex-shrink: 0;
+  max-width: 58%;
+}
+
 .custom-select-trigger {
   width: 100%;
   min-height: 44px;
-  padding-inline: var(--space-3);
+  padding: var(--space-2) var(--space-3);
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
@@ -2566,7 +2808,16 @@ body[data-view] .app-shell {
   border-radius: var(--radius-sm);
   color: var(--text-primary);
   font-size: 14px;
+  line-height: 1.3;
+  text-align: start;
   cursor: pointer;
+}
+
+.custom-select-trigger > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .custom-select-chevron {
@@ -2592,6 +2843,14 @@ body[data-view] .app-shell {
   overflow-y: auto;
 }
 
+.setting-row .custom-select-listbox {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+  min-width: max(100%, 204px);
+  width: max-content;
+  max-width: calc(100vw - var(--space-8));
+}
+
 .custom-select-listbox[data-placement="down"] {
   bottom: auto;
   top: calc(100% + 6px);
@@ -2601,11 +2860,17 @@ body[data-view] .app-shell {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-3);
   min-height: 40px;
-  padding-inline: var(--space-3);
-  border-radius: 6px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: 8px;
   font-size: 14px;
+  text-align: start;
   cursor: pointer;
+}
+
+.setting-row .custom-select-option {
+  white-space: nowrap;
 }
 
 .custom-select-option:hover,

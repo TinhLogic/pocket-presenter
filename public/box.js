@@ -22,15 +22,9 @@
   const initialView = new URLSearchParams(window.location.search).get('view');
   let view = VIEWS.includes(initialView) ? initialView : 'home';
 
-  function setDockOpen(open) {
-    dock.classList.toggle('is-open', open);
-    btnOpenDock.setAttribute('aria-expanded', open ? 'true' : 'false');
-  }
-
   function showView(next) {
     view = next;
     document.body.dataset.view = next;
-    setDockOpen(false);
 
     // Chỉ có một trình phát, dời qua lại giữa thẻ nhỏ ở màn hình chính và màn hình Nghe nhạc
     const slot = next === 'music' ? viewMusic : homePlayerSlot;
@@ -60,16 +54,10 @@
     showView(btn.dataset.view);
   });
 
-  // Màn hình trình chiếu giấu Dock để không bấm nhầm khi đang nói, chỉ hiện khi bấm nút này
-  btnOpenDock.addEventListener('click', () => setDockOpen(!dock.classList.contains('is-open')));
-  document.addEventListener('pointerdown', (e) => {
-    if (!dock.contains(e.target) && !btnOpenDock.contains(e.target)) setDockOpen(false);
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && dock.classList.contains('is-open')) {
-      setDockOpen(false);
-      btnOpenDock.focus();
-    }
+  // Ở màn hình trình chiếu bấm nút Home là về thẳng màn hình chính
+  btnOpenDock.addEventListener('click', () => {
+    haptic(14);
+    showView('home');
   });
 
   // =========================================================================
@@ -212,6 +200,8 @@
   // NGHE NHẠC
   // =========================================================================
   const playerArt = $('playerArt');
+  const musicBackdrop = $('musicBackdrop');
+  const musicBackdropImg = $('musicBackdropImg');
   const playerSeek = $('playerSeek');
   const playerVolume = $('playerVolume');
   const playerToggle = $('playerToggle');
@@ -237,9 +227,17 @@
     slider.style.setProperty('--fill', `${ratio * 100}%`);
   }
 
+  let lastNonZeroVolume = 50;
+
   function paintVolume() {
     paintSlider(playerVolume);
+    const vol = Number(playerVolume.value);
+    if (vol > 0) lastNonZeroVolume = vol;
     setText($('playerVolumeText'), playerVolume.value);
+    const muted = vol === 0;
+    showIcon('playerIconVol', !muted);
+    showIcon('playerIconMute', muted);
+    $('playerMute').setAttribute('aria-label', muted ? t('Bật tiếng') : t('Tắt tiếng'));
   }
 
   function currentPositionMs() {
@@ -281,16 +279,31 @@
   function renderArtwork(url) {
     if ((playerArt.getAttribute('src') || '') === (url || '')) return;
     playerArt.hidden = true;
+    delete playerArt.parentElement.dataset.shape;
     if (url) {
       playerArt.src = url;
     } else {
       playerArt.removeAttribute('src');
+      musicBackdrop.hidden = true;
+      musicBackdropImg.removeAttribute('src');
       applyArtColor(null);
     }
   }
   playerArt.addEventListener('load', () => {
     playerArt.hidden = false;
+    const ratio = playerArt.naturalWidth / (playerArt.naturalHeight || 1);
+    playerArt.parentElement.dataset.shape = ratio > 1.35 ? 'wide' : 'square';
+    const src = playerArt.getAttribute('src');
+    if (src) {
+      musicBackdropImg.src = src;
+      musicBackdrop.hidden = false;
+    }
     applyArtColor(readArtColor(playerArt));
+  });
+  playerArt.addEventListener('error', () => {
+    delete playerArt.parentElement.dataset.shape;
+    musicBackdrop.hidden = true;
+    musicBackdropImg.removeAttribute('src');
   });
 
   const HUE_STEP = 24;
@@ -359,6 +372,19 @@
     renderPlayState();
     renderProgress();
 
+    const issueHint = $('playerIssueHint');
+    if (media.issue?.kind === 'browser-javascript' && media.issue.app) {
+      setText(
+        issueHint,
+        t('Bật Allow JavaScript from Apple Events trong {app} để tua và xem thời lượng', {
+          app: media.issue.app,
+        })
+      );
+      issueHint.hidden = false;
+    } else {
+      issueHint.hidden = true;
+    }
+
     $('playerVolumeRow').hidden = media.volume === null;
     if (media.volume !== null && Date.now() >= volumeHeldUntil) {
       playerVolume.value = String(media.volume);
@@ -382,6 +408,23 @@
     sampledAtMs = Date.now() + trackClockOffsetMs;
     renderPlayState();
   });
+  function seekBy(deltaSeconds) {
+    haptic(14);
+    send({ type: 'media_seek_relative', deltaSeconds });
+    const pos = currentPositionMs();
+    if (pos === null || !track) return;
+    const max = track.durationMs || Infinity;
+    track = {
+      ...track,
+      positionMs: Math.max(0, Math.min(max, pos + deltaSeconds * 1000)),
+    };
+    sampledAtMs = Date.now() + trackClockOffsetMs;
+    seekHeldUntil = Date.now() + HOLD_AFTER_INPUT_MS;
+    renderProgress();
+  }
+
+  $('playerBack10').addEventListener('click', () => seekBy(-10));
+  $('playerFwd10').addEventListener('click', () => seekBy(10));
   $('playerPrev').addEventListener('click', () => {
     haptic(18);
     send({ type: 'media_prev' });
@@ -389,6 +432,15 @@
   $('playerNext').addEventListener('click', () => {
     haptic(18);
     send({ type: 'media_next' });
+  });
+  $('playerMute').addEventListener('click', () => {
+    haptic(14);
+    const current = Number(playerVolume.value);
+    const next = current === 0 ? lastNonZeroVolume || 50 : 0;
+    volumeHeldUntil = Date.now() + HOLD_AFTER_INPUT_MS;
+    playerVolume.value = String(next);
+    paintVolume();
+    send({ type: 'media_volume', percent: next });
   });
 
   playerSeek.addEventListener('input', () => {

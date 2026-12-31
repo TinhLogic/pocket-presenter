@@ -1628,6 +1628,7 @@
     buildDurationListbox();
     durationListbox.hidden = false;
     durationTrigger.setAttribute('aria-expanded', 'true');
+    durationSelectRoot.closest('.setting-row')?.classList.add('is-select-open');
     highlightActiveDurationOption();
   }
 
@@ -1635,6 +1636,7 @@
     durationListbox.hidden = true;
     durationTrigger.setAttribute('aria-expanded', 'false');
     durationTrigger.removeAttribute('aria-activedescendant');
+    durationSelectRoot.closest('.setting-row')?.classList.remove('is-select-open');
   }
 
   function selectDurationOption(idx) {
@@ -1678,6 +1680,9 @@
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       selectDurationOption(activeDurationIdx);
+      closeDurationListbox();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
       closeDurationListbox();
     }
   });
@@ -1741,6 +1746,7 @@
     buildThemeListbox();
     themeListbox.hidden = false;
     themeTrigger.setAttribute('aria-expanded', 'true');
+    themeSelectRoot.closest('.setting-row')?.classList.add('is-select-open');
     highlightActiveThemeOption();
   }
 
@@ -1748,6 +1754,7 @@
     themeListbox.hidden = true;
     themeTrigger.setAttribute('aria-expanded', 'false');
     themeTrigger.removeAttribute('aria-activedescendant');
+    themeSelectRoot.closest('.setting-row')?.classList.remove('is-select-open');
   }
 
   themeTrigger.addEventListener('click', () => {
@@ -1771,6 +1778,14 @@
       e.preventDefault();
       activeThemeIdx =
         (activeThemeIdx - 1 + THEME_OPTIONS.length) % THEME_OPTIONS.length;
+      highlightActiveThemeOption();
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      activeThemeIdx = 0;
+      highlightActiveThemeOption();
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      activeThemeIdx = THEME_OPTIONS.length - 1;
       highlightActiveThemeOption();
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
