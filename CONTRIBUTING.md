@@ -1,4 +1,4 @@
-<h1 align="center">Đóng góp cho Pocket Presenter</h1>
+<h1 align="center">Đóng góp cho Pocket Box</h1>
 
 <p align="center">
   <b>Tiếng Việt</b> | <a href="CONTRIBUTING.en.md">English</a>
@@ -58,7 +58,7 @@ Chạy trước khi gửi thay đổi:
 make test
 ```
 
-- Sửa lỗi hoặc thêm logic thì thêm test vào `src-tauri/tests/presenter_test.rs`. Test không được phụ thuộc vào PowerPoint: đặt `enable_powerpoint_polling: false` và dùng `port: 0`.
+- Sửa lỗi hoặc thêm logic thì thêm test vào `src-tauri/tests/presenter_test.rs`. Test không được phụ thuộc vào PowerPoint: đặt `enable_powerpoint_polling: false`, `enable_live_modules: false` và dùng `port: 0`.
 - Test tự động không kiểm tra được bàn phím ảo, Safari hay PowerPoint thật. Nếu thay đổi chạm tới các phần này, hãy thử thủ công và ghi trong pull request bạn đã thử trên thiết bị nào:
   - Quét QR, nhập OTP, ngắt mạng rồi kết nối lại
   - Chuyển slide từ cả điện thoại lẫn PowerPoint

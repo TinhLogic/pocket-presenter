@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="public/icon.svg" alt="Pocket Presenter icon" width="112" height="112" />
+  <img src="public/icon.svg" alt="Pocket Box icon" width="112" height="112" />
 </p>
 
-<h1 align="center">Pocket Presenter</h1>
+<h1 align="center">Pocket Box</h1>
 
 <p align="center">
-  Turn your phone or iPad into a slide remote and speaker notes screen for PowerPoint.
+  Turn your phone or iPad into a wireless second screen: clock, weather, music controls and PowerPoint remote.
 </p>
 
 <p align="center">
@@ -34,19 +34,21 @@
 
 > This page was automatically translated from Vietnamese by AI. If anything is unclear or differs, the [Vietnamese version](README.md) takes precedence.
 
-## What is Pocket Presenter?
+## What is Pocket Box?
 
-When you present, your audience watches the slides while you need to see your notes. Pocket Presenter puts those notes on your phone or iPad, along with slide buttons and a timer. You can step away from the computer, move around and talk to people, and still know where you are in your talk.
+Pocket Box turns your phone or iPad into a wireless second screen for your computer. While you work, it's a desk clock with the weather and music controls. When you present, it's a slide remote and speaker notes screen for PowerPoint.
 
 You only install the app on your computer (macOS or Windows). Your phone or iPad **needs no app**: scan the QR code, enter the OTP and it runs in the browser.
 
-It's a good fit if you:
-
-- Teach, give reports, defend a thesis or speak to a large room
-- Meet over Zoom or Google Meet and want your notes off the shared screen
-- Need a slide remote but don't want to buy another gadget
-
 ## What it does for you
+
+### Home screen and music
+
+- **Everything at a glance.** A large clock, the date, the weather and your computer's battery on one screen. It looks best in landscape.
+- **Control music on your computer.** See the title and cover art, seek, skip and change the volume without going back to the music window.
+- **Switch screens with one tap.** The Dock at the bottom takes you to Home, Music, Present or Settings.
+
+### Presenting
 
 - **Comfortable notes.** Large, adjustable text that keeps the bold words and lists you wrote in PowerPoint.
 - **See what's coming.** The current and next slides sit side by side. Tap to enlarge, swipe to move on.
@@ -64,7 +66,7 @@ The interface is available in English and Vietnamese.
 | :--- | :--- |
 | **Computer** | macOS 12 or later, or Windows 10 / 11 (x64) |
 | **Phone / iPad** | The built-in browser: Safari on iPhone and iPad, or Chrome on Android |
-| **Connection** | Both devices on the same Wi-Fi, hotspot or USB cable. No internet needed |
+| **Connection** | Both devices on the same Wi-Fi, hotspot or USB cable. Only the weather and cover art need the internet |
 | **PowerPoint** | Needed to present. Without it, you can still drop a `.pptx` file into the app to view its slides and notes on your phone |
 
 ## Installation
@@ -96,26 +98,33 @@ make exe
 
 The app isn't code-signed, so your system may ask for confirmation. Allow the following so it can work:
 
-- **macOS:** allow **Local Network** access so your phone can connect, and control of **Microsoft PowerPoint** so the app can change slides. If macOS won't open the app, go to **System Settings → Privacy & Security → Open Anyway**.
+- **macOS:** allow **Local Network** access so your phone can connect, control of **Microsoft PowerPoint** so the app can change slides, and control of your music app or browser if you want to control music. If macOS won't open the app, go to **System Settings → Privacy & Security → Open Anyway**.
 - **Windows:** if SmartScreen shows a warning, choose **More info → Run anyway**. When Windows Defender Firewall asks, allow network access.
 
 ## Getting started
 
-### 1. Open your presentation
-
-Open Pocket Presenter, then open your deck in PowerPoint. The app detects it on its own. You can also drag a `.pptx` file into the app window.
-
-For a quick try, use the sample file in [`samples/`](samples).
-
-### 2. Connect your phone or iPad
+### 1. Connect your phone or iPad
 
 1. On the computer, choose the network both devices share under **Network**.
 2. Open the camera on your phone, scan the QR code and open the link.
 3. Enter the 6-digit OTP that appears on the computer, then press **Connect**.
 
-If you closed the OTP, press **Show OTP** on the computer. If your phone loses connection before the OTP is entered, the computer shows a new QR code after about 10 seconds so you can scan again. To switch to another device, press **End current session**.
+If you closed the OTP, press **Show OTP** on the computer. If your phone loses connection before the OTP is entered, the computer shows a new QR code after about 10 seconds so you can scan again. To disconnect every device, press **Disconnect device**.
+
+**Don't want to enter an OTP every time?** On the computer, open **Extras**, turn on **Remember devices** and pair again. Next time, just open the page on your phone. Only use this with your own devices. To undo it, press **Forget device** in the same place.
+
+### 2. Music and weather
+
+Play something on your computer and the music card on your phone shows it.
+
+- **macOS:** works with Spotify, Apple Music, and the YouTube, YouTube Music, Spotify, SoundCloud, Apple Music, TIDAL, Deezer, Bandcamp, Zing MP3 and NhacCuaTui websites in Chrome or Safari. To get cover art and seeking from a browser, turn on **Allow JavaScript from Apple Events**: in Chrome under **View → Developer**, in Safari under **Settings → Developer**.
+- **Windows:** works with the apps and browsers that appear in the Windows media controls.
+
+The weather follows your computer's location, so the first time it asks for **Location** access. If you don't allow it, the app guesses from your network and may show the wrong city. To choose another place, enter a city under **Extras** on the computer.
 
 ### 3. Present
+
+Open your deck in PowerPoint and the app detects it on its own. You can also drag a `.pptx` file into the app window, or try the sample file in [`samples/`](samples). On your phone, choose **Present**. The Dock is hidden while you present to prevent accidental taps. Press the house icon at the top to bring it back.
 
 | To | Do this |
 | :--- | :--- |
@@ -124,11 +133,12 @@ If you closed the OTP, press **Show OTP** on the computer. If your phone loses c
 | Enlarge a slide | Tap its image. Swipe left / right to change slides, press **✕** to go back |
 | Find a slide | Press the slide number, for example `02 / 04` |
 | Set your speaking time | Press the timer and choose 5 to 60 minutes |
-| Change text size or theme | Press the settings button at the top right |
+| Change the notes text size | Press the settings button at the top right |
+| Change the theme or keep the screen on | Open the Dock and choose **Settings** |
 
 With a keyboard attached to your iPad: `←` / `→` changes slides, `B` blacks out the screen and `/` searches.
 
-When you close the window on the computer, the app keeps running in the menu bar (macOS) or system tray (Windows) so you stay connected. To close it completely, click that icon and choose **Quit Pocket Presenter**.
+When you close the window on the computer, the app keeps running in the menu bar (macOS) or system tray (Windows) so you stay connected. To close it completely, click that icon and choose **Quit Pocket Box**.
 
 ## If the venue Wi-Fi won't connect
 
@@ -143,7 +153,9 @@ After changing networks, create and scan a new QR code.
 ## Privacy and security
 
 - Your presentation only travels between your computer and your device on the local network. The app needs no account and doesn't upload files to the internet.
-- Each QR code works once and also needs an OTP. Only one device can be in control at a time.
+- The weather does use the internet: the app gets the location from your computer's location service, rounds it to about 1 km and sends it to Open-Meteo for the forecast. On macOS, Apple provides the place name. Without location access, the app guesses from the IP address with ipwho.is. If you enter a city, the app uses only that city. It only asks while a phone is connected. Cover art is downloaded from the music service itself.
+- To find what's playing in a browser on macOS, the app looks at the address and title of your tabs, and only reads the content of the music sites listed above. Chrome incognito windows are skipped.
+- Each QR code works once and also needs an OTP. Remembered devices skip the OTP for 90 days and can be connected alongside another device. Remembering devices is off by default.
 - The local connection uses HTTP and is **not encrypted**. For sensitive content, use your own hotspot instead of public Wi-Fi.
 
 ## Known limits
@@ -152,10 +164,12 @@ After changing networks, create and scan a new QR code.
 - After editing in PowerPoint, save the file so your phone shows the changes.
 - Unsaved decks and decks opened from OneDrive may show text only, without slide images or notes formatting.
 - iPhone and iPad don't support timer vibration.
+- The phone battery usually shows `--`, because browsers don't let web pages read it over HTTP.
+- A remembered device is tied to your computer's address. If the computer gets a new address, scan the QR code and enter the OTP once more.
 
 ## Disclaimer
 
-Pocket Presenter is made to support presentations, teaching and meetings. Before you download and use it, please note:
+Pocket Box is made to support work, presentations, teaching and meetings. Before you download and use it, please note:
 
 - **Please don't use the app for unlawful or improper purposes.** The author doesn't condone such use and isn't responsible for it. Examples include cheating in exams, controlling someone else's computer or viewing their presentation without permission, accessing networks or devices without authorization, and distributing content that breaks the law or infringes copyright.
 - **You are responsible for how you use the app**, including the content you present and compliance with the law and the rules of your school, company or venue.
@@ -165,12 +179,12 @@ These notes don't change your rights under the [MIT License](LICENSE).
 
 ## For developers
 
-Pocket Presenter is written in Rust with [Tauri v2](https://tauri.app) and [Axum](https://github.com/tokio-rs/axum). The interface is plain HTML, CSS and JavaScript embedded in the app, so Node.js isn't needed. The app talks to PowerPoint through AppleEvents on macOS and COM Automation on Windows, and syncs with the phone over WebSocket.
+Pocket Box is written in Rust with [Tauri v2](https://tauri.app) and [Axum](https://github.com/tokio-rs/axum). The interface is plain HTML, CSS and JavaScript embedded in the app, so Node.js isn't needed. The app talks to PowerPoint through AppleEvents on macOS and COM Automation on Windows, reads music through AppleScript/JXA on macOS and GSMTC on Windows, and syncs with the phone over WebSocket.
 
 ```bash
 make dev     # Run in development mode
 make test    # Run the automated tests
-make build   # Build Pocket Presenter.app into output/
+make build   # Build Pocket Box.app into output/
 make dmg     # Also build the .dmg installer
 make exe     # Create the Windows installer from macOS
 make clean   # Remove output/ and the build cache
@@ -183,10 +197,12 @@ make clean   # Remove output/ and the build cache
 pocket-presenter/
 ├── Makefile                        # Builds .app/.dmg/.exe (cargo-xwin), macOS install, dev & test
 ├── docs/images/                    # Screenshots used in the READMEs
-├── output/                         # Pocket Presenter.app, .dmg and *-setup.exe after a build
+├── output/                         # Pocket Box.app, .dmg and *-setup.exe after a build
 ├── public/                         # Static web UI (embedded in the Rust binary with include_bytes!)
 │   ├── host.html / host.js         # Desktop control panel (Liquid Glass on macOS, dark UI on Windows)
-│   ├── index.html / app.js         # Remote control & speaker notes UI for phone / iPad
+│   ├── index.html                  # Phone / iPad UI
+│   ├── app.js                      # Pairing, WebSocket connection & presenter screen
+│   ├── box.js                      # Dock, home screen, music & weather
 │   ├── i18n.js                     # Vietnamese -> English table for both UIs above
 │   ├── styles.css                  # IPS / OLED / Light themes, desktop & tablet layouts
 │   ├── icon.svg                    # Vector icon for browsers & PWA
@@ -200,13 +216,15 @@ pocket-presenter/
     ├── tauri.conf.json             # Shared Tauri v2 config, bundle icons & Windows NSIS
     ├── tauri.macos.conf.json       # macOS-only Liquid Glass / Overlay window config
     ├── tauri.windows.conf.json     # Windows 10/11-only dark window config
-    ├── Info.plist                  # Automation (PowerPoint) & Local Network permission text (macOS)
+    ├── Info.plist                  # Automation & Local Network permission text (macOS)
     ├── macos/                      # Permission text per system language (*.lproj)
     ├── icons/                      # .icns, .ico, PNG icons, tray-template.png & tray-windows.png
     ├── src/
     │   ├── lib.rs                  # Tauri app setup, tray / menu bar icon & server lifecycle
-    │   ├── server.rs               # Axum HTTP/WebSocket server & static assets
-    │   ├── auth.rs                 # Two-step pairing: single-use QR + 6-digit OTP (IP-bound, TTL)
+    │   ├── server.rs               # Box Core: Axum HTTP/WebSocket, pairing & module coordination
+    │   ├── modules/                # presenter, media (macOS / Windows), weather, system_info
+    │   ├── auth.rs                 # Single-use QR + 6-digit OTP pairing & remembered devices
+    │   ├── settings.rs             # Stores preferences & remembered devices
     │   ├── powerpoint_bridge.rs    # Two-way PowerPoint bridge (AppleEvents macOS & COM Windows)
     │   ├── powershell_worker.rs    # Shared PowerShell process that talks to PowerPoint (Windows)
     │   ├── pptx_parser.rs          # Extracts slides + speaker notes from .pptx
@@ -227,4 +245,4 @@ Feedback is welcome. You can [report a bug or suggest a feature](https://github.
 
 ## License
 
-Pocket Presenter is released under the [MIT License](LICENSE). You're free to use, modify and redistribute it, as long as you keep the copyright notice and license text.
+Pocket Box is released under the [MIT License](LICENSE). You're free to use, modify and redistribute it, as long as you keep the copyright notice and license text.

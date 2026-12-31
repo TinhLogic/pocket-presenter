@@ -1,4 +1,4 @@
-<h1 align="center">Contributing to Pocket Presenter</h1>
+<h1 align="center">Contributing to Pocket Box</h1>
 
 <p align="center">
   <a href="CONTRIBUTING.md">Tiếng Việt</a> | <b>English</b>
@@ -60,7 +60,7 @@ Run this before sending changes:
 make test
 ```
 
-- When you fix a bug or add logic, add a test to `src-tauri/tests/presenter_test.rs`. Tests must not depend on PowerPoint: set `enable_powerpoint_polling: false` and use `port: 0`.
+- When you fix a bug or add logic, add a test to `src-tauri/tests/presenter_test.rs`. Tests must not depend on PowerPoint: set `enable_powerpoint_polling: false`, `enable_live_modules: false` and use `port: 0`.
 - Automated tests can't check the on-screen keyboard, Safari or real PowerPoint. If your change affects any of these, test it by hand and say in the pull request which devices you used:
   - Scan the QR code, enter the OTP, then drop the network and reconnect
   - Change slides from both the phone and PowerPoint
