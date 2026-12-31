@@ -230,8 +230,8 @@ button,
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  min-height: 58px;
-  padding-block: 10px 6px;
+  min-height: 46px;
+  padding-block: 6px 4px;
   padding-left: max(var(--space-3), var(--safe-left));
   padding-right: max(var(--space-3), var(--safe-right));
   background-color: transparent;
@@ -247,7 +247,7 @@ button,
 }
 
 .topbar-capsule,
-.topbar-home-btn {
+.topbar .topbar-home-btn {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -261,7 +261,7 @@ button,
 }
 
 .topbar-capsule::before,
-.topbar-home-btn::before {
+.topbar .topbar-home-btn::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -277,7 +277,7 @@ button,
 }
 
 .topbar-capsule::after,
-.topbar-home-btn::after {
+.topbar .topbar-home-btn::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -289,8 +289,8 @@ button,
 
 .topbar-capsule {
   gap: 2px;
-  padding: 3px;
-  min-height: 44px;
+  padding: 2px;
+  min-height: 38px;
 }
 
 .topbar-capsule > * {
@@ -298,25 +298,25 @@ button,
   z-index: 1;
 }
 
-.topbar-home-btn {
-  width: 44px;
-  height: 44px;
+.topbar .topbar-home-btn {
+  width: 38px;
+  height: 38px;
   flex-shrink: 0;
   color: var(--dock-icon-active);
 }
 
-.topbar-home-btn:hover {
+.topbar .topbar-home-btn:hover {
   background: var(--box-fill), var(--box-float);
   color: var(--dock-icon-active);
 }
 
-.topbar-home-btn:active {
+.topbar .topbar-home-btn:active {
   transform: scale(0.93);
 }
 
 .topbar-divider {
   width: 1px;
-  height: 18px;
+  height: 16px;
   background-color: var(--border-strong);
   opacity: 0.65;
   flex-shrink: 0;
@@ -325,9 +325,9 @@ button,
 .chip-btn {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  min-height: 38px;
-  padding-inline: 12px;
+  gap: 6px;
+  min-height: 34px;
+  padding-inline: 10px;
   background-color: transparent;
   border: 1px solid transparent;
   border-radius: 999px;
@@ -393,9 +393,9 @@ button,
     gap: 6px;
   }
 
-  .topbar-home-btn {
-    width: 40px;
-    height: 40px;
+  .topbar .topbar-home-btn {
+    width: 36px;
+    height: 36px;
   }
 
   .topbar-capsule {
@@ -454,8 +454,8 @@ button,
 }
 
 .topbar-group-actions .icon-btn {
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   border-radius: 999px;
   border: 0;
   color: var(--dock-icon-idle);
@@ -553,21 +553,21 @@ button,
 .stage-main {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   flex: 1;
   min-height: 0;
-  padding-top: 4px;
-  padding-bottom: 4px;
+  padding-top: 2px;
+  padding-bottom: 2px;
   overflow: hidden;
 }
 
-/* Dải thẻ xem trước 2 slide 16:9 dạng thẻ kính nổi (Zero-CLS) */
+/* Dải thẻ xem trước 2 slide 16:9 gọn cân đối để nhường tối đa diện tích cho ghi chú */
 .preview-strip {
   display: grid;
-  grid-template-columns: 1.24fr 0.76fr;
+  grid-template-columns: 1fr 1fr;
   align-items: start;
-  gap: 10px;
-  padding-block: 2px;
+  gap: 8px;
+  padding-block: 0;
   padding-left: max(var(--space-3), var(--safe-left));
   padding-right: max(var(--space-3), var(--safe-right));
   background-color: transparent;
@@ -579,15 +579,15 @@ button,
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
-  padding: 8px;
-  border-radius: 18px;
+  padding: 5px 6px 6px;
+  border-radius: 14px;
   background: var(--box-fill), var(--box-float);
   -webkit-backdrop-filter: blur(32px) saturate(180%);
   backdrop-filter: blur(32px) saturate(180%);
   border: 1px solid var(--box-line);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 16px 34px -18px rgba(0, 0, 0, 0.7);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 14px 28px -18px rgba(0, 0, 0, 0.7);
 }
 
 [data-theme="light"] .preview-card {
@@ -604,7 +604,8 @@ button,
   justify-content: space-between;
   gap: var(--space-1);
   padding-inline: 2px;
-  font-size: 11.5px;
+  font-size: 11px;
+  line-height: 1.2;
   color: var(--text-muted);
 }
 
@@ -643,11 +644,11 @@ button,
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
-  border-radius: 11px;
+  border-radius: 9px;
   overflow: hidden;
   background-color: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
-  box-shadow: 0 4px 14px -6px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 4px 12px -6px rgba(0, 0, 0, 0.5);
 }
 
 .preview-frame.is-current {
@@ -880,7 +881,7 @@ button,
   min-height: 0;
   margin-left: max(var(--space-3), var(--safe-left));
   margin-right: max(var(--space-3), var(--safe-right));
-  border-radius: 24px;
+  border-radius: 20px;
   background: var(--box-fill), var(--box-float);
   -webkit-backdrop-filter: blur(32px) saturate(175%);
   backdrop-filter: blur(32px) saturate(175%);
@@ -901,19 +902,19 @@ button,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-  padding: 14px 18px 12px;
+  gap: var(--space-2);
+  padding: 9px 14px 7px;
   border-block-end: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
 
 .slide-title-heading {
   margin: 0;
-  font-size: 16px;
+  font-size: 13.5px;
   font-weight: 600;
-  line-height: 1.3;
-  letter-spacing: -0.02em;
-  color: var(--text-primary);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--text-secondary);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -921,9 +922,9 @@ button,
 }
 
 .next-cue-caption {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -931,26 +932,26 @@ button,
   flex-shrink: 0;
 }
 
-.next-cue-caption:not(:empty) {
-  padding: 4px 10px;
-  border-radius: 999px;
-  background-color: var(--dock-pill-hover);
-  border: 1px solid var(--border-subtle);
+@media (min-width: 561px) {
+  .next-cue-caption:not(:empty) {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background-color: var(--dock-pill-hover);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+  }
 }
 
-/* Màn hình dọc hẹp (iPhone): xếp dọc tiêu đề và gợi ý slide kế để tránh cắt cụt cả hai */
+/* Màn hình dọc hẹp (iPhone): header thật gọn để dành tối đa không gian cho nội dung bài nói */
 @media (max-width: 560px) {
   .notes-header {
     flex-direction: column;
     align-items: flex-start;
-    gap: 6px;
+    gap: 2px;
   }
 
   .slide-title-heading {
-    white-space: normal;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
+    width: 100%;
   }
 
   .next-cue-caption {
@@ -970,7 +971,7 @@ button,
 .scroll-shadow-bottom {
   position: absolute;
   inset-inline: 0;
-  height: 22px;
+  height: 18px;
   pointer-events: none;
   opacity: 0;
   transition: opacity 150ms var(--ease-standard);
@@ -998,7 +999,7 @@ button,
 .notes-scroller {
   flex: 1;
   overflow-y: auto;
-  padding: 16px 18px 24px;
+  padding: 12px 15px 18px;
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
   -webkit-overflow-scrolling: touch;
@@ -1006,14 +1007,14 @@ button,
 
 .notes-content {
   font-size: var(--notes-font-size);
-  line-height: 1.66;
+  line-height: 1.52;
   letter-spacing: -0.01em;
   color: var(--text-primary);
   max-width: 66ch;
 }
 
 .notes-paragraph {
-  margin-block: 0 var(--space-4);
+  margin-block: 0 var(--space-3);
 }
 
 .notes-paragraph:last-child {
@@ -1060,8 +1061,8 @@ button,
   position: relative;
   display: flex;
   justify-content: center;
-  padding-top: 8px;
-  padding-bottom: calc(12px + var(--safe-bottom));
+  padding-top: 6px;
+  padding-bottom: calc(8px + var(--safe-bottom));
   padding-left: max(var(--space-3), var(--safe-left));
   padding-right: max(var(--space-3), var(--safe-right));
   background-color: transparent;
@@ -1073,10 +1074,10 @@ button,
   position: relative;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   width: 100%;
   max-width: 520px;
-  padding: 6px;
+  padding: 5px;
   border-radius: 999px;
   background: var(--box-fill), var(--box-float);
   -webkit-backdrop-filter: blur(40px) saturate(200%);
@@ -1147,10 +1148,10 @@ button,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 50px;
-  min-width: 50px;
-  padding-inline: 16px;
+  gap: 6px;
+  min-height: 46px;
+  min-width: 46px;
+  padding-inline: 14px;
   border-radius: 999px;
   border: 1px solid var(--border-subtle);
   background-color: var(--dock-pill-hover);
@@ -1185,8 +1186,8 @@ button,
 .ctrl-btn-black,
 .ctrl-btn-show {
   flex: 0 0 auto;
-  width: 50px;
-  height: 50px;
+  width: 46px;
+  height: 46px;
   padding: 0;
   color: var(--dock-icon-idle);
 }
@@ -1259,7 +1260,7 @@ button,
   }
 
   .preview-strip {
-    gap: 12px;
+    gap: 8px;
     padding-left: max(var(--space-4), var(--safe-left));
     padding-right: max(var(--space-4), var(--safe-right));
   }
@@ -1270,15 +1271,11 @@ button,
   }
 
   .notes-header {
-    padding: 16px 20px 12px;
-  }
-
-  .slide-title-heading {
-    font-size: 17px;
+    padding: 9px 16px 7px;
   }
 
   .notes-scroller {
-    padding: 18px 20px 28px;
+    padding: 13px 16px 20px;
   }
 
   .thumb-bar {
@@ -1287,13 +1284,13 @@ button,
   }
 
   .ctrl-btn {
-    min-height: 54px;
+    min-height: 48px;
   }
 
   .ctrl-btn-black,
   .ctrl-btn-show {
-    width: 54px;
-    height: 54px;
+    width: 48px;
+    height: 48px;
   }
 }
 
@@ -1304,9 +1301,9 @@ button,
     padding-block: 6px 4px;
   }
 
-  .topbar-home-btn {
-    width: 38px;
-    height: 38px;
+  .topbar .topbar-home-btn {
+    width: 36px;
+    height: 36px;
   }
 
   .topbar-capsule {
@@ -1389,14 +1386,14 @@ button,
     padding-right: max(var(--space-6), var(--safe-right));
   }
 
-  .topbar-home-btn {
-    width: 46px;
-    height: 46px;
+  .topbar .topbar-home-btn {
+    width: 44px;
+    height: 44px;
   }
 
   .topbar-capsule {
-    min-height: 46px;
-    padding: 4px;
+    min-height: 44px;
+    padding: 3px;
   }
 
   .chip-btn {
@@ -1415,29 +1412,31 @@ button,
   }
 
   .stage-main {
-    gap: 16px;
+    gap: 14px;
   }
 
   .notes-region {
     margin-left: max(var(--space-6), var(--safe-left));
     margin-right: max(var(--space-6), var(--safe-right));
-    border-radius: 28px;
+    border-radius: 26px;
   }
 
   .notes-header {
-    padding: 20px 28px 14px;
+    padding: 14px 24px 12px;
   }
 
   .slide-title-heading {
-    font-size: 19px;
+    font-size: 16px;
+    color: var(--text-primary);
   }
 
   .notes-scroller {
-    padding: 20px 28px 32px;
+    padding: 18px 24px 28px;
   }
 
   .notes-content {
-    max-width: 70ch;
+    max-width: 72ch;
+    line-height: 1.58;
   }
 
   .thumb-bar {
@@ -1486,21 +1485,24 @@ button,
 
 @media (orientation: portrait) and (min-width: 768px) {
   .preview-strip {
-    gap: 16px;
+    gap: 14px;
     padding-left: max(var(--space-6), var(--safe-left));
     padding-right: max(var(--space-6), var(--safe-right));
+    max-width: 640px;
+    width: 100%;
+    margin-inline: auto;
   }
 
   .preview-card {
-    padding: 12px;
-    border-radius: 22px;
+    padding: 8px;
+    border-radius: 18px;
   }
 }
 
 @media (orientation: landscape) and (min-width: 768px) and (min-height: 521px) {
   .stage-main {
     flex-direction: row;
-    gap: 20px;
+    gap: 18px;
     padding-left: max(var(--space-6), var(--safe-left));
     padding-right: max(var(--space-6), var(--safe-right));
   }
@@ -1509,36 +1511,36 @@ button,
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
-    width: clamp(310px, 34vw, 410px);
-    gap: 14px;
+    width: clamp(264px, 29vw, 348px);
+    gap: 12px;
     padding: 0;
     overflow-y: auto;
   }
 
   .preview-card {
-    padding: 12px;
-    border-radius: 22px;
+    padding: 10px;
+    border-radius: 20px;
   }
 
   .notes-region {
     margin-inline: 0;
-    border-radius: 28px;
+    border-radius: 26px;
   }
 
   .notes-header {
-    padding: 22px 32px 16px;
+    padding: 16px 28px 12px;
   }
 
   .slide-title-heading {
-    font-size: 21px;
+    font-size: 18px;
   }
 
   .next-cue-caption {
-    font-size: 13px;
+    font-size: 12.5px;
   }
 
   .notes-scroller {
-    padding: 22px 32px 34px;
+    padding: 18px 28px 30px;
   }
 }
 
@@ -1885,8 +1887,8 @@ body[data-view] .app-shell {
   .home-music .player::after,
   .topbar-capsule::before,
   .topbar-capsule::after,
-  .topbar-home-btn::before,
-  .topbar-home-btn::after,
+  .topbar .topbar-home-btn::before,
+  .topbar .topbar-home-btn::after,
   .thumb-bar-dock::before,
   .thumb-bar-dock::after {
     display: none;
@@ -1895,7 +1897,7 @@ body[data-view] .app-shell {
   .dock,
   .home-music .player,
   .topbar-capsule,
-  .topbar-home-btn,
+  .topbar .topbar-home-btn,
   .thumb-bar-dock {
     border: 1px solid var(--border-strong);
   }
@@ -1904,7 +1906,7 @@ body[data-view] .app-shell {
   .home-music .player,
   .settings-page .setting-row,
   .topbar-capsule,
-  .topbar-home-btn,
+  .topbar .topbar-home-btn,
   .thumb-bar-dock,
   .preview-card,
   .notes-region,
