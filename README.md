@@ -5,7 +5,7 @@
 <h1 align="center">Pocket Box</h1>
 
 <p align="center">
-  Biến điện thoại hoặc iPad thành màn hình phụ không dây: đồng hồ, thời tiết, điều khiển nhạc và trình chiếu PowerPoint.
+  Biến điện thoại hoặc iPad thành màn hình phụ không dây cho máy tính: xem giờ, thời tiết, điều khiển nhạc và trình chiếu PowerPoint.
 </p>
 
 <p align="center">
@@ -24,48 +24,61 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-007ec6" alt="Giấy phép MIT" /></a>
 </p>
 
-<table>
-  <tbody>
-    <tr>
-      <td nowrap><img src="docs/images/control-panel-vi.png" alt="Bảng điều phối trên máy tính: mã QR để kết nối, tên tệp đang mở và nút trình chiếu" width="588" />&nbsp;&nbsp;<img src="docs/images/presenting-vi.png" alt="Minh họa buổi thuyết trình: khán giả nhìn slide trên màn chiếu, còn bạn xem slide đó kèm slide kế tiếp, ghi chú và đồng hồ trên điện thoại" width="676" />&nbsp;&nbsp;<img src="docs/images/phone-vi.png" alt="Màn hình điện thoại: slide đang chiếu, slide kế tiếp, ghi chú cỡ chữ lớn và nút chuyển slide" width="187" /></td>
-    </tr>
-  </tbody>
-</table>
+<p align="center">
+  <img src="docs/images/home-vi.png" alt="Màn hình chính khi đặt ngang: đồng hồ lớn, ngày tháng, thời tiết ở bên trái, thẻ nhạc đang phát ở bên phải và thanh Dock ở dưới" height="300" />
+  <img src="docs/images/phone-vi.png" alt="Màn hình trình chiếu khi cầm dọc: slide đang chiếu, slide kế tiếp, ghi chú và nút chuyển slide" height="300" />
+</p>
 
 ## Pocket Box là gì?
 
-Pocket Box biến điện thoại hoặc iPad thành màn hình phụ không dây cho máy tính. Lúc làm việc, đó là đồng hồ để bàn kèm thời tiết và nút điều khiển nhạc. Lúc thuyết trình, đó là điều khiển slide kiêm màn hình nhắc bài cho PowerPoint.
+Bạn có một chiếc điện thoại hoặc iPad đang để không cạnh máy tính? Pocket Box biến nó thành màn hình phụ:
 
-Bạn chỉ cần cài app trên máy tính (macOS hoặc Windows). Điện thoại và iPad **không phải cài gì**: quét mã QR, nhập mã OTP là dùng được ngay trong trình duyệt.
+- **Lúc làm việc:** đồng hồ để bàn kèm thời tiết, pin máy tính và nút điều khiển nhạc.
+- **Lúc thuyết trình:** điều khiển slide kiêm màn hình nhắc bài cho PowerPoint.
 
-## App giúp bạn những gì?
+Bạn chỉ cài app trên máy tính (macOS hoặc Windows). Điện thoại và iPad **không phải cài gì**: quét mã QR, nhập mã OTP là dùng được ngay trong trình duyệt. Giao diện có tiếng Việt và tiếng Anh.
 
-### Màn hình chính và nghe nhạc
+## Tính năng
 
-- **Xem nhanh mọi thứ.** Đồng hồ lớn, ngày tháng, thời tiết và pin máy tính trên một màn hình. Đẹp nhất khi đặt ngang.
-- **Điều khiển nhạc trên máy tính.** Xem tên bài, ảnh bìa, tua, chuyển bài và chỉnh âm lượng mà không phải mở lại cửa sổ nhạc.
-- **Đổi màn hình bằng một chạm.** Thanh Dock ở dưới đưa bạn tới Màn hình chính, Nghe nhạc, Trình chiếu hoặc Tùy chỉnh.
+### Màn hình chính
 
-### Thuyết trình
+- **Mọi thứ trong một cái liếc mắt.** Đồng hồ lớn, ngày tháng, thời tiết, pin máy tính và bài đang phát.
+- **Màu nền đổi theo ảnh bìa.** Các thẻ kính trong suốt nổi trên quầng sáng lấy màu từ bài bạn đang nghe.
+- **Ba kiểu giao diện.** Tối dịu cho màn hình IPS, đen tuyền cho màn hình OLED và sáng cho phòng nhiều ánh sáng.
+- **Hợp cả đặt ngang lẫn cầm dọc**, từ điện thoại nhỏ tới iPad.
 
-- **Đọc ghi chú thoải mái.** Chữ lớn, chỉnh được cỡ, giữ nguyên chữ đậm và danh sách bạn đã soạn trong PowerPoint.
-- **Biết trước slide kế tiếp.** Slide đang chiếu và slide sắp tới luôn nằm cạnh nhau. Chạm vào để phóng to, vuốt để chuyển.
-- **Chuyển slide từ bất cứ đâu trong phòng.** Bấm trên điện thoại hay trên máy tính đều được, hai bên luôn khớp nhau, kể cả khi PowerPoint đang nằm sau cửa sổ khác.
-- **Làm chủ thời gian.** Đồng hồ chuyển vàng khi còn 20% thời lượng và chuyển đỏ khi quá giờ. Điện thoại Android còn rung để bạn không cần nhìn màn hình.
-- **Kéo sự chú ý về phía bạn.** Một nút để che đen màn hình chiếu, bấm lần nữa để chiếu tiếp.
-- **Tìm nhanh một slide.** Khi có người hỏi lại phần trước, tìm theo số trang, tiêu đề hoặc nội dung ghi chú rồi nhảy thẳng tới đó.
-- **Dịu mắt trong phòng tối.** Nền tối không hắt sáng lên mặt, và màn hình được giữ sáng trong lúc bạn nói.
+### Nghe nhạc
 
-Giao diện có tiếng Việt và tiếng Anh.
+<p align="center">
+  <img src="docs/images/music-vi.png" alt="Màn hình Nghe nhạc: ảnh bìa lớn, tên bài, thanh tiến trình, nút tua 10 giây, chuyển bài và âm lượng" width="640" />
+</p>
+
+- **Điều khiển nhạc trên máy tính từ xa.** Phát, tạm dừng, chuyển bài, tua tới hoặc lùi 10 giây, kéo tới đoạn bạn muốn.
+- **Chỉnh âm lượng máy tính** hoặc tắt tiếng bằng một chạm.
+- **Dùng với nhiều nguồn nhạc:** ứng dụng Spotify, Apple Music và các trang nghe nhạc trong trình duyệt.
+
+### Trình chiếu PowerPoint
+
+<p align="center">
+  <img src="docs/images/presenting-vi.png" alt="Minh họa buổi thuyết trình: khán giả nhìn slide trên màn chiếu, còn bạn xem slide đó kèm slide kế tiếp, ghi chú và đồng hồ trên điện thoại" width="640" />
+</p>
+
+- **Đọc ghi chú thoải mái.** Chữ lớn, chỉnh được cỡ, giữ nguyên chữ đậm và danh sách bạn đã soạn.
+- **Biết trước slide kế tiếp.** Chạm vào ảnh slide để phóng to, vuốt để chuyển.
+- **Chuyển slide từ bất cứ đâu trong phòng.** Điện thoại và máy tính luôn khớp nhau, kể cả khi PowerPoint nằm sau cửa sổ khác.
+- **Làm chủ thời gian.** Đồng hồ chuyển vàng khi còn 20% thời lượng, chuyển đỏ khi quá giờ. Điện thoại Android còn rung để nhắc.
+- **Che đen màn chiếu** bằng một nút khi bạn muốn mọi người nhìn về phía mình.
+- **Tìm nhanh một slide** theo số trang, tiêu đề hoặc nội dung ghi chú.
 
 ## Yêu cầu hệ thống
 
 | | Cần có |
 | :--- | :--- |
 | **Máy tính** | macOS 12 trở lên, hoặc Windows 10 / 11 (x64) |
-| **Điện thoại / iPad** | Trình duyệt có sẵn: Safari trên iPhone, iPad hoặc Chrome trên Android |
-| **Kết nối** | Hai thiết bị dùng chung Wi-Fi, hotspot hoặc cáp USB. Chỉ phần thời tiết và ảnh bìa cần Internet |
-| **PowerPoint** | Cần để trình chiếu. Nếu chưa có, bạn vẫn kéo thả tệp `.pptx` vào app để xem slide và ghi chú trên điện thoại |
+| **Điện thoại / iPad** | Safari trên iPhone, iPad hoặc Chrome trên Android |
+| **Kết nối** | Hai thiết bị dùng chung Wi-Fi, hotspot hoặc cáp USB |
+| **Internet** | Chỉ cần cho thời tiết và ảnh bìa. Trình chiếu vẫn chạy khi không có Internet |
+| **PowerPoint** | Chỉ cần khi trình chiếu. Chưa có thì bạn vẫn mở được tệp `.pptx` để xem slide và ghi chú trên điện thoại |
 
 ## Cài đặt
 
@@ -94,49 +107,89 @@ make exe
 
 ### Lần mở đầu tiên
 
-App chưa được ký số nên hệ điều hành có thể hỏi lại. Hãy cho phép các quyền dưới đây để app hoạt động:
+App chưa được ký số nên hệ điều hành có thể cảnh báo:
 
-- **macOS:** cho phép truy cập **Local Network** để điện thoại kết nối được, quyền điều khiển **Microsoft PowerPoint** để chuyển slide, và quyền điều khiển ứng dụng nghe nhạc hoặc trình duyệt nếu bạn muốn điều khiển nhạc. Nếu macOS không cho mở app, vào **System Settings → Privacy & Security → Open Anyway**.
+- **macOS:** nếu không mở được app, vào **System Settings → Privacy & Security → Open Anyway**.
 - **Windows:** nếu SmartScreen cảnh báo, chọn **More info → Run anyway**. Khi Windows Defender Firewall hỏi, hãy cho phép kết nối mạng.
+
+Trên macOS, app xin từng quyền khi cần tới. Bạn chỉ cần cho phép những phần mình dùng:
+
+| Quyền trên macOS | Dùng để |
+| :--- | :--- |
+| **Local Network** | Kết nối với điện thoại. Bắt buộc |
+| **Automation** | Điều khiển PowerPoint, ứng dụng nghe nhạc và trình duyệt |
+| **Location Services** | Lấy thời tiết đúng nơi bạn ở |
+| **Accessibility** | Phát hoặc chuyển bài trong trình duyệt khi chưa bật quyền JavaScript ở [phần nghe nhạc](#2-nghe-nhạc) |
 
 ## Bắt đầu sử dụng
 
 ### 1. Kết nối điện thoại hoặc iPad
 
-1. Trên máy tính, chọn mạng mà hai thiết bị đang dùng chung ở mục **Mạng**.
+<p align="center">
+  <img src="docs/images/control-panel-vi.png" alt="Bảng điều khiển trên máy tính: mã QR để kết nối, chọn mạng, tên tệp đang mở và nút trình chiếu" width="640" />
+</p>
+
+1. Mở Pocket Box trên máy tính, chọn mạng mà hai thiết bị đang dùng chung ở mục **Mạng**.
 2. Mở camera trên điện thoại, quét mã QR và mở liên kết.
 3. Nhập mã OTP 6 số vừa hiện trên máy tính, rồi bấm **Kết nối**.
 
-Lỡ đóng mã OTP thì bấm **Hiện mã OTP** trên máy tính. Nếu điện thoại mất kết nối khi chưa nhập xong OTP, máy tính tự hiện mã QR mới sau khoảng 10 giây để bạn quét lại. Muốn ngắt mọi thiết bị thì bấm **Ngắt kết nối**.
+Lỡ đóng mã OTP thì bấm **Hiện mã OTP** trên máy tính. Muốn ngắt mọi thiết bị thì bấm **Ngắt kết nối**.
 
-**Không muốn nhập OTP mỗi lần?** Trên máy tính, mở mục **Tiện ích**, bật **Nhớ thiết bị khi ghép nối** rồi ghép nối lại. Lần sau chỉ cần mở lại trang trên điện thoại. Chỉ nên bật với thiết bị của chính bạn. Muốn bỏ thì bấm **Quên thiết bị** ở cùng mục đó.
+> **Không muốn nhập OTP mỗi lần?** Trên máy tính, mở **Tiện ích**, bật **Nhớ thiết bị khi ghép nối** rồi ghép nối lại. Từ lần sau chỉ cần mở lại trang trên điện thoại. Chỉ nên bật với thiết bị của chính bạn. Muốn bỏ thì bấm **Quên thiết bị**.
 
-### 2. Nghe nhạc và xem thời tiết
+Sau khi kết nối, thanh Dock ở dưới màn hình đưa bạn tới **Màn hình chính**, **Nghe nhạc**, **Trình chiếu** và **Tùy chỉnh**. Trong **Tùy chỉnh**, bạn đổi giao diện, cỡ chữ ghi chú và giữ màn hình luôn sáng.
 
-Mở nhạc trên máy tính, thẻ nhạc trên điện thoại sẽ tự hiện bài đang phát.
+#### Dùng toàn màn hình, không còn thanh địa chỉ
 
-- **macOS:** hỗ trợ Spotify, Apple Music, và các trang YouTube, YouTube Music, Spotify, SoundCloud, Apple Music, TIDAL, Deezer, Bandcamp, Zing MP3, NhacCuaTui trong Chrome hoặc Safari. Để có ảnh bìa và tua nhạc từ trình duyệt, bật **Allow JavaScript from Apple Events**: với Chrome ở menu **View → Developer**, với Safari ở **Settings → Developer**.
-- **Windows:** hỗ trợ các ứng dụng và trình duyệt hiện trong bảng điều khiển nhạc của Windows.
+Thêm Pocket Box vào Màn hình chính của điện thoại để mở như một ứng dụng:
 
-Thời tiết lấy theo vị trí của máy tính, nên lần đầu máy sẽ hỏi quyền **Vị trí**. Nếu bạn không cho phép, app đoán theo mạng và có thể sai tỉnh thành. Muốn chọn nơi khác, nhập tên thành phố trong mục **Tiện ích** trên máy tính.
+1. **iPhone, iPad:** trong Safari, bấm **Chia sẻ → Thêm vào MH chính**. **Android:** trong menu của Chrome, chọn **Thêm vào màn hình chính**.
+2. Mở Pocket Box từ biểu tượng vừa tạo. Nếu được hỏi kết nối, bấm **Hiện mã OTP trên máy tính** rồi nhập 6 số, không cần quét lại QR.
 
-### 3. Thuyết trình
+Nếu máy tính báo đang có thiết bị khác kết nối, bấm **Tạo mã QR mới** trên máy tính rồi thử lại. Trên iPad và Android, bạn cũng có thể thử bật **Toàn màn hình điện thoại** trong **Tùy chỉnh**, nhưng một số trình duyệt chặn tính năng này.
 
-Mở bài của bạn trong PowerPoint, app tự nhận ra bài đang mở. Bạn cũng có thể kéo thả một tệp `.pptx` vào cửa sổ app, hoặc thử nhanh với tệp mẫu trong thư mục [`samples/`](samples). Trên điện thoại, chọn **Trình chiếu**. Trong lúc trình chiếu thanh Dock được ẩn đi để tránh bấm nhầm, bấm biểu tượng ngôi nhà ở góc trên để mở lại.
+> **Dùng máy Mac?** Trước khi quét QR, chọn **Tên máy (.local)** ở mục **Mạng**. Biểu tượng trên điện thoại sẽ vẫn mở được khi máy Mac đổi địa chỉ IP.
+
+### 2. Nghe nhạc
+
+Mở nhạc trên máy tính, điện thoại sẽ tự hiện bài đang phát.
+
+| Máy tính | Nguồn nhạc hỗ trợ |
+| :--- | :--- |
+| **macOS** | Ứng dụng Spotify và Apple Music. Trong Chrome hoặc Safari: YouTube, YouTube Music, Spotify, SoundCloud, Apple Music, TIDAL, Deezer, Bandcamp, Zing MP3, NhacCuaTui |
+| **Windows** | Các ứng dụng và trình duyệt hiện trong bảng điều khiển nhạc của Windows |
+
+Nghe nhạc bằng trình duyệt trên macOS thì nên bật **Allow JavaScript from Apple Events** để tua nhạc và xem thời lượng:
+
+- **Chrome:** menu **View → Developer**
+- **Safari:** **Settings → Developer**
+
+### 3. Thời tiết
+
+Thời tiết lấy theo vị trí của máy tính. Nếu app chưa có quyền **Vị trí**, thời tiết mặc định là TP. Hồ Chí Minh.
+
+Muốn xem nơi khác, mở **Tiện ích → Thời tiết** trên máy tính, nhập tên thành phố rồi bấm **Lưu**. Để trống ô này là app quay về vị trí của máy tính.
+
+### 4. Trình chiếu
+
+1. Mở bài trong PowerPoint, app tự nhận ra bài đang mở. Bạn cũng có thể kéo thả tệp `.pptx` vào cửa sổ app, hoặc thử với tệp mẫu trong [`samples/`](samples).
+2. Trên điện thoại, chọn **Trình chiếu** ở thanh Dock.
 
 | Bạn muốn | Hãy làm |
 | :--- | :--- |
 | Chuyển slide | Bấm **Trước** / **Tiếp** |
-| Bật hoặc thoát trình chiếu, che đen màn hình | Dùng hai nút ở giữa thanh dưới. Nhấn giữ để xem tên từng nút |
+| Che đen màn hình, bật hoặc thoát trình chiếu | Dùng hai nút ở giữa thanh dưới. Nhấn giữ để xem tên từng nút |
 | Phóng to slide | Chạm vào ảnh slide. Vuốt trái / phải để chuyển, bấm **✕** để quay lại |
 | Tìm một slide | Bấm vào số trang, ví dụ `02 / 04` |
 | Đặt giờ nói | Bấm vào đồng hồ, chọn thời lượng từ 5 đến 60 phút |
 | Đổi cỡ chữ ghi chú | Bấm nút tùy chỉnh ở góc trên bên phải |
-| Đổi màu nền, giữ màn hình sáng | Mở Dock, chọn **Tùy chỉnh** |
+| Về Màn hình chính | Bấm biểu tượng ngôi nhà ở góc trên bên trái |
 
-Nếu dùng bàn phím rời với iPad: `←` / `→` để chuyển slide, `B` để che đen, `/` để tìm slide.
+Thanh Dock được ẩn trong lúc trình chiếu để bạn không bấm nhầm. Nếu dùng bàn phím rời với iPad: `←` / `→` để chuyển slide, `B` để che đen, `/` để tìm slide.
 
-Khi bạn đóng cửa sổ trên máy tính, app vẫn chạy ở Menu Bar (macOS) hoặc System Tray (Windows) để không ngắt kết nối giữa chừng. Muốn tắt hẳn, bấm vào biểu tượng đó và chọn **Tắt hẳn & Thoát**.
+### Thoát app
+
+Khi bạn đóng cửa sổ trên máy tính, app vẫn chạy ở Menu Bar (macOS) hoặc System Tray (Windows) để giữ kết nối. Muốn tắt hẳn, bấm vào biểu tượng đó và chọn **Thoát Pocket Box**.
 
 ## Khi Wi-Fi hội trường không kết nối được
 
@@ -150,34 +203,36 @@ Sau khi đổi mạng, hãy tạo và quét lại mã QR mới.
 
 ## Riêng tư và bảo mật
 
-- Bài thuyết trình chỉ truyền giữa máy tính và thiết bị của bạn trong mạng nội bộ. App không cần tài khoản và không tải tệp lên Internet.
-- Phần thời tiết có dùng Internet: app lấy vị trí từ dịch vụ định vị của máy tính, làm tròn còn khoảng 1 km rồi gửi tới Open-Meteo để lấy dự báo. Trên macOS, tên địa điểm do Apple cung cấp. Nếu không có quyền vị trí, app đoán theo địa chỉ IP qua ipwho.is. Nếu bạn nhập thành phố, app chỉ dùng thành phố đó. App chỉ hỏi khi có điện thoại đang kết nối. Ảnh bìa được tải từ chính dịch vụ nhạc.
-- Để biết bài đang phát trong trình duyệt trên macOS, app xem địa chỉ và tiêu đề các tab, và chỉ đọc nội dung của những trang nghe nhạc kể trên. Cửa sổ ẩn danh của Chrome được bỏ qua.
-- Mỗi mã QR chỉ quét được một lần và phải kèm mã OTP. Thiết bị đã nhớ không cần OTP trong 90 ngày và có thể kết nối cùng lúc với thiết bị khác. Tính năng nhớ thiết bị mặc định tắt.
+**Dữ liệu của bạn**
+
+- App không cần tài khoản. Bài thuyết trình chỉ truyền giữa máy tính và điện thoại trong mạng nội bộ, không tải lên Internet.
+- **Thời tiết:** khi có điện thoại kết nối, app gửi vị trí của máy tính, đã làm tròn còn khoảng 1 km, tới [Open-Meteo](https://open-meteo.com) để lấy dự báo. Trên macOS, tên địa điểm do Apple cung cấp. Nếu bạn tự nhập thành phố, app chỉ dùng thành phố đó.
+- **Nhạc trong trình duyệt trên macOS:** app xem địa chỉ và tiêu đề các tab để tìm trang nghe nhạc, và chỉ đọc nội dung của các trang đã liệt kê ở trên. Cửa sổ ẩn danh của Chrome được bỏ qua. Ảnh bìa được tải từ chính dịch vụ nhạc.
+
+**Kết nối**
+
+- Mỗi mã QR chỉ quét được một lần. Dù quét QR hay mở thẳng từ Màn hình chính, thiết bị mới đều phải nhập mã OTP hiện trên máy tính.
+- Tính năng nhớ thiết bị mặc định tắt. Thiết bị đã nhớ không cần OTP trong 90 ngày và có thể kết nối cùng lúc với thiết bị khác.
 - Kết nối trong mạng nội bộ dùng HTTP, **chưa được mã hóa**. Nếu nội dung nhạy cảm, hãy dùng hotspot riêng thay vì Wi-Fi công cộng.
 
 ## Một vài giới hạn
 
-- Slide trên điện thoại gần giống bản gốc, nhưng không có hiệu ứng chuyển động. Biểu đồ và SmartArt chỉ hiện khung có nhãn. Màn hình chiếu không bị ảnh hưởng.
-- Sau khi sửa bài trong PowerPoint, hãy lưu tệp để điện thoại thấy nội dung mới.
-- Bài chưa lưu hoặc mở từ OneDrive có thể chỉ hiện chữ, không có hình slide và định dạng ghi chú.
-- iPhone và iPad không hỗ trợ rung nhắc giờ.
-- Pin điện thoại thường hiện `--`, vì trình duyệt không cho trang web đọc pin qua kết nối HTTP.
-- Thiết bị đã nhớ được gắn với địa chỉ của máy tính. Nếu máy tính đổi sang địa chỉ mới, bạn cần quét QR và nhập OTP lại một lần.
-
-## Tuyên bố từ chối trách nhiệm
-
-Pocket Box được làm ra để hỗ trợ làm việc, thuyết trình, giảng dạy và hội họp. Trước khi tải và sử dụng, bạn vui lòng lưu ý:
-
-- **Vui lòng không dùng app vào mục đích bất chính.** Tác giả không ủng hộ và không chịu trách nhiệm về những hành vi này. Ví dụ: gian lận thi cử, điều khiển máy tính hoặc xem bài thuyết trình của người khác khi chưa được phép, truy cập trái phép vào mạng hay thiết bị, phát tán nội dung vi phạm pháp luật hoặc bản quyền.
-- **Bạn tự chịu trách nhiệm về cách mình dùng app**, gồm cả nội dung trình chiếu và việc tuân thủ pháp luật cũng như quy định của trường học, công ty hoặc nơi tổ chức.
-- **App được cung cấp "nguyên trạng", không kèm bất kỳ bảo đảm nào.** Trong phạm vi pháp luật cho phép, tác giả và người đóng góp không chịu trách nhiệm về thiệt hại, mất dữ liệu hoặc tranh chấp phát sinh từ việc sử dụng app, kể cả khi app bị dùng sai mục đích hoặc bị người khác chỉnh sửa, phát tán lại.
-
-Các lưu ý trên không thay đổi quyền của bạn theo [giấy phép MIT](LICENSE).
+- **Slide trên điện thoại** gần giống bản gốc nhưng không có hiệu ứng chuyển động. Biểu đồ và SmartArt chỉ hiện khung có nhãn. Màn hình chiếu không bị ảnh hưởng.
+- **Sau khi sửa bài trong PowerPoint**, hãy lưu tệp để điện thoại thấy nội dung mới. Bài chưa lưu hoặc mở từ OneDrive có thể chỉ hiện chữ.
+- **Pin điện thoại** thường hiện `--`, vì trình duyệt không cho trang web đọc pin qua kết nối HTTP.
+- **iPhone và iPad** không hỗ trợ rung nhắc giờ.
+- **Thiết bị đã nhớ** gắn với địa chỉ mạng của máy tính. Nếu máy tính đổi sang địa chỉ mới, bạn cần quét QR và nhập OTP lại một lần. Trên máy Mac, chọn mạng **Tên máy (.local)** khi ghép nối để tránh việc này.
+- **Trên Windows**, thời tiết theo vị trí máy tính không hiện tên địa điểm.
 
 ## Dành cho nhà phát triển
 
-Pocket Box được viết bằng Rust với [Tauri v2](https://tauri.app) và [Axum](https://github.com/tokio-rs/axum). Giao diện là HTML, CSS và JavaScript thuần, nhúng thẳng vào app nên không cần Node.js. App giao tiếp với PowerPoint qua AppleEvents trên macOS và COM Automation trên Windows, đọc nhạc qua AppleScript/JXA trên macOS và GSMTC trên Windows, rồi đồng bộ với điện thoại qua WebSocket.
+Pocket Box được viết bằng Rust với [Tauri v2](https://tauri.app) và [Axum](https://github.com/tokio-rs/axum). Giao diện là HTML, CSS và JavaScript thuần, nhúng thẳng vào app nên không cần Node.js. Máy tính và điện thoại đồng bộ với nhau qua WebSocket.
+
+| | macOS | Windows |
+| :--- | :--- | :--- |
+| **PowerPoint** | AppleEvents | COM Automation |
+| **Nhạc** | AppleScript / JXA | GSMTC |
+| **Vị trí** | CoreLocation | Windows.Devices.Geolocation |
 
 ```bash
 make dev     # Chạy ở chế độ phát triển
@@ -214,13 +269,13 @@ pocket-presenter/
     ├── tauri.conf.json             # Cấu hình chung Tauri v2, icon bundle & NSIS Windows
     ├── tauri.macos.conf.json       # Cấu hình cửa sổ Liquid Glass / Overlay dành riêng cho macOS
     ├── tauri.windows.conf.json     # Cấu hình cửa sổ nền tối dành riêng cho Windows 10/11
-    ├── Info.plist                  # Mô tả quyền Automation & Local Network (macOS)
+    ├── Info.plist                  # Mô tả quyền Automation, Local Network & Location (macOS)
     ├── macos/                      # Bản dịch mô tả quyền theo ngôn ngữ hệ thống (*.lproj)
     ├── icons/                      # Bộ icon .icns, .ico, PNG, tray-template.png & tray-windows.png
     ├── src/
     │   ├── lib.rs                  # Khởi tạo Tauri App, Tray/Menu Bar icon & vòng đời server
     │   ├── server.rs               # Box Core: HTTP/WebSocket Axum, ghép nối & điều phối các module
-    │   ├── modules/                # presenter, media (macOS / Windows), weather, system_info
+    │   ├── modules/                # presenter, media, weather, location, system_info
     │   ├── auth.rs                 # Xác thực QR dùng 1 lần + OTP 6 số & thiết bị đã nhớ
     │   ├── settings.rs             # Lưu tùy chọn & danh sách thiết bị đã nhớ
     │   ├── powerpoint_bridge.rs    # Cầu nối 2 chiều với PowerPoint (AppleEvents macOS & COM Windows)
@@ -236,6 +291,16 @@ pocket-presenter/
 ```
 
 </details>
+
+## Tuyên bố từ chối trách nhiệm
+
+Pocket Box được làm ra để hỗ trợ làm việc, thuyết trình, giảng dạy và hội họp. Trước khi tải và sử dụng, bạn vui lòng lưu ý:
+
+- **Vui lòng không dùng app vào mục đích bất chính.** Tác giả không ủng hộ và không chịu trách nhiệm về những hành vi này. Ví dụ: gian lận thi cử, điều khiển máy tính hoặc xem bài thuyết trình của người khác khi chưa được phép, truy cập trái phép vào mạng hay thiết bị, phát tán nội dung vi phạm pháp luật hoặc bản quyền.
+- **Bạn tự chịu trách nhiệm về cách mình dùng app**, gồm cả nội dung trình chiếu và việc tuân thủ pháp luật cũng như quy định của trường học, công ty hoặc nơi tổ chức.
+- **App được cung cấp "nguyên trạng", không kèm bất kỳ bảo đảm nào.** Trong phạm vi pháp luật cho phép, tác giả và người đóng góp không chịu trách nhiệm về thiệt hại, mất dữ liệu hoặc tranh chấp phát sinh từ việc sử dụng app, kể cả khi app bị dùng sai mục đích hoặc bị người khác chỉnh sửa, phát tán lại.
+
+Các lưu ý trên không thay đổi quyền của bạn theo [giấy phép MIT](LICENSE).
 
 ## Đóng góp
 
