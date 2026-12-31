@@ -2,6 +2,8 @@ use crate::i18n::Lang;
 use get_if_addrs::{get_if_addrs, IfAddr};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+#[cfg(target_os = "macos")]
+use std::sync::OnceLock;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -10,6 +12,33 @@ pub struct NetworkEndpoint {
     pub label: String,
     pub address: String,
     pub url: String,
+}
+
+#[cfg(target_os = "macos")]
+fn bonjour_local_hostname() -> Option<String> {
+    static CACHED: OnceLock<Option<String>> = OnceLock::new();
+    CACHED
+        .get_or_init(|| {
+            let output = std::process::Command::new("scutil")
+                .args(["--get", "LocalHostName"])
+                .output()
+                .ok()?;
+            if !output.status.success() {
+                return None;
+            }
+            let raw = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            let valid = !raw.is_empty()
+                && raw
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '-');
+            valid.then(|| format!("{raw}.local"))
+        })
+        .clone()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn bonjour_local_hostname() -> Option<String> {
+    None
 }
 
 fn should_skip_interface(name: &str) -> bool {
@@ -91,6 +120,19 @@ pub fn discover_network_endpoints(port: u16, protocol: &str, lang: Lang) -> Vec<
         *count += 1;
         if *count > 1 {
             ep.label = format!("{} {}", ep.label, count);
+        }
+    }
+
+    // Bổ sung tên máy Bonjour (.local) trên macOS để icon Màn hình chính trên iPhone/iPad không bị
+    // hỏng địa chỉ khi router cấp IP mới (chỉ thêm khi đã có ít nhất một mạng LAN/Wi-Fi đang nối).
+    if !endpoints.is_empty() {
+        if let Some(local_host) = bonjour_local_hostname() {
+            endpoints.push(NetworkEndpoint {
+                interface_name: "mdns".to_string(),
+                label: lang.net_bonjour().to_string(),
+                url: format!("{}://{}:{}", protocol, local_host, port),
+                address: local_host,
+            });
         }
     }
 

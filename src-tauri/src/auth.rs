@@ -795,6 +795,71 @@ impl AuthManager {
         (ConsumeQrOutcome::Invalid, false)
     }
 
+    /// Ghép nối trực tiếp không qua link `?auth=` (dùng cho Standalone PWA ngoài Màn hình chính
+    /// trên iOS/iPadOS vì WebKit tách cookie khỏi Safari). Chỉ mở khi máy tính đang ở trạng thái
+    /// `Active` chờ ghép, vẫn khóa chặt bằng OTP 6 số hiển thị trên màn hình máy tính và giới hạn IP.
+    pub fn claim_direct_pairing(
+        &mut self,
+        client_ip: &str,
+        now_ms: u64,
+    ) -> (ConsumeQrOutcome, bool) {
+        if !self.enabled {
+            return (
+                ConsumeQrOutcome::Success {
+                    auth_disabled: true,
+                    challenge_token: None,
+                },
+                false,
+            );
+        }
+
+        let locked_sec = Self::get_locked_seconds(&self.qr_attempts_by_ip, client_ip, now_ms)
+            .max(Self::get_locked_seconds(
+                &self.otp_attempts_by_ip,
+                client_ip,
+                now_ms,
+            ));
+        if locked_sec > 0 {
+            return (
+                ConsumeQrOutcome::Locked {
+                    retry_after_seconds: locked_sec,
+                },
+                false,
+            );
+        }
+
+        if self.pairing_status != PairingStatus::Active {
+            return (ConsumeQrOutcome::AlreadyUsed, false);
+        }
+
+        let mut rotated = false;
+        if now_ms >= self.otp_expires_at_ms {
+            self.rotate_pairing_pair(now_ms);
+            rotated = true;
+        }
+
+        let challenge_token = random_hex(32);
+        let token_hash = sha256_hex(&self.current_qr_token);
+        self.challenge_token_hash = Some(sha256_hex(&challenge_token));
+        self.challenge_client_ip = Some(client_ip.to_string());
+        self.challenge_issued_at_ms = now_ms;
+        self.challenge_last_seen_ms = now_ms;
+        self.otp_expires_at_ms = self
+            .otp_expires_at_ms
+            .max(now_ms.saturating_add(self.challenge_window_ms()));
+        self.pairing_status = PairingStatus::QrClaimed;
+        self.qr_used_at_ms = Some(now_ms);
+        self.consumed_qr_hashes.insert(token_hash);
+
+        (
+            ConsumeQrOutcome::Success {
+                auth_disabled: false,
+                challenge_token: Some(challenge_token),
+            },
+            rotated,
+        )
+    }
+
     /// Bước 2: Xác thực OTP gắn với QR vừa quét. Trả kèm cờ `sessions_invalidated` để đóng các WS cũ.
     pub fn verify_otp(
         &mut self,

@@ -755,6 +755,73 @@ async fn handle_request_otp_display(
     json_response(StatusCode::OK, json!({ "ok": true }))
 }
 
+async fn handle_claim_direct_pairing(
+    State(state): State<Arc<AppState>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> Response {
+    let lang = state.request_lang(&headers);
+    if !origin_matches_host(&headers) {
+        return json_response(
+            StatusCode::FORBIDDEN,
+            json!({ "error": lang.err_invalid_data() }),
+        );
+    }
+
+    let client_ip = normalize_client_ip(peer);
+    let now_ms = state.now_ms();
+    let (outcome, sessions_invalidated) = {
+        let mut auth = state.auth.lock().await;
+        auth.claim_direct_pairing(&client_ip, now_ms)
+    };
+    if sessions_invalidated {
+        state
+            .disconnect_unauthorized_devices("Session expired")
+            .await;
+    }
+
+    match outcome {
+        ConsumeQrOutcome::Success {
+            challenge_token, ..
+        } => {
+            state.notify_host_auth_updated(true).await;
+            let mut res = json_response(StatusCode::OK, json!({ "ok": true }));
+            if let Some(token) = challenge_token {
+                if let Ok(hv) = HeaderValue::from_str(&build_qr_challenge_cookie(&token)) {
+                    res.headers_mut().append(header::SET_COOKIE, hv);
+                }
+            }
+            res
+        }
+        ConsumeQrOutcome::AlreadyUsed => json_response(
+            StatusCode::CONFLICT,
+            json!({
+                "error": lang.err_claim_busy(),
+                "pairLocked": true,
+            }),
+        ),
+        ConsumeQrOutcome::Locked {
+            retry_after_seconds,
+        } => {
+            let mut res = json_response(
+                StatusCode::TOO_MANY_REQUESTS,
+                json!({
+                    "error": lang.err_too_many_attempts(retry_after_seconds),
+                    "retryAfterSeconds": retry_after_seconds,
+                }),
+            );
+            if let Ok(hv) = HeaderValue::from_str(&retry_after_seconds.to_string()) {
+                res.headers_mut().insert(header::RETRY_AFTER, hv);
+            }
+            res
+        }
+        ConsumeQrOutcome::Expired | ConsumeQrOutcome::Invalid => json_response(
+            StatusCode::CONFLICT,
+            json!({ "error": lang.err_pair_expired() }),
+        ),
+    }
+}
+
 #[derive(Deserialize)]
 struct AuthRequestBody {
     otp: Option<String>,
@@ -1706,6 +1773,7 @@ pub async fn start_box_server(
         .route("/keepawake.mp4", get(handle_keepawake_mp4))
         .route("/api/session", get(handle_api_session))
         .route("/api/auth", post(handle_api_auth))
+        .route("/api/auth/claim-direct", post(handle_claim_direct_pairing))
         .route("/api/auth/request-otp-display", post(handle_request_otp_display))
         .route("/api/state", get(handle_api_state))
         .route("/api/slides/:deck_id/:slide_file", get(handle_slide_preview))

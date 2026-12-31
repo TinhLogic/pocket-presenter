@@ -103,6 +103,10 @@ impl Lang {
         self.pick("Mạng nội bộ", "Local network")
     }
 
+    pub fn net_bonjour(self) -> &'static str {
+        self.pick("Tên máy (.local)", "Local hostname (.local)")
+    }
+
     // Nhãn vẽ trong ảnh slide
 
     pub fn slide_picture(self) -> &'static str {
@@ -217,6 +221,13 @@ impl Lang {
         self.pick(
             "Kết nối đã bị khóa — hãy tạo mã QR mới trên máy tính",
             "Pairing locked — create a new QR code on your computer",
+        )
+    }
+
+    pub fn err_claim_busy(self) -> &'static str {
+        self.pick(
+            "Đang có thiết bị kết nối hoặc chờ OTP — bấm Tạo mã QR mới trên máy tính rồi thử lại",
+            "A device is already connected or waiting for OTP — click New QR code on your computer and try again",
         )
     }
 

@@ -132,6 +132,8 @@
   const fontSizeHints = Array.from(document.querySelectorAll('[data-font-hint]'));
   const wakeLockStatusText = document.getElementById('wakeLockStatusText');
   const btnEnableWake = document.getElementById('btnEnableWake');
+  const fullscreenHints = Array.from(document.querySelectorAll('[data-fullscreen-hint]'));
+  const fullscreenToggleButtons = Array.from(document.querySelectorAll('[data-fullscreen-toggle]'));
   const pptSourceHint = document.getElementById('pptSourceHint');
   const btnToggleShow = document.getElementById('btnToggleShow');
 
@@ -157,6 +159,7 @@
   const pinInput = document.getElementById('pinInput');
   const pinErrorText = document.getElementById('pinErrorText');
   const btnSubmitPin = document.getElementById('btnSubmitPin');
+  const btnClaimDirectOtp = document.getElementById('btnClaimDirectOtp');
   const btnRequestOtpDisplay = document.getElementById('btnRequestOtpDisplay');
   const btnRecheckSession = document.getElementById('btnRecheckSession');
 
@@ -933,6 +936,7 @@
           : t('Nhập 6 số OTP trên máy tính để kết nối');
       pinInput.hidden = false;
       btnSubmitPin.hidden = false;
+      btnClaimDirectOtp.hidden = true;
       btnRequestOtpDisplay.hidden = false;
       btnRecheckSession.hidden = true;
       startOtpHeartbeat();
@@ -941,16 +945,55 @@
       window.setTimeout(focusOtpInput, 80);
     } else {
       stopOtpHeartbeat();
-      pinDialogTitle.textContent = t('Quét mã QR để kết nối');
+      const standalone = isStandalonePwa();
+      pinDialogTitle.textContent = standalone
+        ? t('Kết nối toàn màn hình')
+        : t('Quét mã QR để kết nối');
       pinDialogDesc.textContent = info.networkMismatch
         ? t('Mạng vừa thay đổi sau khi quét QR — hãy quét mã QR mới trên máy tính')
-        : t('Dùng camera quét mã QR trên máy tính, rồi nhập mã OTP');
+        : standalone
+          ? t('Bấm nút bên dưới để hiện mã OTP trên máy tính, rồi nhập 6 số vào đây')
+          : t('Dùng camera quét mã QR trên máy tính, rồi nhập mã OTP');
       pinInput.hidden = true;
       btnSubmitPin.hidden = true;
+      btnClaimDirectOtp.hidden = false;
+      btnClaimDirectOtp.textContent = standalone
+        ? t('Hiện mã OTP trên máy tính')
+        : t('Lấy mã OTP trên máy tính');
+      btnClaimDirectOtp.className = standalone
+        ? 'ctrl-btn ctrl-btn-next pin-submit-btn'
+        : 'secondary-btn pin-secondary-btn';
       btnRequestOtpDisplay.hidden = true;
-      btnRecheckSession.hidden = false;
+      btnRecheckSession.hidden = standalone;
     }
   }
+
+  btnClaimDirectOtp.addEventListener('click', async () => {
+    btnClaimDirectOtp.disabled = true;
+    pinErrorText.hidden = true;
+    try {
+      const res = await fetch('/api/auth/claim-direct', {
+        method: 'POST',
+        credentials: 'same-origin',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        await checkSessionAndConnect();
+        return;
+      }
+      if (res.status === 429 && data.retryAfterSeconds) {
+        startOtpLockCountdown(data.retryAfterSeconds);
+        return;
+      }
+      pinErrorText.textContent = data.error || t('Hãy quét mã QR mới trên máy tính');
+      pinErrorText.hidden = false;
+    } catch {
+      pinErrorText.textContent = t('Không kết nối được với máy tính');
+      pinErrorText.hidden = false;
+    } finally {
+      btnClaimDirectOtp.disabled = false;
+    }
+  });
 
   pinOverlay.addEventListener('click', (e) => {
     if (pinInput.hidden || e.target.closest('button, input')) return;
@@ -1811,6 +1854,94 @@
   });
 
   // Khởi động
+  const isIphoneDevice = isIosDevice && !isIpadDevice;
+  const rootEl = document.documentElement;
+  const canUseFullscreenApi = () =>
+    Boolean(
+      !isIphoneDevice &&
+        (typeof rootEl.requestFullscreen === 'function' ||
+          typeof rootEl.webkitRequestFullscreen === 'function')
+    );
+  const isDocumentFullscreen = () =>
+    Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+
+  function syncScreenFullscreenUi(customHint = '') {
+    const standalone = isStandalonePwa();
+    const supported = canUseFullscreenApi();
+    const active = isDocumentFullscreen();
+
+    for (const hint of fullscreenHints) {
+      if (standalone) {
+        hint.textContent = t('Đang mở toàn màn hình từ Màn hình chính');
+      } else if (customHint) {
+        hint.textContent = customHint;
+      } else if (supported) {
+        hint.textContent = active
+          ? t('Đang bật — vuốt mép màn hình hoặc bấm Thoát để trở lại')
+          : t('Ẩn thanh địa chỉ trình duyệt khi trình chiếu');
+      } else {
+        hint.textContent = t('Mở bằng Safari → Chia sẻ → Thêm vào MH chính để dùng toàn màn hình');
+      }
+    }
+
+    for (const btn of fullscreenToggleButtons) {
+      if (standalone) {
+        btn.hidden = false;
+        btn.disabled = true;
+        btn.setAttribute('aria-pressed', 'true');
+        btn.textContent = t('Đang bật');
+      } else if (supported) {
+        btn.hidden = false;
+        btn.disabled = false;
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.textContent = active ? t('Thoát') : t('Bật');
+      } else {
+        btn.hidden = true;
+      }
+    }
+  }
+
+  async function toggleScreenFullscreen() {
+    activateKeepAwakeFromGesture();
+    if (isStandalonePwa() || !canUseFullscreenApi()) {
+      syncScreenFullscreenUi();
+      return;
+    }
+    try {
+      if (isDocumentFullscreen()) {
+        if (typeof document.exitFullscreen === 'function') {
+          await document.exitFullscreen();
+        } else if (typeof document.webkitExitFullscreen === 'function') {
+          document.webkitExitFullscreen();
+        }
+      } else if (typeof rootEl.requestFullscreen === 'function') {
+        try {
+          await rootEl.requestFullscreen({ navigationUI: 'hide' });
+        } catch {
+          await rootEl.requestFullscreen();
+        }
+      } else if (typeof rootEl.webkitRequestFullscreen === 'function') {
+        rootEl.webkitRequestFullscreen();
+      }
+      syncScreenFullscreenUi();
+    } catch {
+      syncScreenFullscreenUi(
+        t(
+          'Trình duyệt chặn toàn màn hình trên HTTP — hãy chọn Thêm vào màn hình chính trong menu trình duyệt'
+        )
+      );
+    }
+  }
+
+  for (const btn of fullscreenToggleButtons) {
+    btn.addEventListener('click', () => {
+      vibrateHaptic(16);
+      void toggleScreenFullscreen();
+    });
+  }
+  document.addEventListener('fullscreenchange', () => syncScreenFullscreenUi());
+  document.addEventListener('webkitfullscreenchange', () => syncScreenFullscreenUi());
+
   window.pocketBox.connect({
     send: sendAction,
     haptic: vibrateHaptic,
@@ -1818,6 +1949,7 @@
     onViewChange: updateNotesScrollShadows,
   });
   applyLocalVisualPrefs();
+  syncScreenFullscreenUi();
   buildDurationListbox();
   void checkSessionAndConnect();
 })();

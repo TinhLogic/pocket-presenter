@@ -1899,3 +1899,76 @@ fn client_messages_reach_the_right_module() {
     assert!(parse(json!({ "type": "format_disk" })).is_err());
     assert!(parse(json!({ "type": "media_volume", "percent": -5 })).is_err());
 }
+
+#[tokio::test]
+async fn direct_pwa_claim_pairs_with_otp_and_respects_lock_and_origin() {
+    let server = start_box_server(ServerOptions {
+        port: 0,
+        auth_config: AuthConfig {
+            initial_otp: Some("135790".to_string()),
+            ..AuthConfig::default()
+        },
+        config_dir: None,
+        enable_live_modules: false,
+        ..ServerOptions::default()
+    })
+    .await
+    .unwrap();
+    let base_url = format!("http://127.0.0.1:{}", server.port);
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .unwrap();
+
+    // Chặn yêu cầu ghép nối giả mạo từ trang web khác (Origin không khớp Host)
+    let forged = client
+        .post(format!("{base_url}/api/auth/claim-direct"))
+        .header("Origin", "https://evil.example")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(forged.status(), StatusCode::FORBIDDEN);
+
+    // Mở từ Standalone PWA ngoài Màn hình chính: xin mã OTP trực tiếp khi máy tính đang chờ ghép
+    let claimed = client
+        .post(format!("{base_url}/api/auth/claim-direct"))
+        .header("Origin", &base_url)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(claimed.status(), StatusCode::OK);
+    let challenge = claimed
+        .headers()
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .find(|s| s.starts_with("pb_qr_challenge="))
+        .expect("pb_qr_challenge cookie")
+        .split(';')
+        .next()
+        .unwrap()
+        .to_string();
+
+    // Nhập đúng OTP 6 số để hoàn tất phiên ghép nối toàn màn hình
+    let authed = client
+        .post(format!("{base_url}/api/auth"))
+        .header("Cookie", &challenge)
+        .json(&json!({ "otp": "135790" }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(authed.status(), StatusCode::OK);
+
+    // Khi đã có thiết bị kết nối (Locked), không cho xin ghép trực tiếp đè lên phiên hiện tại
+    let blocked = client
+        .post(format!("{base_url}/api/auth/claim-direct"))
+        .header("Origin", &base_url)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(blocked.status(), StatusCode::CONFLICT);
+    let blocked_body: Value = blocked.json().await.unwrap();
+    assert_eq!(blocked_body["pairLocked"], true);
+
+    server.stop().await;
+}

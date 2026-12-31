@@ -211,6 +211,16 @@
 
         <div class="setting-row">
           <div class="setting-label-group">
+            <span class="setting-label">Toàn màn hình điện thoại</span>
+            <span class="setting-hint" data-fullscreen-hint>Ẩn thanh địa chỉ trình duyệt khi trình chiếu</span>
+          </div>
+          <button type="button" class="secondary-btn" data-fullscreen-toggle aria-pressed="false">
+            Bật
+          </button>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-label-group">
             <span class="setting-label">Cỡ chữ ghi chú</span>
             <span class="setting-hint tabular" data-font-hint>22 px</span>
           </div>
@@ -649,6 +659,16 @@
             </div>
           </div>
 
+          <div class="setting-row">
+            <div class="setting-label-group">
+              <span class="setting-label">Toàn màn hình điện thoại</span>
+              <span class="setting-hint" data-fullscreen-hint>Ẩn thanh địa chỉ trình duyệt khi trình chiếu</span>
+            </div>
+            <button type="button" class="secondary-btn" data-fullscreen-toggle aria-pressed="false">
+              Bật
+            </button>
+          </div>
+
           <div class="setting-row" id="pptControlRow">
             <div class="setting-label-group">
               <span class="setting-label">Trình chiếu PowerPoint</span>
@@ -739,6 +759,9 @@
       <p class="pin-error" id="pinErrorText" role="alert" hidden></p>
       <button type="submit" class="ctrl-btn ctrl-btn-next pin-submit-btn" id="btnSubmitPin">
         Kết nối
+      </button>
+      <button type="button" class="ctrl-btn ctrl-btn-next pin-submit-btn" id="btnClaimDirectOtp" hidden>
+        Hiện mã OTP trên máy tính
       </button>
       <button type="button" class="secondary-btn pin-secondary-btn" id="btnRequestOtpDisplay" hidden>
         Hiện lại OTP trên máy tính

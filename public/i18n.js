@@ -128,7 +128,17 @@
     'Đang bật (Wake Lock)': 'Active (Wake Lock)',
     'Đang bật (giữ sáng qua LAN)': 'Active (LAN keep-awake)',
     'Bật': 'Enable',
+    'Thoát': 'Exit',
     'Đang bật': 'Active',
+    'Toàn màn hình điện thoại': 'Phone full screen',
+    'Ẩn thanh địa chỉ trình duyệt khi trình chiếu': 'Hide the browser bar while presenting',
+    'Đang mở toàn màn hình từ Màn hình chính': 'Running full screen from Home Screen',
+    'Đang bật — vuốt mép màn hình hoặc bấm Thoát để trở lại':
+      'Active — swipe from the edge or tap Exit to leave',
+    'Mở bằng Safari → Chia sẻ → Thêm vào MH chính để dùng toàn màn hình':
+      'Open in Safari → Share → Add to Home Screen for full screen',
+    'Trình duyệt chặn toàn màn hình trên HTTP — hãy chọn Thêm vào màn hình chính trong menu trình duyệt':
+      'Browser blocked full screen over HTTP — use Add to Home Screen from the browser menu',
 
     // Trang điều khiển: PowerPoint và trạng thái bài
     'Trình chiếu PowerPoint': 'PowerPoint slideshow',
@@ -177,6 +187,11 @@
     'Nhập 6 số OTP trên máy tính để kết nối. Chạm vào màn hình để mở bàn phím':
       'Enter the 6-digit OTP shown on your computer to connect. Tap anywhere to open the keyboard',
     'Kết nối': 'Connect',
+    'Kết nối toàn màn hình': 'Full-screen connection',
+    'Bấm nút bên dưới để hiện mã OTP trên máy tính, rồi nhập 6 số vào đây':
+      'Tap below to show the OTP on your computer, then enter the 6 digits here',
+    'Hiện mã OTP trên máy tính': 'Show OTP on computer',
+    'Lấy mã OTP trên máy tính': 'Get OTP on computer',
     'Hiện lại OTP trên máy tính': 'Show OTP on computer',
     'Kiểm tra lại': 'Check again',
     'Quét mã QR để kết nối': 'Scan QR code to connect',
