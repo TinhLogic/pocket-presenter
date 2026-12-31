@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Pocket Presenter",
+  "productName": "Pocket Box",
   "version": "0.1.0",
-  "identifier": "com.tinhlogic.pocketpresenter",
+  "identifier": "com.tinhlogic.pocketbox",
   "build": {
     "frontendDist": "../public"
   },
@@ -10,7 +10,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Pocket Presenter",
+        "title": "Pocket Box",
         "width": 960,
         "height": 640,
         "minWidth": 760,

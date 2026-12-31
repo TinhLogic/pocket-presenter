@@ -12,12 +12,60 @@
     'Trước': 'Back',
     'Tiếp': 'Next',
 
+    // Dock và Màn hình chính
+    'Chuyển màn hình': 'Switch screen',
+    'Màn hình chính': 'Home',
+    'Nghe nhạc': 'Music',
+    'Đang kết nối…': 'Connecting…',
+    'Đã kết nối': 'Connected',
+    'Pin máy tính': 'Computer battery',
+    'Pin điện thoại': 'Phone battery',
+    'Đang sạc': 'Charging',
+
+    // Thời tiết
+    'Thời tiết': 'Weather',
+    'Trời nắng': 'Sunny',
+    'Trời quang': 'Clear',
+    'Ít mây': 'Mostly clear',
+    'Có mây': 'Partly cloudy',
+    'Nhiều mây': 'Cloudy',
+    'Sương mù': 'Fog',
+    'Mưa phùn': 'Drizzle',
+    'Mưa băng giá': 'Freezing rain',
+    'Mưa nhỏ': 'Light rain',
+    'Mưa vừa': 'Rain',
+    'Mưa to': 'Heavy rain',
+    'Mưa rào': 'Showers',
+    'Có tuyết': 'Snow',
+    'Có dông': 'Thunderstorm',
+    'Cao {high}° · Thấp {low}°': 'H {high}° · L {low}°',
+    'Cảm giác như {value}°': 'Feels like {value}°',
+    'Cập nhật lúc {time}': 'Updated at {time}',
+
+    // Nghe nhạc
+    'Chưa phát nhạc': 'Nothing playing',
+    'Mở nhạc trên máy tính để điều khiển tại đây':
+      'Play something on your computer to control it here',
+    'Vị trí trong bài': 'Position in track',
+    'Bài trước': 'Previous track',
+    'Bài tiếp': 'Next track',
+    'Phát': 'Play',
+    'Phát hoặc dừng': 'Play or pause',
+    'Âm lượng máy tính': 'Computer volume',
+
+    // Tùy chỉnh
+    'Ghi nhớ thiết bị': 'Remembered device',
+    'Đã nhớ thiết bị này — lần sau mở là dùng ngay':
+      'This device is remembered — just open the page next time',
+    'Chưa nhớ — bật Nhớ thiết bị trên máy tính rồi ghép nối lại':
+      'Not remembered — turn on Remember devices on your computer, then pair again',
+
     // Trang điều khiển: thanh trên cùng và khung xem trước
     'Mở danh sách slide': 'Open slide list',
     'Đồng hồ và tùy chỉnh': 'Timer and settings',
     'Ẩn hoặc hiện ảnh xem trước slide': 'Show or hide slide previews',
     'Ảnh xem trước': 'Slide previews',
-    'Cỡ chữ và chế độ trình chiếu': 'Text size and slideshow settings',
+    'Cỡ chữ và trình chiếu': 'Text size and slideshow settings',
     'Tùy chỉnh': 'Settings',
     'Toàn màn hình': 'Full screen',
     'Xem trước slide': 'Slide previews',
@@ -50,7 +98,7 @@
     'Không có ghi chú': 'No notes',
 
     // Trang điều khiển: đồng hồ và hiển thị
-    'Đồng hồ & hiển thị': 'Timer & display',
+    'Đồng hồ & ghi chú': 'Timer & notes',
     'Đồng hồ bài nói': 'Talk timer',
     'Bắt đầu': 'Start',
     'Tạm dừng': 'Pause',
@@ -139,7 +187,45 @@
     'Không có kết nối Wi-Fi hoặc Hotspot': 'No Wi-Fi or hotspot connection',
 
     // Bảng điều khiển trên máy tính
-    'Pocket Presenter — Bảng điều khiển': 'Pocket Presenter — Control Panel',
+    'Pocket Box — Bảng điều khiển': 'Pocket Box — Control Panel',
+    'Mục điều khiển': 'Control panel sections',
+    'Tiện ích': 'Extras',
+    'Nhớ thiết bị khi ghép nối': 'Remember devices',
+    'Lần sau không cần OTP. Chỉ bật với thiết bị của bạn':
+      'No OTP next time. Use only with your own devices',
+    'Thiết bị đã nhớ': 'Remembered devices',
+    'Ngắt & quên tất cả': 'Disconnect & forget all',
+    'Chưa nhớ thiết bị nào. Bật Nhớ thiết bị khi ghép nối rồi quét mã QR':
+      'No remembered devices. Turn on Remember devices, then scan the QR code',
+    'Quên thiết bị': 'Forget device',
+    'Quên {device}': 'Forget {device}',
+    'Lần cuối: {time}': 'Last seen: {time}',
+    'Đang kết nối': 'Connected now',
+    'Đang kết nối · Pin {percent}%': 'Connected now · Battery {percent}%',
+    'Tên thành phố, ví dụ: Đà Nẵng': 'City name, e.g. Da Nang',
+    'Thành phố': 'City',
+    'Lưu': 'Save',
+    'Chưa lưu được, hãy thử lại': "Couldn't save, please try again",
+    'Để trống để theo vị trí của máy tính. Số liệu từ Open-Meteo':
+      "Leave empty to use your computer's location. Data from Open-Meteo",
+    'Đang hiện: {place}, {temperature}°C. Để trống để theo vị trí của máy tính':
+      "Showing: {place}, {temperature}°C. Leave empty to use your computer's location",
+    'Đang theo vị trí của máy tính: {place}, {temperature}°C':
+      "Using your computer's location: {place}, {temperature}°C",
+    'Đang theo vị trí của máy tính, {temperature}°C':
+      "Using your computer's location, {temperature}°C",
+    'Đang dùng mặc định: {place}, {temperature}°C. Hãy cho phép Pocket Box dùng vị trí trong cài đặt của máy, hoặc nhập tên thành phố':
+      'Using default: {place}, {temperature}°C. Allow Pocket Box to use your location in system settings, or enter a city',
+    'Đang đoán theo mạng: {place}, {temperature}°C, có thể sai. Hãy cho phép Pocket Box dùng vị trí trong cài đặt của máy, hoặc nhập tên thành phố':
+      'Guessed from your network: {place}, {temperature}°C, which may be wrong. Allow Pocket Box to use your location in system settings, or enter a city',
+    'Chưa đọc được nhạc từ {app}. Mở System Settings → Privacy & Security → Automation và cho phép Pocket Box':
+      "Can't read music from {app}. Open System Settings → Privacy & Security → Automation and allow Pocket Box",
+    'Để bấm phát hoặc chuyển bài trong trình duyệt, mở System Settings → Privacy & Security → Accessibility và cho phép Pocket Box':
+      'To play or skip tracks in your browser, open System Settings → Privacy & Security → Accessibility and allow Pocket Box',
+    'Muốn hiện ảnh bìa và tua nhạc từ Safari, mở Safari → Settings → Developer và bật Allow JavaScript from Apple Events':
+      'To show cover art and seek in Safari, open Safari → Settings → Developer and turn on Allow JavaScript from Apple Events',
+    'Muốn hiện ảnh bìa và tua nhạc từ Chrome, mở menu View → Developer và bật Allow JavaScript from Apple Events':
+      'To show cover art and seek in Chrome, open the View → Developer menu and turn on Allow JavaScript from Apple Events',
     'Ngôn ngữ': 'Language',
     'Quét mã để kết nối': 'Scan to connect',
     'Mã QR để kết nối': 'QR code to connect a device',
@@ -155,8 +241,6 @@
     'Mạng': 'Network',
     'Đang tìm mạng…': 'Detecting networks…',
     'Ngắt kết nối': 'Disconnect device',
-    'Bài thuyết trình': 'Presentation',
-    'Điều khiển Microsoft PowerPoint từ xa': 'Remote control for Microsoft PowerPoint',
     'Trạng thái': 'Status',
     'Đang kiểm tra…': 'Checking…',
     'File đang mở': 'Open file',
@@ -180,8 +264,8 @@
       'Loaded {deck} ({count} slides) — click Present to start',
     'Không đọc được file .pptx này': "Couldn't read this .pptx file",
     'Giới thiệu': 'About',
-    'Điều khiển PowerPoint và xem ghi chú trên điện thoại, iPad':
-      'Control PowerPoint and read speaker notes from your phone or iPad',
+    'Biến điện thoại, iPad thành màn hình phụ cho máy tính':
+      'Turn your phone or iPad into a second screen for your computer',
     'Phiên bản': 'Version',
     'Tác giả': 'Author',
     'Mã nguồn trên GitHub': 'Source on GitHub',

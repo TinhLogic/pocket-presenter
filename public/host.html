@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pocket Presenter — Bảng điều khiển</title>
+  <title>Pocket Box — Bảng điều khiển</title>
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <link rel="icon" href="/favicon-32x32.png" sizes="32x32" type="image/png" />
   <link rel="stylesheet" href="/styles.css" />
@@ -14,7 +14,7 @@
     <div class="host-grid">
       <aside class="host-card host-sidebar" aria-labelledby="qrCardHeading">
         <div class="host-sidebar-brand">
-          <h1 class="host-brand">Pocket Presenter</h1>
+          <h1 class="host-brand">Pocket Box</h1>
           <p class="host-card-title" id="qrCardHeading">Quét mã để kết nối</p>
         </div>
 
@@ -75,13 +75,11 @@
         </div>
       </aside>
 
-      <main class="host-card host-content" aria-labelledby="deckCardHeading">
+      <main class="host-card host-content">
         <header class="host-header" data-tauri-drag-region>
-          <div>
-            <h2 class="host-content-title" id="deckCardHeading">Bài thuyết trình</h2>
-            <p class="host-sub">
-              Điều khiển Microsoft PowerPoint từ xa
-            </p>
+          <div class="host-tabs" role="tablist" aria-label="Mục điều khiển">
+            <button type="button" class="host-tab" id="hostTabDeck" role="tab" aria-selected="true" aria-controls="hostPanelDeck">Trình chiếu</button>
+            <button type="button" class="host-tab" id="hostTabDevices" role="tab" aria-selected="false" aria-controls="hostPanelDevices" tabindex="-1">Tiện ích</button>
           </div>
           <div class="host-header-actions">
             <div class="segmented-group" role="group" aria-label="Ngôn ngữ">
@@ -105,52 +103,96 @@
           </div>
         </header>
 
-        <div class="host-kv-list host-deck-kv-list">
-          <div class="host-kv">
-            <span class="setting-hint">Trạng thái</span>
-            <strong id="hostSourceStatus">Đang kiểm tra…</strong>
+        <p class="host-notice" id="hostMediaNotice" role="status" hidden></p>
+
+        <div class="host-panel" id="hostPanelDeck" role="tabpanel" aria-labelledby="hostTabDeck">
+          <div class="host-kv-list host-deck-kv-list">
+            <div class="host-kv">
+              <span class="setting-hint">Trạng thái</span>
+              <strong id="hostSourceStatus">Đang kiểm tra…</strong>
+            </div>
+            <div class="host-kv">
+              <span class="setting-hint">File đang mở</span>
+              <strong id="hostDeckName">—</strong>
+            </div>
+            <div class="host-kv">
+              <span class="setting-hint">Slide hiện tại</span>
+              <strong class="tabular" id="hostSlideProgress">0 / 0</strong>
+            </div>
           </div>
-          <div class="host-kv">
-            <span class="setting-hint">File đang mở</span>
-            <strong id="hostDeckName">—</strong>
+
+          <div class="host-deck-actions">
+            <button
+              type="button"
+              class="secondary-btn primary-action-btn"
+              id="hostBtnStartFullscreen"
+            >
+              Chiếu toàn màn hình
+            </button>
+            <button
+              type="button"
+              class="secondary-btn"
+              id="hostBtnStartWindow"
+            >
+              Chiếu trong cửa sổ
+            </button>
           </div>
-          <div class="host-kv">
-            <span class="setting-hint">Slide hiện tại</span>
-            <strong class="tabular" id="hostSlideProgress">0 / 0</strong>
+
+          <div class="dropzone" id="pptxDropzone" tabindex="0" role="button" aria-label="Kéo thả hoặc bấm để chọn file .pptx">
+            <svg class="icon dropzone-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"></path>
+              <polyline points="14 2 14 7 19 7"></polyline>
+              <path d="M12 18v-6"></path>
+              <polyline points="9.5 14.5 12 12 14.5 14.5"></polyline>
+            </svg>
+            <p class="dropzone-title">
+              Kéo thả file .pptx vào đây hoặc bấm để chọn
+            </p>
+            <p class="setting-hint dropzone-hint" id="uploadStatusText">
+              Xem ghi chú và slide ngay cả khi không có PowerPoint
+            </p>
+            <input type="file" id="pptxFileInput" accept=".pptx" hidden />
           </div>
         </div>
 
-        <div class="host-deck-actions">
-          <button
-            type="button"
-            class="secondary-btn primary-action-btn"
-            id="hostBtnStartFullscreen"
-          >
-            Chiếu toàn màn hình
-          </button>
-          <button
-            type="button"
-            class="secondary-btn"
-            id="hostBtnStartWindow"
-          >
-            Chiếu trong cửa sổ
-          </button>
-        </div>
+        <div class="host-panel" id="hostPanelDevices" role="tabpanel" aria-labelledby="hostTabDevices" hidden>
+          <section class="host-section" aria-labelledby="hostTrustedHeading">
+            <div class="host-section-header">
+              <h2 class="host-section-title" id="hostTrustedHeading">Thiết bị đã nhớ</h2>
+              <button type="button" class="secondary-btn" id="hostBtnForgetAll" hidden>
+                Ngắt & quên tất cả
+              </button>
+            </div>
+            <button type="button" class="switch-row" id="hostRememberSwitch" role="switch" aria-checked="false">
+              <span class="setting-label-group">
+                <span class="setting-label">Nhớ thiết bị khi ghép nối</span>
+                <span class="setting-hint">Lần sau không cần OTP. Chỉ bật với thiết bị của bạn</span>
+              </span>
+              <span class="switch-track" aria-hidden="true"></span>
+            </button>
+            <ul class="host-device-list" id="hostTrustedList"></ul>
+            <p class="setting-hint host-hint" id="hostTrustedEmpty">
+              Chưa nhớ thiết bị nào. Bật Nhớ thiết bị khi ghép nối rồi quét mã QR
+            </p>
+          </section>
 
-        <div class="dropzone" id="pptxDropzone" tabindex="0" role="button" aria-label="Kéo thả hoặc bấm để chọn file .pptx">
-          <svg class="icon dropzone-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"></path>
-            <polyline points="14 2 14 7 19 7"></polyline>
-            <path d="M12 18v-6"></path>
-            <polyline points="9.5 14.5 12 12 14.5 14.5"></polyline>
-          </svg>
-          <p class="dropzone-title">
-            Kéo thả file .pptx vào đây hoặc bấm để chọn
-          </p>
-          <p class="setting-hint dropzone-hint" id="uploadStatusText">
-            Xem ghi chú và slide ngay cả khi không có PowerPoint
-          </p>
-          <input type="file" id="pptxFileInput" accept=".pptx" hidden />
+          <section class="host-section" aria-labelledby="hostWeatherHeading">
+            <h2 class="host-section-title" id="hostWeatherHeading">Thời tiết</h2>
+            <form class="host-weather-form" id="hostWeatherForm">
+              <input
+                type="text"
+                class="search-input"
+                id="hostWeatherCity"
+                maxlength="80"
+                autocomplete="off"
+                placeholder="Tên thành phố, ví dụ: Đà Nẵng"
+                aria-label="Thành phố"
+                aria-describedby="hostWeatherHint"
+              />
+              <button type="submit" class="secondary-btn" id="hostBtnSaveCity">Lưu</button>
+            </form>
+            <p class="setting-hint host-hint" id="hostWeatherHint" role="status"></p>
+          </section>
         </div>
       </main>
     </div>
@@ -176,8 +218,8 @@
       <div class="host-about-identity">
         <img src="/icon-192.png" width="64" height="64" alt="" />
         <div>
-          <strong class="host-about-name">Pocket Presenter</strong>
-          <p class="host-sub">Điều khiển PowerPoint và xem ghi chú trên điện thoại, iPad</p>
+          <strong class="host-about-name">Pocket Box</strong>
+          <p class="host-sub">Biến điện thoại, iPad thành màn hình phụ cho máy tính</p>
         </div>
       </div>
       <div class="host-kv-list host-deck-kv-list">

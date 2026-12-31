@@ -66,7 +66,7 @@ impl Lang {
     }
 
     pub fn tray_paused(self) -> &'static str {
-        self.pick("Server đã tạm dừng", "Server paused")
+        self.pick("Đã tạm dừng", "Paused")
     }
 
     pub fn tray_open_panel(self) -> &'static str {
@@ -74,11 +74,11 @@ impl Lang {
     }
 
     pub fn tray_pause_server(self) -> &'static str {
-        self.pick("Tạm dừng Server", "Pause Server")
+        self.pick("Tạm dừng", "Pause")
     }
 
     pub fn tray_resume_server(self) -> &'static str {
-        self.pick("Bật lại Server", "Resume Server")
+        self.pick("Bật lại", "Resume")
     }
 
     pub fn tray_new_qr(self) -> &'static str {
@@ -86,7 +86,7 @@ impl Lang {
     }
 
     pub fn tray_quit(self) -> &'static str {
-        self.pick("Thoát Pocket Presenter", "Quit Pocket Presenter")
+        self.pick("Thoát Pocket Box", "Quit Pocket Box")
     }
 
     // Nhãn mạng
@@ -250,6 +250,17 @@ impl Lang {
 
     pub fn err_unreadable_pptx(self) -> &'static str {
         self.pick("Không đọc được file .pptx này", "Couldn't read this .pptx file")
+    }
+
+    pub fn err_city_not_found(self) -> &'static str {
+        self.pick("Không tìm thấy thành phố này", "Couldn't find that city")
+    }
+
+    pub fn err_weather_offline(self) -> &'static str {
+        self.pick(
+            "Chưa lấy được thời tiết — hãy kiểm tra kết nối Internet",
+            "Couldn't load the weather — check your Internet connection",
+        )
     }
 
     pub fn err_not_authenticated(self) -> &'static str {

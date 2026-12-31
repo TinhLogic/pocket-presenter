@@ -1,5 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    pocket_presenter_lib::run();
+    pocket_box_lib::run();
 }

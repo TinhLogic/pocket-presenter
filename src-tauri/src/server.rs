@@ -1,17 +1,20 @@
+//! Lõi của Pocket Box: máy chủ HTTP/WebSocket, xác thực và phân phối trạng thái của các module.
+
 use crate::auth::{
-    now_unix_ms, AuthConfig, AuthManager, AuthSnapshot, ConsumeQrOutcome, PairingStatus,
-    VerifyOtpOutcome,
+    device_label, now_unix_ms, AuthConfig, AuthManager, AuthSnapshot, ConsumeQrOutcome,
+    DeviceCredential, PairingStatus, TrustedDeviceStore, VerifyOtpOutcome, TRUSTED_DEVICE_TTL_MS,
 };
 use crate::i18n::Lang;
 use crate::network::{discover_network_endpoints, NetworkEndpoint};
-use crate::powerpoint_bridge::MacPowerPointBridge;
-use crate::pptx_parser::parse_pptx_bytes;
-use crate::slide_render::render_pptx_slide_svg;
-use crate::slide_svg::render_slide_preview_svg;
-use crate::types::{
-    ClientActionMessage, PresenterState, ScreenMode, SlideData, SlideShowLaunchMode, SourceKind,
-    TimerState, TimerStatus,
+use crate::modules::{
+    media::MediaModule,
+    presenter::{state_payload, PresenterModule},
+    system_info::read_box_status,
+    weather::{FindPlaceError, WeatherModule},
 };
+use crate::settings::SettingsStore;
+use crate::slide_svg::render_slide_preview_svg;
+use crate::types::{BatteryStatus, BoxStatus, ClientMessage, DeviceReport};
 use axum::{
     body::Bytes,
     extract::{
@@ -28,7 +31,6 @@ use futures_util::{SinkExt, StreamExt};
 use qrcode::{render::svg, QrCode};
 use serde::Deserialize;
 use serde_json::json;
-use sha1::{Digest, Sha1};
 use std::{
     collections::HashMap,
     net::{IpAddr, SocketAddr},
@@ -41,21 +43,26 @@ use std::{
 };
 use tokio::{
     net::TcpListener,
-    sync::{mpsc, oneshot, Mutex},
+    sync::{mpsc, oneshot, Mutex, Notify},
     task::JoinHandle,
 };
 
-const SESSION_COOKIE_NAME: &str = "pp_session";
-const QR_CHALLENGE_COOKIE_NAME: &str = "pp_qr_challenge";
+const SESSION_COOKIE_NAME: &str = "pb_session";
+const QR_CHALLENGE_COOKIE_NAME: &str = "pb_qr_challenge";
+const TRUSTED_COOKIE_NAME: &str = "pb_trusted";
 const MAX_UPLOAD_BYTES: usize = 80 * 1024 * 1024;
-const UPLOAD_RETENTION: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 const ACTIVE_POLL_INTERVAL: Duration = Duration::from_millis(350);
 const IDLE_POLL_INTERVAL: Duration = Duration::from_secs(2);
+const MEDIA_POLL_INTERVAL: Duration = Duration::from_secs(2);
+const BOX_POLL_INTERVAL: Duration = Duration::from_secs(30);
+const HTTP_TIMEOUT: Duration = Duration::from_secs(8);
+const MAX_CITY_NAME_CHARS: usize = 80;
 
 // Nhúng toàn bộ giao diện tĩnh public/* và bài mẫu .pptx thẳng vào file binary Rust
 const ASSET_INDEX_HTML: &str = include_str!("../../public/index.html");
 const ASSET_HOST_HTML: &str = include_str!("../../public/host.html");
 const ASSET_STYLES_CSS: &[u8] = include_bytes!("../../public/styles.css");
+const ASSET_BOX_JS: &[u8] = include_bytes!("../../public/box.js");
 const ASSET_APP_JS: &[u8] = include_bytes!("../../public/app.js");
 const ASSET_I18N_JS: &[u8] = include_bytes!("../../public/i18n.js");
 const ASSET_HOST_JS: &[u8] = include_bytes!("../../public/host.js");
@@ -72,7 +79,11 @@ pub struct ServerOptions {
     pub port: u16,
     pub auth_config: AuthConfig,
     pub enable_powerpoint_polling: bool,
+    /// Đọc nhạc đang phát, pin máy tính và thời tiết. Tắt thì không chạm tới ứng dụng khác và mạng.
+    pub enable_live_modules: bool,
     pub cache_dir: PathBuf,
+    /// Nơi lưu tùy chọn và danh sách thiết bị được nhớ; `None` thì chỉ giữ trong bộ nhớ.
+    pub config_dir: Option<PathBuf>,
     pub clock_fn: Option<Arc<dyn Fn() -> u64 + Send + Sync>>,
     pub on_quit_requested: Option<Arc<dyn Fn() + Send + Sync>>,
     /// Ngôn ngữ của app trên máy tính; thiết bị điều khiển tự theo `Accept-Language` của nó.
@@ -84,12 +95,14 @@ pub struct ServerOptions {
 
 impl Default for ServerOptions {
     fn default() -> Self {
-        let cache_dir = std::env::temp_dir().join("pocket-presenter-cache");
+        let cache_dir = std::env::temp_dir().join("pocket-box-cache");
         Self {
             port: 4321,
             auth_config: AuthConfig::default(),
             enable_powerpoint_polling: true,
+            enable_live_modules: true,
             cache_dir,
+            config_dir: None,
             clock_fn: None,
             on_quit_requested: None,
             language: Lang::default(),
@@ -99,79 +112,35 @@ impl Default for ServerOptions {
     }
 }
 
-#[derive(Clone)]
-struct StandaloneDeck {
-    deck_id: String,
-    deck_name: String,
-    file_path: PathBuf,
-    slides: Vec<SlideData>,
-    current_slide: usize,
-    screen_mode: ScreenMode,
-}
-
-struct MutablePresenterCore {
-    standalone_deck: Option<StandaloneDeck>,
-    timer: TimerState,
-    current_state: PresenterState,
-    last_state_signature: String,
-}
-
-fn empty_presenter_state(
-    powerpoint_running: bool,
-    timer: TimerState,
-    server_time_ms: u64,
-) -> PresenterState {
-    PresenterState {
-        deck_id: "empty".to_string(),
-        deck_name: String::new(),
-        source: SourceKind::Empty,
-        powerpoint_running,
-        slide_show_active: false,
-        can_launch_power_point: false,
-        current_slide: 0,
-        total_slides: 0,
-        screen_mode: ScreenMode::Standalone,
-        slides: Vec::new(),
-        timer,
-        server_time_ms,
-    }
-}
-
-const MAX_SLIDE_VISUAL_CACHE_BYTES: usize = 64 * 1024 * 1024;
-
-/// Slide đã dựng của deck hiện tại. `None` nghĩa là đã thử nhưng không dựng được.
-#[derive(Default)]
-struct SlideVisualCache {
-    deck_id: String,
-    bytes: usize,
-    slides: HashMap<(usize, Lang), Option<Bytes>>,
-}
-
 enum WsOut {
     Text(String),
     Close4001(String),
 }
 
-type SocketMap = Mutex<HashMap<u64, mpsc::UnboundedSender<WsOut>>>;
+type HostSockets = Mutex<HashMap<u64, mpsc::UnboundedSender<WsOut>>>;
 
-async fn close_sockets(sockets: &SocketMap, reason: &str) {
-    for tx in sockets.lock().await.values() {
-        let _ = tx.send(WsOut::Close4001(reason.to_string()));
-    }
+struct DeviceSocket {
+    tx: mpsc::UnboundedSender<WsOut>,
+    /// `None` khi trang được mở ngay trên máy tính, không qua ghép nối.
+    credential: Option<DeviceCredential>,
+    battery: Option<BatteryStatus>,
 }
 
 pub struct AppState {
     actual_port: u16,
-    enable_powerpoint_polling: bool,
-    uploads_dir: PathBuf,
-    ppt_bridge: MacPowerPointBridge,
+    enable_live_modules: bool,
     auth: Mutex<AuthManager>,
-    core: Mutex<MutablePresenterCore>,
-    slide_visuals: Mutex<SlideVisualCache>,
-    poll_in_flight: AtomicBool,
+    settings: Mutex<SettingsStore>,
+    presenter: PresenterModule,
+    media: MediaModule,
+    weather: WeatherModule,
+    box_status: Mutex<BoxStatus>,
+    /// Đánh thức các vòng cập nhật nền khi có thiết bị vừa vào hoặc vừa có thay đổi.
+    media_wake: Notify,
+    box_wake: Notify,
     next_ws_id: AtomicU64,
-    host_sockets: SocketMap,
-    device_sockets: SocketMap,
+    host_sockets: HostSockets,
+    device_sockets: Mutex<HashMap<u64, DeviceSocket>>,
     host_window_visible: Arc<AtomicBool>,
     clock_fn: Arc<dyn Fn() -> u64 + Send + Sync>,
     on_quit_requested: Option<Arc<dyn Fn() + Send + Sync>>,
@@ -196,49 +165,6 @@ impl AppState {
         (self.clock_fn)()
     }
 
-    /// Dựng slide từ tệp .pptx gốc (có cache). Trả `None` khi không có tệp hoặc không dựng được.
-    async fn slide_visual(&self, deck_id: &str, slide_idx: usize, lang: Lang) -> Option<Bytes> {
-        {
-            let cache = self.slide_visuals.lock().await;
-            if cache.deck_id == deck_id {
-                if let Some(hit) = cache.slides.get(&(slide_idx, lang)) {
-                    return hit.clone();
-                }
-            }
-        }
-        let standalone_path = {
-            let core = self.core.lock().await;
-            core.standalone_deck
-                .as_ref()
-                .filter(|d| d.deck_id == deck_id)
-                .map(|d| d.file_path.clone())
-        };
-        let source_path = match standalone_path {
-            Some(p) => p,
-            None => self.ppt_bridge.deck_source_path(deck_id).await?,
-        };
-        let svg = tokio::task::spawn_blocking(move || {
-            let file = std::fs::File::open(source_path).ok()?;
-            render_pptx_slide_svg(std::io::BufReader::new(file), slide_idx, lang)
-        })
-        .await
-        .ok()
-        .flatten()
-        .map(Bytes::from);
-
-        let mut cache = self.slide_visuals.lock().await;
-        let added = svg.as_ref().map_or(0, |s| s.len());
-        if cache.deck_id != deck_id || cache.bytes + added > MAX_SLIDE_VISUAL_CACHE_BYTES {
-            *cache = SlideVisualCache {
-                deck_id: deck_id.to_string(),
-                ..Default::default()
-            };
-        }
-        cache.bytes += added;
-        cache.slides.insert((slide_idx, lang), svg.clone());
-        svg
-    }
-
     async fn notify_host_auth_updated(&self, reopen_otp_modal: bool) {
         let payload = json!({
             "type": "auth_updated",
@@ -251,344 +177,134 @@ impl AppState {
         }
     }
 
-    async fn disconnect_all_device_sockets(&self, reason: &str) {
-        close_sockets(&self.device_sockets, reason).await;
+    /// Ngắt các thiết bị không còn quyền vào. Thiết bị được nhớ vẫn giữ kết nối khi mã QR tự đổi.
+    async fn disconnect_unauthorized_devices(&self, reason: &str) {
+        let now_ms = self.now_ms();
+        let auth = self.auth.lock().await;
+        for socket in self.device_sockets.lock().await.values() {
+            let still_allowed = socket
+                .credential
+                .as_ref()
+                .is_some_and(|c| auth.is_credential_active(c, now_ms));
+            if !still_allowed {
+                let _ = socket.tx.send(WsOut::Close4001(reason.to_string()));
+            }
+        }
     }
 
     /// Socket đã nâng cấp sống ngoài `axum::serve` nên tắt server không tự đóng chúng.
     async fn disconnect_all_sockets(&self, reason: &str) {
-        close_sockets(&self.device_sockets, reason).await;
-        close_sockets(&self.host_sockets, reason).await;
+        for socket in self.device_sockets.lock().await.values() {
+            let _ = socket.tx.send(WsOut::Close4001(reason.to_string()));
+        }
+        for tx in self.host_sockets.lock().await.values() {
+            let _ = tx.send(WsOut::Close4001(reason.to_string()));
+        }
+    }
+
+    async fn has_devices(&self) -> bool {
+        !self.device_sockets.lock().await.is_empty()
     }
 
     /// Không có ai xem trạng thái: chưa thiết bị nào kết nối và cửa sổ trên máy tính đang ẩn.
     async fn is_unwatched(&self) -> bool {
         !self.host_window_visible.load(Ordering::Relaxed)
-            && self.device_sockets.lock().await.is_empty()
+            && !self.has_devices().await
     }
 
-    async fn broadcast_state(&self, force: bool) {
-        let payload = {
-            let mut core = self.core.lock().await;
-            core.current_state.timer = core.timer.clone();
-            core.current_state.server_time_ms = self.now_ms();
-            let sig = compute_state_signature(&core.current_state);
-            if !force && sig == core.last_state_signature {
-                return;
-            }
-            core.last_state_signature = sig;
-            json!({
-                "type": "state",
-                "state": core.current_state,
-            })
-            .to_string()
+    async fn send_to_devices(&self, payload: &str) {
+        for socket in self.device_sockets.lock().await.values() {
+            let _ = socket.tx.send(WsOut::Text(payload.to_string()));
+        }
+    }
+
+    async fn broadcast_presenter(&self, force: bool) {
+        let Some(payload) = self.presenter.changed_payload(force).await else {
+            return;
         };
-
-        {
-            let hosts = self.host_sockets.lock().await;
-            for tx in hosts.values() {
-                let _ = tx.send(WsOut::Text(payload.clone()));
-            }
+        for tx in self.host_sockets.lock().await.values() {
+            let _ = tx.send(WsOut::Text(payload.clone()));
         }
-        {
-            let devs = self.device_sockets.lock().await;
-            for tx in devs.values() {
-                let _ = tx.send(WsOut::Text(payload.clone()));
-            }
+        self.send_to_devices(&payload).await;
+    }
+
+    async fn sync_presenter(&self, force_broadcast: bool) {
+        if self.presenter.refresh().await {
+            self.broadcast_presenter(force_broadcast).await;
         }
     }
 
-    pub async fn sync_presenter_state(&self, force_broadcast: bool) {
-        if self
-            .poll_in_flight
-            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
-            .is_err()
-        {
-            return;
-        }
-
-        if self.enable_powerpoint_polling {
-            let live = self.ppt_bridge.poll_status().await;
-            if live.running && live.has_presentation {
-                let fallback_path = {
-                    let core = self.core.lock().await;
-                    core.standalone_deck.as_ref().map(|d| d.file_path.clone())
-                };
-                let loaded = self
-                    .ppt_bridge
-                    .ensure_deck_loaded(&live, fallback_path.as_deref())
-                    .await;
-                let total_slides = if loaded.slides.is_empty() {
-                    live.total_slides
-                } else {
-                    loaded.slides.len()
-                };
-
-                {
-                    let mut core = self.core.lock().await;
-                    let timer = core.timer.clone();
-                    core.current_state = PresenterState {
-                        deck_id: loaded.deck_id,
-                        deck_name: live.presentation_name,
-                        source: SourceKind::PowerpointLive,
-                        powerpoint_running: true,
-                        slide_show_active: live.slide_show_active,
-                        can_launch_power_point: true,
-                        current_slide: live.current_slide,
-                        total_slides,
-                        screen_mode: live.screen_mode,
-                        slides: loaded.slides,
-                        timer,
-                        server_time_ms: self.now_ms(),
-                    };
-                }
-                self.broadcast_state(force_broadcast).await;
-                self.poll_in_flight.store(false, Ordering::SeqCst);
-                return;
-            }
-
-            {
-                let mut core = self.core.lock().await;
-                let timer = core.timer.clone();
-                if let Some(deck) = core.standalone_deck.clone() {
-                    core.current_state = PresenterState {
-                        deck_id: deck.deck_id,
-                        deck_name: deck.deck_name,
-                        source: SourceKind::PptxFile,
-                        powerpoint_running: live.running,
-                        slide_show_active: false,
-                        can_launch_power_point: deck.file_path.exists(),
-                        current_slide: deck.current_slide,
-                        total_slides: deck.slides.len(),
-                        screen_mode: deck.screen_mode,
-                        slides: deck.slides,
-                        timer,
-                        server_time_ms: self.now_ms(),
-                    };
-                } else {
-                    core.current_state =
-                        empty_presenter_state(live.running, timer, self.now_ms());
-                }
-            }
-            self.broadcast_state(force_broadcast).await;
-            self.poll_in_flight.store(false, Ordering::SeqCst);
-            return;
-        }
-
-        {
-            let mut core = self.core.lock().await;
-            let timer = core.timer.clone();
-            if let Some(deck) = core.standalone_deck.clone() {
-                core.current_state = PresenterState {
-                    deck_id: deck.deck_id,
-                    deck_name: deck.deck_name,
-                    source: SourceKind::PptxFile,
-                    powerpoint_running: false,
-                    slide_show_active: false,
-                    can_launch_power_point: false,
-                    current_slide: deck.current_slide,
-                    total_slides: deck.slides.len(),
-                    screen_mode: deck.screen_mode,
-                    slides: deck.slides,
-                    timer,
-                    server_time_ms: self.now_ms(),
-                };
-            } else {
-                core.current_state = empty_presenter_state(false, timer, self.now_ms());
-            }
-        }
-        self.broadcast_state(force_broadcast).await;
-        self.poll_in_flight.store(false, Ordering::SeqCst);
+    async fn box_status_payload(&self) -> String {
+        json!({ "type": "box_status", "status": *self.box_status.lock().await }).to_string()
     }
 
-    async fn handle_client_action(&self, msg: ClientActionMessage) {
+    async fn media_payload(&self) -> String {
+        json!({
+            "type": "media_state",
+            "media": self.media.state().await,
+            "serverTimeMs": self.now_ms(),
+        })
+        .to_string()
+    }
+
+    async fn weather_payload(&self) -> String {
+        json!({
+            "type": "weather_state",
+            "weather": self.weather.snapshot(self.now_ms()).await,
+            "serverTimeMs": self.now_ms(),
+        })
+        .to_string()
+    }
+
+    async fn refresh_box_status(&self) {
+        let Ok(next) = tokio::task::spawn_blocking(read_box_status).await else {
+            return;
+        };
+        let changed = {
+            let mut current = self.box_status.lock().await;
+            let changed = *current != next;
+            *current = next;
+            changed
+        };
+        if changed {
+            self.send_to_devices(&self.box_status_payload().await).await;
+        }
+    }
+
+    async fn refresh_weather(&self) {
+        let chosen = self.settings.lock().await.current.weather_place.clone();
+        let lang = self.host_lang();
+        if self.weather.refresh(chosen, lang, self.now_ms()).await {
+            self.send_to_devices(&self.weather_payload().await).await;
+        }
+    }
+
+    async fn handle_client_message(self: &Arc<Self>, ws_id: u64, msg: ClientMessage) {
         match msg {
-            ClientActionMessage::TimerStart => {
-                let mut changed = false;
-                {
-                    let mut core = self.core.lock().await;
-                    if core.timer.status != TimerStatus::Running {
-                        core.timer.status = TimerStatus::Running;
-                        core.timer.started_at_ms = Some(self.now_ms());
-                        changed = true;
-                    }
-                }
-                if changed {
-                    self.broadcast_state(true).await;
+            ClientMessage::Presenter(action) => {
+                if self.presenter.handle_action(action).await {
+                    self.broadcast_presenter(true).await;
                 }
             }
-            ClientActionMessage::TimerPause => {
-                let mut changed = false;
-                {
-                    let mut core = self.core.lock().await;
-                    if core.timer.status == TimerStatus::Running {
-                        if let Some(started) = core.timer.started_at_ms {
-                            core.timer.accumulated_ms += self.now_ms().saturating_sub(started);
-                        }
-                        core.timer.started_at_ms = None;
-                        core.timer.status = TimerStatus::Paused;
-                        changed = true;
-                    }
-                }
-                if changed {
-                    self.broadcast_state(true).await;
-                }
+            // Chạy riêng: ứng dụng nhạc trả lời chậm thì lệnh chuyển slide tiếp theo vẫn đi ngay
+            ClientMessage::Media(action) if self.enable_live_modules => {
+                let state = self.clone();
+                tokio::spawn(async move {
+                    state.media.act(action).await;
+                    state.media_wake.notify_one();
+                });
             }
-            ClientActionMessage::TimerReset => {
-                {
-                    let mut core = self.core.lock().await;
-                    core.timer.status = TimerStatus::Idle;
-                    core.timer.accumulated_ms = 0;
-                    core.timer.started_at_ms = None;
+            ClientMessage::Media(_) => {}
+            ClientMessage::Device(DeviceReport::DeviceBattery { percent, charging }) => {
+                if let Some(socket) = self.device_sockets.lock().await.get_mut(&ws_id) {
+                    socket.battery = Some(BatteryStatus {
+                        percent: percent.min(100),
+                        charging,
+                    });
                 }
-                self.broadcast_state(true).await;
-            }
-            ClientActionMessage::TimerTarget { target_seconds } => {
-                let raw = target_seconds.unwrap_or(900);
-                let sec = raw.clamp(60, 180 * 60) as u64;
-                {
-                    let mut core = self.core.lock().await;
-                    core.timer.target_seconds = sec;
-                }
-                self.broadcast_state(true).await;
-            }
-            ClientActionMessage::Refresh => {
-                self.sync_presenter_state(true).await;
-            }
-            ClientActionMessage::StartShow { mode } => {
-                let launch_mode = mode.unwrap_or(SlideShowLaunchMode::Fullscreen);
-                let (source, cur_slide, standalone_info) = {
-                    let core = self.core.lock().await;
-                    (
-                        core.current_state.source,
-                        core.current_state.current_slide,
-                        core.standalone_deck
-                            .as_ref()
-                            .map(|d| (d.file_path.clone(), d.current_slide)),
-                    )
-                };
-                if source == SourceKind::PowerpointLive {
-                    self.ppt_bridge
-                        .start_slide_show(launch_mode, cur_slide)
-                        .await;
-                    self.sync_presenter_state(true).await;
-                } else if let Some((path, slide_idx)) = standalone_info {
-                    self.ppt_bridge
-                        .open_file_and_start_slide_show(&path, slide_idx, launch_mode)
-                        .await;
-                    self.sync_presenter_state(true).await;
-                }
-                self.broadcast_state(true).await;
-            }
-            ClientActionMessage::ExitShow => {
-                let is_live = {
-                    let core = self.core.lock().await;
-                    core.current_state.source == SourceKind::PowerpointLive
-                };
-                if is_live {
-                    self.ppt_bridge.exit_slide_show().await;
-                    self.sync_presenter_state(true).await;
-                }
-            }
-            ClientActionMessage::Next => {
-                let is_live = {
-                    let mut core = self.core.lock().await;
-                    if core.current_state.source == SourceKind::PowerpointLive {
-                        true
-                    } else {
-                        if let Some(ref mut deck) = core.standalone_deck {
-                            deck.current_slide = (deck.current_slide + 1).min(deck.slides.len());
-                        }
-                        false
-                    }
-                };
-                if is_live {
-                    self.ppt_bridge.next_slide().await;
-                }
-                self.sync_presenter_state(true).await;
-            }
-            ClientActionMessage::Prev => {
-                let is_live = {
-                    let mut core = self.core.lock().await;
-                    if core.current_state.source == SourceKind::PowerpointLive {
-                        true
-                    } else {
-                        if let Some(ref mut deck) = core.standalone_deck {
-                            deck.current_slide = deck.current_slide.saturating_sub(1).max(1);
-                        }
-                        false
-                    }
-                };
-                if is_live {
-                    self.ppt_bridge.prev_slide().await;
-                }
-                self.sync_presenter_state(true).await;
-            }
-            ClientActionMessage::Goto { slide } => {
-                let req_raw = slide.unwrap_or(1).max(1) as usize;
-                let (is_live, clamped) = {
-                    let mut core = self.core.lock().await;
-                    let total = core.current_state.total_slides.max(1);
-                    let target = req_raw.clamp(1, total);
-                    if core.current_state.source == SourceKind::PowerpointLive {
-                        (true, target)
-                    } else {
-                        if let Some(ref mut deck) = core.standalone_deck {
-                            deck.current_slide = target;
-                        }
-                        (false, target)
-                    }
-                };
-                if is_live {
-                    self.ppt_bridge.goto_slide(clamped).await;
-                }
-                self.sync_presenter_state(true).await;
-            }
-            ClientActionMessage::ToggleBlack | ClientActionMessage::ToggleWhite => {
-                let is_black = matches!(msg, ClientActionMessage::ToggleBlack);
-                let target_mode = if is_black {
-                    ScreenMode::Black
-                } else {
-                    ScreenMode::White
-                };
-                let is_live = {
-                    let mut core = self.core.lock().await;
-                    if core.current_state.source == SourceKind::PowerpointLive {
-                        true
-                    } else {
-                        if let Some(ref mut deck) = core.standalone_deck {
-                            deck.screen_mode = if deck.screen_mode == target_mode {
-                                ScreenMode::Standalone
-                            } else {
-                                target_mode
-                            };
-                        }
-                        false
-                    }
-                };
-                if is_live {
-                    self.ppt_bridge.toggle_screen_state(is_black).await;
-                }
-                self.sync_presenter_state(true).await;
             }
         }
     }
-}
-
-fn compute_state_signature(st: &PresenterState) -> String {
-    json!({
-        "deckId": st.deck_id,
-        "deckName": st.deck_name,
-        "source": st.source,
-        "powerpointRunning": st.powerpoint_running,
-        "slideShowActive": st.slide_show_active,
-        "canLaunchPowerPoint": st.can_launch_power_point,
-        "currentSlide": st.current_slide,
-        "totalSlides": st.total_slides,
-        "screenMode": st.screen_mode,
-        "timer": st.timer,
-    })
-    .to_string()
 }
 
 fn is_loopback_addr(addr: SocketAddr) -> bool {
@@ -627,6 +343,15 @@ fn parse_cookies(headers: &HeaderMap) -> HashMap<String, String> {
         }
     }
     result
+}
+
+fn build_trusted_cookie(token: &str) -> String {
+    format!(
+        "{}={}; HttpOnly; SameSite=Strict; Path=/; Max-Age={}",
+        TRUSTED_COOKIE_NAME,
+        token,
+        TRUSTED_DEVICE_TTL_MS / 1000
+    )
 }
 
 fn build_session_cookie(token: &str) -> String {
@@ -694,7 +419,7 @@ fn qr_rejected_html_response(
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>{title} — Pocket Presenter</title>
+  <title>{title} — Pocket Box</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -764,16 +489,38 @@ fn render_qr_svg_data_url(url: &str) -> Option<String> {
     Some(format!("data:image/svg+xml;base64,{}", b64))
 }
 
-async fn is_authenticated_request(state: &AppState, headers: &HeaderMap, peer: SocketAddr) -> bool {
+async fn authorize_request(
+    state: &AppState,
+    headers: &HeaderMap,
+    peer: SocketAddr,
+) -> Option<DeviceCredential> {
     let cookies = parse_cookies(headers);
-    let client_ip = normalize_client_ip(peer);
-    let now_ms = state.now_ms();
-    let mut auth = state.auth.lock().await;
-    auth.verify_session_token(
+    state.auth.lock().await.authorize(
         cookies.get(SESSION_COOKIE_NAME).map(String::as_str),
-        &client_ip,
-        now_ms,
+        cookies.get(TRUSTED_COOKIE_NAME).map(String::as_str),
+        &normalize_client_ip(peer),
+        state.now_ms(),
     )
+}
+
+/// Trang mở trên chính máy tính được vào thẳng, thiết bị khác phải ghép nối trước.
+async fn may_read(state: &AppState, headers: &HeaderMap, peer: SocketAddr) -> bool {
+    is_loopback_addr(peer) || authorize_request(state, headers, peer).await.is_some()
+}
+
+/// Lệnh thay đổi thiết lập chỉ nhận từ bảng điều khiển trên máy tính. Kiểm tra cả `Origin` vì trang
+/// web lạ mở trong trình duyệt của máy này cũng gửi được request tới 127.0.0.1.
+fn is_host_panel_request(headers: &HeaderMap, peer: SocketAddr) -> bool {
+    is_loopback_addr(peer) && origin_matches_host(headers)
+}
+
+fn redirect_home() -> Response {
+    let mut res = (StatusCode::FOUND, "").into_response();
+    let headers = res.headers_mut();
+    insert_security_headers(headers);
+    headers.insert(header::LOCATION, HeaderValue::from_static("/"));
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    res
 }
 
 #[derive(Deserialize, Default)]
@@ -806,12 +553,27 @@ async fn handle_root(
         if method == Method::GET {
             let client_ip = normalize_client_ip(peer);
             let now_ms = state.now_ms();
+
+            let cookies = parse_cookies(&headers);
+            let trusted_token = cookies.get(TRUSTED_COOKIE_NAME).map(String::as_str);
+            let (accepted, already_allowed) = {
+                let mut auth = state.auth.lock().await;
+                let accepted = auth.accept_trusted_scan(&auth_token, trusted_token, now_ms);
+                (accepted, auth.trusted.verify(trusted_token, now_ms).is_some())
+            };
+            if accepted {
+                state.notify_host_auth_updated(false).await;
+            }
+            if already_allowed {
+                return redirect_home();
+            }
+
             let (outcome, sessions_invalidated) = {
                 let mut auth = state.auth.lock().await;
                 auth.consume_qr_token(&auth_token, &client_ip, now_ms)
             };
             if sessions_invalidated {
-                state.disconnect_all_device_sockets("Session expired").await;
+                state.disconnect_unauthorized_devices("Session expired").await;
             }
 
             return match outcome {
@@ -819,14 +581,10 @@ async fn handle_root(
                     challenge_token, ..
                 } => {
                     state.notify_host_auth_updated(false).await;
-                    let mut res = (StatusCode::FOUND, "").into_response();
-                    let headers = res.headers_mut();
-                    insert_security_headers(headers);
-                    headers.insert(header::LOCATION, HeaderValue::from_static("/"));
-                    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+                    let mut res = redirect_home();
                     if let Some(token) = challenge_token {
                         if let Ok(hv) = HeaderValue::from_str(&build_qr_challenge_cookie(&token)) {
-                            headers.insert(header::SET_COOKIE, hv);
+                            res.headers_mut().insert(header::SET_COOKIE, hv);
                         }
                     }
                     res
@@ -928,31 +686,33 @@ async fn handle_api_session(
     let is_loopback = is_loopback_addr(peer);
     let client_ip = normalize_client_ip(peer);
 
-    let (authenticated, pin_required, qr_scanned, network_mismatch, snap, invalidated) = {
+    let (credential, pin_required, qr_scanned, network_mismatch, snap, invalidated) = {
         let mut auth = state.auth.lock().await;
-        let authed = auth.verify_session_token(
+        let credential = auth.authorize(
             cookies.get(SESSION_COOKIE_NAME).map(String::as_str),
+            cookies.get(TRUSTED_COOKIE_NAME).map(String::as_str),
             &client_ip,
             now_ms,
-        ) || is_loopback;
+        );
         let (has_challenge, inv1, mismatch) = auth.check_qr_challenge_status(
             cookies.get(QR_CHALLENGE_COOKIE_NAME).map(String::as_str),
             &client_ip,
             now_ms,
         );
         let (snap, inv2) = auth.get_snapshot(now_ms);
-        (authed, auth.is_enabled(), has_challenge, mismatch, snap, inv1 || inv2)
+        (credential, auth.is_enabled(), has_challenge, mismatch, snap, inv1 || inv2)
     };
 
     if invalidated {
-        state.disconnect_all_device_sockets("Session expired").await;
+        state.disconnect_unauthorized_devices("Session expired").await;
         state.notify_host_auth_updated(false).await;
     }
 
     json_response(
         StatusCode::OK,
         json!({
-            "authenticated": authenticated,
+            "authenticated": is_loopback || credential.is_some(),
+            "trusted": matches!(credential, Some(DeviceCredential::Trusted(_))),
             "pinRequired": pin_required,
             "qrScanned": qr_scanned,
             "networkMismatch": network_mismatch,
@@ -979,7 +739,7 @@ async fn handle_request_otp_display(
         )
     };
     if invalidated {
-        state.disconnect_all_device_sockets("Session expired").await;
+        state.disconnect_unauthorized_devices("Session expired").await;
         state.notify_host_auth_updated(false).await;
     }
     if !valid {
@@ -999,6 +759,9 @@ async fn handle_request_otp_display(
 struct AuthRequestBody {
     otp: Option<String>,
     pin: Option<String>,
+    /// Safari trên iPad tự nhận là máy Mac nên trang phải báo riêng.
+    #[serde(default)]
+    tablet: bool,
 }
 
 async fn handle_api_auth(
@@ -1020,6 +783,7 @@ async fn handle_api_auth(
             json!({ "error": lang.err_invalid_data() }),
         );
     };
+    let is_tablet = parsed.tablet;
     let submitted = parsed
         .otp
         .or(parsed.pin)
@@ -1046,16 +810,40 @@ async fn handle_api_auth(
     };
 
     if sessions_invalidated {
-        state
-            .disconnect_all_device_sockets("Session replaced")
+        state.disconnect_unauthorized_devices("Session replaced")
             .await;
         state.notify_host_auth_updated(false).await;
     }
 
     match outcome {
         VerifyOtpOutcome::Success { session_token, .. } => {
-            let mut res = json_response(StatusCode::OK, json!({ "authenticated": true }));
+            let remember = state.settings.lock().await.current.remember_devices;
+            let trusted_token = if remember {
+                let user_agent = headers
+                    .get(header::USER_AGENT)
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or("");
+                Some(state.auth.lock().await.trusted.remember(
+                    cookies.get(TRUSTED_COOKIE_NAME).map(String::as_str),
+                    &device_label(user_agent, is_tablet),
+                    now_ms,
+                ))
+            } else {
+                None
+            };
+            if remember {
+                state.notify_host_auth_updated(false).await;
+            }
+            let mut res = json_response(
+                StatusCode::OK,
+                json!({ "authenticated": true, "trusted": remember }),
+            );
             let h = res.headers_mut();
+            if let Some(token) = trusted_token {
+                if let Ok(c) = HeaderValue::from_str(&build_trusted_cookie(&token)) {
+                    h.append(header::SET_COOKIE, c);
+                }
+            }
             if let Ok(c1) = HeaderValue::from_str(&build_session_cookie(&session_token)) {
                 h.append(header::SET_COOKIE, c1);
             }
@@ -1164,7 +952,7 @@ async fn handle_host_info(
         auth.get_snapshot(now_ms)
     };
     if invalidated {
-        state.disconnect_all_device_sockets("Session expired").await;
+        state.disconnect_unauthorized_devices("Session expired").await;
         state.notify_host_auth_updated(false).await;
     }
 
@@ -1191,11 +979,36 @@ async fn handle_host_info(
     let visible_pin = if otp_requested { snap.otp.clone() } else { None };
 
     let host_ws_cnt = state.host_sockets.lock().await.len();
-    let dev_ws_cnt = state.device_sockets.lock().await.len();
-    let presenter_state = {
-        let core = state.core.lock().await;
-        core.current_state.clone()
+    let (dev_ws_cnt, connected) = {
+        let sockets = state.device_sockets.lock().await;
+        let connected: HashMap<String, Option<BatteryStatus>> = sockets
+            .values()
+            .filter_map(|s| match &s.credential {
+                Some(DeviceCredential::Trusted(id)) => Some((id.clone(), s.battery)),
+                _ => None,
+            })
+            .collect();
+        (sockets.len(), connected)
     };
+    let trusted_devices: Vec<serde_json::Value> = state
+        .auth
+        .lock()
+        .await
+        .trusted
+        .list(now_ms)
+        .into_iter()
+        .map(|d| {
+            json!({
+                "id": d.device_id,
+                "label": d.label,
+                "lastSeenMs": d.last_seen_ms,
+                "connected": connected.contains_key(&d.device_id),
+                "battery": connected.get(&d.device_id).copied().flatten(),
+            })
+        })
+        .collect();
+    let settings = state.settings.lock().await.current.clone();
+    let presenter_state = state.presenter.state().await;
 
     json_response(
         StatusCode::OK,
@@ -1219,6 +1032,13 @@ async fn handle_host_info(
             "connectedClients": host_ws_cnt + dev_ws_cnt,
             "externalClients": dev_ws_cnt,
             "state": presenter_state,
+            "trustedDevices": trusted_devices,
+            "settings": {
+                "rememberDevices": settings.remember_devices,
+                "weatherCity": settings.weather_place.map(|p| p.name),
+            },
+            "weather": state.weather.snapshot(now_ms).await,
+            "mediaIssue": state.media.state().await.issue,
             "app": {
                 "version": env!("CARGO_PKG_VERSION"),
                 "author": env!("CARGO_PKG_AUTHORS"),
@@ -1239,8 +1059,7 @@ async fn handle_host_rotate_pairing(
         let mut auth = state.auth.lock().await;
         auth.rotate_pairing_pair(now_ms)
     };
-    state
-        .disconnect_all_device_sockets("Session replaced")
+    state.disconnect_unauthorized_devices("Session replaced")
         .await;
     state.notify_host_auth_updated(false).await;
 
@@ -1267,9 +1086,11 @@ async fn handle_host_revoke_sessions(
     let now_ms = state.now_ms();
     let (revoked_count, _) = {
         let mut auth = state.auth.lock().await;
+        // Thiết bị được nhớ sẽ tự vào lại ngay nếu không tạm khóa, lệnh ngắt thành vô nghĩa
+        auth.trusted.suspend_all();
         auth.revoke_all_sessions_and_rotate(now_ms)
     };
-    state.disconnect_all_device_sockets("Session revoked").await;
+    state.disconnect_unauthorized_devices("Session revoked").await;
     state.notify_host_auth_updated(false).await;
 
     json_response(
@@ -1279,6 +1100,139 @@ async fn handle_host_revoke_sessions(
             "revokedCount": revoked_count,
         }),
     )
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct HostSettingsBody {
+    remember_devices: Option<bool>,
+    /// Chuỗi rỗng là quay về tự tìm vị trí.
+    weather_city: Option<String>,
+}
+
+async fn handle_host_settings(
+    State(state): State<Arc<AppState>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    if !is_host_panel_request(&headers, peer) {
+        return json_response(StatusCode::FORBIDDEN, json!({ "error": "Forbidden" }));
+    }
+    let lang = state.host_lang();
+    let Ok(parsed) = serde_json::from_slice::<HostSettingsBody>(&body) else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({ "error": lang.err_invalid_data() }),
+        );
+    };
+
+    let weather_place = match parsed.weather_city.as_deref().map(str::trim) {
+        None => None,
+        Some("") => Some(None),
+        Some(city) if city.chars().count() > MAX_CITY_NAME_CHARS => {
+            return json_response(
+                StatusCode::BAD_REQUEST,
+                json!({ "error": lang.err_city_not_found() }),
+            );
+        }
+        Some(city) => match state.weather.find_place(city, lang).await {
+            Ok(place) => Some(Some(place)),
+            Err(FindPlaceError::NotFound) => {
+                return json_response(
+                    StatusCode::NOT_FOUND,
+                    json!({ "error": lang.err_city_not_found() }),
+                );
+            }
+            Err(FindPlaceError::Offline) => {
+                return json_response(
+                    StatusCode::BAD_GATEWAY,
+                    json!({ "error": lang.err_weather_offline() }),
+                );
+            }
+        },
+    };
+
+    {
+        let mut settings = state.settings.lock().await;
+        if let Some(remember) = parsed.remember_devices {
+            settings.current.remember_devices = remember;
+        }
+        if let Some(place) = weather_place {
+            settings.current.weather_place = place;
+            state.box_wake.notify_one();
+        }
+        settings.save();
+    }
+    json_response(StatusCode::OK, json!({ "ok": true }))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ForgetDeviceBody {
+    /// Bỏ trống là quên tất cả.
+    device_id: Option<String>,
+}
+
+async fn handle_host_forget_devices(
+    State(state): State<Arc<AppState>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    if !is_host_panel_request(&headers, peer) {
+        return json_response(StatusCode::FORBIDDEN, json!({ "error": "Forbidden" }));
+    }
+    let Ok(parsed) = serde_json::from_slice::<ForgetDeviceBody>(&body) else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({ "error": state.host_lang().err_invalid_data() }),
+        );
+    };
+    {
+        let mut auth = state.auth.lock().await;
+        match parsed.device_id {
+            Some(id) => {
+                auth.trusted.forget(&id);
+            }
+            None => {
+                auth.trusted.forget_all();
+                auth.revoke_all_sessions_and_rotate(state.now_ms());
+            }
+        }
+    }
+    state.disconnect_unauthorized_devices("Device forgotten").await;
+    state.notify_host_auth_updated(false).await;
+    json_response(StatusCode::OK, json!({ "ok": true }))
+}
+
+#[derive(Deserialize)]
+struct ArtworkQuery {
+    key: String,
+}
+
+async fn handle_media_artwork(
+    State(state): State<Arc<AppState>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Query(query): Query<ArtworkQuery>,
+) -> Response {
+    if !may_read(&state, &headers, peer).await {
+        return (StatusCode::UNAUTHORIZED, "Unauthorized").into_response();
+    }
+    let Some((content_type, bytes)) = state.media.artwork(&query.key).await else {
+        return (StatusCode::NOT_FOUND, "Not found").into_response();
+    };
+    let mut res = (StatusCode::OK, bytes).into_response();
+    let h = res.headers_mut();
+    insert_security_headers(h);
+    h.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
+    // Khóa đổi theo bài nên trình duyệt được phép giữ lại ảnh
+    h.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("private, max-age=3600"),
+    );
+    res
 }
 
 #[derive(Deserialize)]
@@ -1373,27 +1327,6 @@ async fn handle_host_quit_app(
     json_response(StatusCode::OK, json!({ "ok": true }))
 }
 
-/// Xóa các bản sao .pptx lâu không đụng tới. Không xóa hết mỗi lần khởi động vì PowerPoint có thể
-/// vẫn đang mở, hoặc người dùng đã sửa và lưu ngay trên bản sao đó.
-async fn remove_stale_uploads(uploads_dir: &std::path::Path) {
-    let Ok(mut entries) = tokio::fs::read_dir(uploads_dir).await else {
-        return;
-    };
-    while let Ok(Some(entry)) = entries.next_entry().await {
-        let Ok(meta) = entry.metadata().await else {
-            continue;
-        };
-        let is_stale = meta
-            .modified()
-            .ok()
-            .and_then(|t| t.elapsed().ok())
-            .is_some_and(|age| age > UPLOAD_RETENTION);
-        if meta.is_file() && is_stale {
-            let _ = tokio::fs::remove_file(entry.path()).await;
-        }
-    }
-}
-
 async fn handle_host_upload_pptx(
     State(state): State<Arc<AppState>>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -1410,78 +1343,14 @@ async fn handle_host_upload_pptx(
     let decoded_name = urlencoding::decode(raw_name)
         .map(|c| c.into_owned())
         .unwrap_or_else(|_| raw_name.to_string());
-    let clean_name = std::path::Path::new(&decoded_name)
-        .file_name()
-        .map(|s| s.to_string_lossy().to_string())
-        .unwrap_or_else(|| "uploaded-deck.pptx".to_string());
-
-    let parsed_slides = match parse_pptx_bytes(&body) {
-        Ok(s) if !s.is_empty() => s,
-        _ => {
-            return json_response(
-                StatusCode::BAD_REQUEST,
-                json!({ "error": state.host_lang().err_unreadable_pptx() }),
-            );
-        }
+    let Some((clean_name, total_slides)) = state.presenter.open_pptx(&decoded_name, &body).await
+    else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({ "error": state.host_lang().err_unreadable_pptx() }),
+        );
     };
-
-    let mut sha = Sha1::new();
-    sha.update(clean_name.as_bytes());
-    sha.update(&body);
-    let hash_hex: String = sha
-        .finalize()
-        .iter()
-        .map(|b| format!("{:02x}", b))
-        .collect();
-    let deck_id = format!("file-{}", &hash_hex[..10]);
-
-    let safe_disk_name: String = clean_name
-        .chars()
-        .map(|c| {
-            if c.is_alphanumeric() || matches!(c, '.' | '_' | '-' | ' ') {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect();
-    let final_disk_name = if safe_disk_name.to_ascii_lowercase().ends_with(".pptx") {
-        safe_disk_name
-    } else {
-        format!("{}.pptx", safe_disk_name)
-    };
-
-    let saved_path = state.uploads_dir.join(final_disk_name);
-    let _ = tokio::fs::create_dir_all(&state.uploads_dir).await;
-    let _ = tokio::fs::write(&saved_path, &body).await;
-    remove_stale_uploads(&state.uploads_dir).await;
-
-    let slides: Vec<SlideData> = parsed_slides
-        .into_iter()
-        .map(|s| SlideData {
-            index: s.index,
-            title: s.title,
-            body_lines: s.body_lines,
-            notes: s.notes,
-            note_paragraphs: s.note_paragraphs,
-            preview_url: format!("/api/slides/{}/{}.svg", deck_id, s.index),
-        })
-        .collect();
-    let total_slides = slides.len();
-
-    {
-        let mut core = state.core.lock().await;
-        core.standalone_deck = Some(StandaloneDeck {
-            deck_id,
-            deck_name: clean_name.clone(),
-            file_path: saved_path,
-            slides,
-            current_slide: 1,
-            screen_mode: ScreenMode::Standalone,
-        });
-    }
-
-    state.sync_presenter_state(true).await;
+    state.broadcast_presenter(true).await;
 
     json_response(
         StatusCode::OK,
@@ -1499,7 +1368,7 @@ async fn handle_slide_preview(
     headers: HeaderMap,
     AxumPath((deck_id, slide_file)): AxumPath<(String, String)>,
 ) -> Response {
-    if !is_loopback_addr(peer) && !is_authenticated_request(&state, &headers, peer).await {
+    if !may_read(&state, &headers, peer).await {
         return (StatusCode::UNAUTHORIZED, "Unauthorized").into_response();
     }
 
@@ -1512,32 +1381,23 @@ async fn handle_slide_preview(
     let slide_idx = idx_str.parse::<usize>().unwrap_or(1);
     let lang = state.request_lang(&headers);
 
-    if let Some(svg) = state.slide_visual(&deck_id, slide_idx, lang).await {
+    if let Some(svg) = state.presenter.slide_visual(&deck_id, slide_idx, lang).await {
         // deck_id đổi theo nội dung tệp nên trình duyệt được phép giữ lại ảnh
         return slide_svg_response(svg, "private, max-age=3600");
     }
 
-    let (slide_opt, total_slides, deck_name) = {
-        let core = state.core.lock().await;
-        let found = core
-            .current_state
-            .slides
-            .iter()
-            .find(|s| s.index == slide_idx)
-            .cloned()
-            .or_else(|| core.current_state.slides.first().cloned());
-        (
-            found,
-            core.current_state.total_slides,
-            core.current_state.deck_name.clone(),
-        )
-    };
+    let current = state.presenter.state().await;
+    let slide_opt = current
+        .slides
+        .iter()
+        .find(|s| s.index == slide_idx)
+        .or_else(|| current.slides.first());
 
     let Some(slide) = slide_opt else {
         return (StatusCode::NOT_FOUND, "Slide not found").into_response();
     };
 
-    let svg_str = render_slide_preview_svg(&slide, total_slides, &deck_name, lang);
+    let svg_str = render_slide_preview_svg(slide, current.total_slides, &current.deck_name, lang);
     slide_svg_response(Bytes::from(svg_str), "no-cache")
 }
 
@@ -1562,13 +1422,13 @@ async fn handle_api_state(
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
 ) -> Response {
-    if !is_loopback_addr(peer) && !is_authenticated_request(&state, &headers, peer).await {
+    if !may_read(&state, &headers, peer).await {
         return json_response(
             StatusCode::UNAUTHORIZED,
             json!({ "error": state.request_lang(&headers).err_not_authenticated() }),
         );
     }
-    let st = { state.core.lock().await.current_state.clone() };
+    let st = state.presenter.state().await;
     json_response(StatusCode::OK, serde_json::to_value(st).unwrap_or(json!({})))
 }
 
@@ -1604,38 +1464,50 @@ async fn handle_ws_upgrade(
     }
 
     let is_loopback = is_loopback_addr(peer);
-    if !is_loopback && !is_authenticated_request(&state, &headers, peer).await {
+    let credential = authorize_request(&state, &headers, peer).await;
+    if !is_loopback && credential.is_none() {
         return (StatusCode::UNAUTHORIZED, "Unauthorized").into_response();
     }
 
     let is_host_socket = is_loopback && query.role.as_deref() == Some("host");
-    ws.on_upgrade(move |socket| run_ws_connection(socket, state, is_host_socket))
+    ws.on_upgrade(move |socket| run_ws_connection(socket, state, is_host_socket, credential))
 }
 
-async fn run_ws_connection(socket: WebSocket, state: Arc<AppState>, is_host_socket: bool) {
+async fn run_ws_connection(
+    socket: WebSocket,
+    state: Arc<AppState>,
+    is_host_socket: bool,
+    credential: Option<DeviceCredential>,
+) {
     let ws_id = state.next_ws_id.fetch_add(1, Ordering::Relaxed);
     let (mut ws_sink, mut ws_stream) = socket.split();
     let (tx, mut rx) = mpsc::unbounded_channel::<WsOut>();
 
+    // Gửi trạng thái khởi tạo trước khi ghi danh, để gói tin mới hơn không bị xếp sau gói này
+    let _ = tx.send(WsOut::Text(state_payload(&state.presenter.state().await)));
     if is_host_socket {
-        state.host_sockets.lock().await.insert(ws_id, tx.clone());
+        state.host_sockets.lock().await.insert(ws_id, tx);
     } else {
-        state.device_sockets.lock().await.insert(ws_id, tx.clone());
-    }
-
-    // Gửi trạng thái khởi tạo ngay khi kết nối
-    {
-        let initial_payload = {
-            let mut core = state.core.lock().await;
-            core.current_state.timer = core.timer.clone();
-            core.current_state.server_time_ms = state.now_ms();
-            json!({
-                "type": "state",
-                "state": core.current_state,
-            })
-            .to_string()
-        };
-        let _ = tx.send(WsOut::Text(initial_payload));
+        for payload in [
+            state.box_status_payload().await,
+            state.media_payload().await,
+            state.weather_payload().await,
+        ] {
+            let _ = tx.send(WsOut::Text(payload));
+        }
+        if let Some(DeviceCredential::Trusted(id)) = &credential {
+            state.auth.lock().await.trusted.touch(id, state.now_ms());
+        }
+        state.device_sockets.lock().await.insert(
+            ws_id,
+            DeviceSocket {
+                tx,
+                credential,
+                battery: None,
+            },
+        );
+        state.media_wake.notify_one();
+        state.box_wake.notify_one();
     }
 
     let writer_task = tokio::spawn(async move {
@@ -1662,8 +1534,8 @@ async fn run_ws_connection(socket: WebSocket, state: Arc<AppState>, is_host_sock
     let state_for_reader = state.clone();
     while let Some(Ok(msg)) = ws_stream.next().await {
         if let Message::Text(raw) = msg {
-            if let Ok(action) = serde_json::from_str::<ClientActionMessage>(&raw) {
-                state_for_reader.handle_client_action(action).await;
+            if let Ok(msg) = serde_json::from_str::<ClientMessage>(&raw) {
+                state_for_reader.handle_client_message(ws_id, msg).await;
             }
         } else if matches!(msg, Message::Close(_)) {
             break;
@@ -1678,38 +1550,36 @@ async fn run_ws_connection(socket: WebSocket, state: Arc<AppState>, is_host_sock
     writer_task.abort();
 }
 
-pub struct RunningPresenterServer {
+pub struct RunningBoxServer {
     pub port: u16,
     pub state: Arc<AppState>,
     shutdown_tx: Option<oneshot::Sender<()>>,
-    poll_handle: JoinHandle<()>,
+    poll_handles: Vec<JoinHandle<()>>,
     serve_handle: JoinHandle<()>,
 }
 
-impl RunningPresenterServer {
+impl RunningBoxServer {
     pub async fn get_auth_snapshot(&self) -> AuthSnapshot {
         let now_ms = self.state.now_ms();
         let (snap, _) = self.state.auth.lock().await.get_snapshot(now_ms);
         snap
     }
 
-    pub async fn revoke_and_rotate(&self) -> AuthSnapshot {
+    /// Đổi sang mã QR mới để ghép thêm thiết bị. Thiết bị được nhớ vẫn giữ kết nối.
+    pub async fn rotate_pairing(&self) -> AuthSnapshot {
         let now_ms = self.state.now_ms();
-        let (_, snap) = self
-            .state
-            .auth
-            .lock()
-            .await
-            .revoke_all_sessions_and_rotate(now_ms);
+        let snap = self.state.auth.lock().await.rotate_pairing_pair(now_ms);
         self.state
-            .disconnect_all_device_sockets("Session revoked")
+            .disconnect_unauthorized_devices("Session replaced")
             .await;
         self.state.notify_host_auth_updated(false).await;
         snap
     }
 
     pub async fn stop(mut self) {
-        self.poll_handle.abort();
+        for handle in &self.poll_handles {
+            handle.abort();
+        }
         self.state
             .disconnect_all_sockets("Server stopped")
             .await;
@@ -1720,9 +1590,9 @@ impl RunningPresenterServer {
     }
 }
 
-pub async fn start_presenter_server(
+pub async fn start_box_server(
     options: ServerOptions,
-) -> Result<RunningPresenterServer, String> {
+) -> Result<RunningBoxServer, String> {
     let bind_addr = SocketAddr::from(([0, 0, 0, 0], options.port));
     let listener = TcpListener::bind(bind_addr)
         .await
@@ -1732,38 +1602,37 @@ pub async fn start_presenter_server(
         .map_err(|e| e.to_string())?
         .port();
 
-    let uploads_dir = options.cache_dir.join("uploads");
-    let _ = tokio::fs::create_dir_all(&uploads_dir).await;
-    remove_stale_uploads(&uploads_dir).await;
-
     let clock_fn = options
         .clock_fn
         .unwrap_or_else(|| Arc::new(now_unix_ms));
     let init_now = (clock_fn)();
 
-    let timer = TimerState {
-        status: TimerStatus::Idle,
-        target_seconds: 15 * 60,
-        accumulated_ms: 0,
-        started_at_ms: None,
-    };
-
-    let initial_state = empty_presenter_state(false, timer.clone(), init_now);
+    let http = reqwest::Client::builder()
+        .timeout(HTTP_TIMEOUT)
+        // Ảnh bìa lấy từ địa chỉ do trang web khai, chuyển hướng sẽ lách được bước lọc địa chỉ
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|e| e.to_string())?;
+    let config_dir = options.config_dir.as_deref();
+    let auth = AuthManager::new(options.auth_config, init_now)
+        .with_trusted_devices(TrustedDeviceStore::load(config_dir));
 
     let app_state = Arc::new(AppState {
         actual_port,
-        enable_powerpoint_polling: options.enable_powerpoint_polling,
-        uploads_dir,
-        ppt_bridge: MacPowerPointBridge::new(options.cache_dir.join("slides")),
-        auth: Mutex::new(AuthManager::new(options.auth_config, init_now)),
-        slide_visuals: Mutex::new(SlideVisualCache::default()),
-        core: Mutex::new(MutablePresenterCore {
-            standalone_deck: None,
-            timer,
-            current_state: initial_state,
-            last_state_signature: String::new(),
-        }),
-        poll_in_flight: AtomicBool::new(false),
+        enable_live_modules: options.enable_live_modules,
+        auth: Mutex::new(auth),
+        settings: Mutex::new(SettingsStore::load(config_dir)),
+        presenter: PresenterModule::new(
+            &options.cache_dir,
+            options.enable_powerpoint_polling,
+            clock_fn.clone(),
+        )
+        .await,
+        media: MediaModule::new(http.clone()),
+        weather: WeatherModule::new(http),
+        box_status: Mutex::new(BoxStatus::default()),
+        media_wake: Notify::new(),
+        box_wake: Notify::new(),
         next_ws_id: AtomicU64::new(1),
         host_sockets: Mutex::new(HashMap::new()),
         device_sockets: Mutex::new(HashMap::new()),
@@ -1774,13 +1643,19 @@ pub async fn start_presenter_server(
         on_language_changed: options.on_language_changed,
     });
 
-    app_state.sync_presenter_state(true).await;
+    app_state.sync_presenter(true).await;
 
     let router = Router::new()
         .route("/", any(handle_root))
         .route(
             "/styles.css",
             get(|| async { static_asset_response(ASSET_STYLES_CSS, "text/css; charset=utf-8") }),
+        )
+        .route(
+            "/box.js",
+            get(|| async {
+                static_asset_response(ASSET_BOX_JS, "application/javascript; charset=utf-8")
+            }),
         )
         .route(
             "/app.js",
@@ -1840,6 +1715,9 @@ pub async fn start_presenter_server(
         .route("/api/host/rotate-qr", post(handle_host_rotate_pairing))
         .route("/api/host/rotate-otp", post(handle_host_rotate_pairing))
         .route("/api/host/revoke-sessions", post(handle_host_revoke_sessions))
+        .route("/api/media/artwork", get(handle_media_artwork))
+        .route("/api/host/settings", post(handle_host_settings))
+        .route("/api/host/forget-devices", post(handle_host_forget_devices))
         .route("/api/host/language", post(handle_host_language))
         .route("/api/host/open-link", post(handle_host_open_link))
         .route("/api/host/quit-app", post(handle_host_quit_app))
@@ -1850,20 +1728,11 @@ pub async fn start_presenter_server(
         .route("/ws", get(handle_ws_upgrade))
         .with_state(app_state.clone());
 
-    let poll_state = app_state.clone();
-    let poll_handle = tokio::spawn(async move {
-        let mut interval = tokio::time::interval(ACTIVE_POLL_INTERVAL);
-        let mut last_sync = Instant::now();
-        loop {
-            interval.tick().await;
-            // Vẫn kiểm tra theo nhịp nhanh để đồng bộ lại ngay khi có thiết bị vào hoặc cửa sổ hiện
-            if last_sync.elapsed() < IDLE_POLL_INTERVAL && poll_state.is_unwatched().await {
-                continue;
-            }
-            poll_state.sync_presenter_state(false).await;
-            last_sync = Instant::now();
-        }
-    });
+    let mut poll_handles = vec![tokio::spawn(poll_presenter(app_state.clone()))];
+    if options.enable_live_modules {
+        poll_handles.push(tokio::spawn(poll_media(app_state.clone())));
+        poll_handles.push(tokio::spawn(poll_box_info(app_state.clone())));
+    }
 
     let (shutdown_tx, shutdown_rx) = oneshot::channel::<()>();
     let serve_handle = tokio::spawn(async move {
@@ -1875,11 +1744,45 @@ pub async fn start_presenter_server(
             .await;
     });
 
-    Ok(RunningPresenterServer {
+    Ok(RunningBoxServer {
         port: actual_port,
         state: app_state,
         shutdown_tx: Some(shutdown_tx),
-        poll_handle,
+        poll_handles,
         serve_handle,
     })
+}
+
+async fn poll_presenter(state: Arc<AppState>) {
+    let mut interval = tokio::time::interval(ACTIVE_POLL_INTERVAL);
+    let mut last_sync = Instant::now();
+    loop {
+        interval.tick().await;
+        // Vẫn kiểm tra theo nhịp nhanh để đồng bộ lại ngay khi có thiết bị vào hoặc cửa sổ hiện
+        if last_sync.elapsed() < IDLE_POLL_INTERVAL && state.is_unwatched().await {
+            continue;
+        }
+        state.sync_presenter(false).await;
+        last_sync = Instant::now();
+    }
+}
+
+/// Chỉ hỏi các ứng dụng nhạc khi có thiết bị đang xem, để không làm hiện hộp thoại xin quyền và
+/// không tốn pin máy tính lúc chẳng ai dùng.
+async fn poll_media(state: Arc<AppState>) {
+    loop {
+        if state.has_devices().await && state.media.refresh(|| state.now_ms()).await {
+            state.send_to_devices(&state.media_payload().await).await;
+        }
+        let _ = tokio::time::timeout(MEDIA_POLL_INTERVAL, state.media_wake.notified()).await;
+    }
+}
+
+async fn poll_box_info(state: Arc<AppState>) {
+    loop {
+        if state.has_devices().await {
+            tokio::join!(state.refresh_box_status(), state.refresh_weather());
+        }
+        let _ = tokio::time::timeout(BOX_POLL_INTERVAL, state.box_wake.notified()).await;
+    }
 }

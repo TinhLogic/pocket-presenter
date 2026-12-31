@@ -26,6 +26,16 @@
   const hostAboutVersion = document.getElementById('hostAboutVersion');
   const hostAboutAuthor = document.getElementById('hostAboutAuthor');
   const hostTitlebarDrag = document.getElementById('hostTitlebarDrag');
+  const hostTabs = Array.from(document.querySelectorAll('.host-tab'));
+  const hostMediaNotice = document.getElementById('hostMediaNotice');
+  const hostRememberSwitch = document.getElementById('hostRememberSwitch');
+  const hostTrustedList = document.getElementById('hostTrustedList');
+  const hostTrustedEmpty = document.getElementById('hostTrustedEmpty');
+  const hostBtnForgetAll = document.getElementById('hostBtnForgetAll');
+  const hostWeatherForm = document.getElementById('hostWeatherForm');
+  const hostWeatherCity = document.getElementById('hostWeatherCity');
+  const hostWeatherHint = document.getElementById('hostWeatherHint');
+  const hostBtnSaveCity = document.getElementById('hostBtnSaveCity');
 
   const isDesktopApp =
     new URLSearchParams(window.location.search).get('desktop') === '1';
@@ -151,8 +161,13 @@
     const sessionCount = Number(data.activeSessions ?? 0);
     hostAuthActions.hidden = !otpEnabled;
     hostBtnRevokeSessions.disabled =
-      sessionCount === 0 && currentPairingStatus === 'active';
+      sessionCount === 0 &&
+      currentPairingStatus === 'active' &&
+      Number(data.externalClients ?? 0) === 0;
     updateOtpCountdown();
+    renderMediaNotice(data.mediaIssue);
+    renderTrustedDevices(data.trustedDevices);
+    renderSettings(data.settings, data.weather);
 
     const st = data.state;
     if (st) {
@@ -208,6 +223,187 @@
     }
     buildNetworkListbox();
   }
+
+  function mediaIssueText(issue) {
+    if (issue.kind === 'automation') {
+      return t(
+        'Chưa đọc được nhạc từ {app}. Mở System Settings → Privacy & Security → Automation và cho phép Pocket Box',
+        { app: issue.app }
+      );
+    }
+    if (issue.kind === 'accessibility') {
+      return t(
+        'Để bấm phát hoặc chuyển bài trong trình duyệt, mở System Settings → Privacy & Security → Accessibility và cho phép Pocket Box'
+      );
+    }
+    return issue.app === 'Safari'
+      ? t(
+          'Muốn hiện ảnh bìa và tua nhạc từ Safari, mở Safari → Settings → Developer và bật Allow JavaScript from Apple Events'
+        )
+      : t(
+          'Muốn hiện ảnh bìa và tua nhạc từ Chrome, mở menu View → Developer và bật Allow JavaScript from Apple Events'
+        );
+  }
+
+  function renderMediaNotice(issue) {
+    const text = issue ? mediaIssueText(issue) : '';
+    if (hostMediaNotice.textContent !== text) hostMediaNotice.textContent = text;
+    hostMediaNotice.hidden = !issue;
+  }
+
+  const lastSeenFormat = new Intl.DateTimeFormat(
+    document.documentElement.lang === 'en' ? 'en-US' : 'vi-VN',
+    { dateStyle: 'medium', timeStyle: 'short' }
+  );
+  let trustedDevicesKey = '';
+
+  function deviceDetail(device) {
+    if (!device.connected) {
+      return t('Lần cuối: {time}', { time: lastSeenFormat.format(device.lastSeenMs) });
+    }
+    return device.battery
+      ? t('Đang kết nối · Pin {percent}%', { percent: device.battery.percent })
+      : t('Đang kết nối');
+  }
+
+  function renderTrustedDevices(devices) {
+    // Chỉ dựng lại khi có thay đổi, để không mất tiêu điểm bàn phím ở mỗi nhịp cập nhật
+    const key = JSON.stringify(devices);
+    if (key === trustedDevicesKey) return;
+    trustedDevicesKey = key;
+    hostTrustedEmpty.hidden = devices.length > 0;
+    hostBtnForgetAll.hidden = devices.length === 0;
+    hostTrustedList.replaceChildren(
+      ...devices.map((device) => {
+        const item = document.createElement('li');
+        item.className = 'host-device';
+        const text = document.createElement('span');
+        text.className = 'setting-label-group';
+        const label = document.createElement('span');
+        label.className = 'setting-label';
+        label.textContent = device.label;
+        const detail = document.createElement('span');
+        detail.className = 'setting-hint';
+        detail.textContent = deviceDetail(device);
+        text.append(label, detail);
+        const forget = document.createElement('button');
+        forget.type = 'button';
+        forget.className = 'secondary-btn';
+        forget.textContent = t('Quên thiết bị');
+        forget.setAttribute('aria-label', t('Quên {device}', { device: device.label }));
+        forget.addEventListener('click', () => void forgetDevices(forget, device.id));
+        item.append(text, forget);
+        return item;
+      })
+    );
+  }
+
+  function postJson(path, body) {
+    return fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  }
+
+  async function forgetDevices(triggerBtn, deviceId) {
+    triggerBtn.disabled = true;
+    try {
+      await postJson('/api/host/forget-devices', deviceId ? { deviceId } : {});
+    } finally {
+      triggerBtn.disabled = false;
+    }
+    await refreshHostInfo();
+  }
+
+  hostBtnForgetAll.addEventListener('click', () => void forgetDevices(hostBtnForgetAll));
+
+  /** Tên thành phố đang lưu, để biết người dùng có đang gõ dở hay không. */
+  let savedCity = '';
+  let weatherError = '';
+
+  function weatherHint(weather) {
+    const shown = { place: weather.place, temperature: Math.round(weather.temperature) };
+    if (weather.source === 'default') {
+      return t(
+        'Đang dùng mặc định: {place}, {temperature}°C. Hãy cho phép Pocket Box dùng vị trí trong cài đặt của máy, hoặc nhập tên thành phố',
+        shown
+      );
+    }
+    if (weather.source === 'network') {
+      return t(
+        'Đang đoán theo mạng: {place}, {temperature}°C, có thể sai. Hãy cho phép Pocket Box dùng vị trí trong cài đặt của máy, hoặc nhập tên thành phố',
+        shown
+      );
+    }
+    if (weather.source === 'chosen') {
+      return t('Đang hiện: {place}, {temperature}°C. Để trống để theo vị trí của máy tính', shown);
+    }
+    // Windows chỉ cho biết tọa độ, không kèm tên nơi
+    return weather.place
+      ? t('Đang theo vị trí của máy tính: {place}, {temperature}°C', shown)
+      : t('Đang theo vị trí của máy tính, {temperature}°C', { temperature: shown.temperature });
+  }
+
+  function renderSettings(settings, weather) {
+    hostRememberSwitch.setAttribute('aria-checked', settings.rememberDevices ? 'true' : 'false');
+    const city = settings.weatherCity || '';
+    if (hostWeatherCity.value === savedCity) hostWeatherCity.value = city;
+    savedCity = city;
+    let hint = t('Để trống để theo vị trí của máy tính. Số liệu từ Open-Meteo');
+    if (weatherError) hint = weatherError;
+    else if (weather) hint = weatherHint(weather);
+    if (hostWeatherHint.textContent !== hint) hostWeatherHint.textContent = hint;
+  }
+
+  hostRememberSwitch.addEventListener('click', async () => {
+    const next = hostRememberSwitch.getAttribute('aria-checked') !== 'true';
+    hostRememberSwitch.setAttribute('aria-checked', next ? 'true' : 'false');
+    await postJson('/api/host/settings', { rememberDevices: next }).catch(() => {});
+    await refreshHostInfo();
+  });
+
+  hostWeatherForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    hostBtnSaveCity.disabled = true;
+    weatherError = '';
+    try {
+      const res = await postJson('/api/host/settings', { weatherCity: hostWeatherCity.value });
+      if (res.ok) {
+        savedCity = hostWeatherCity.value;
+      } else {
+        const err = await res.json().catch(() => ({}));
+        weatherError = err.error || t('Chưa lưu được, hãy thử lại');
+      }
+    } catch {
+      weatherError = t('Chưa lưu được, hãy thử lại');
+    } finally {
+      hostBtnSaveCity.disabled = false;
+      hostWeatherCity.setAttribute('aria-invalid', weatherError ? 'true' : 'false');
+    }
+    await refreshHostInfo();
+  });
+
+  function selectTab(tab) {
+    for (const other of hostTabs) {
+      const selected = other === tab;
+      other.setAttribute('aria-selected', selected ? 'true' : 'false');
+      other.tabIndex = selected ? 0 : -1;
+      document.getElementById(other.getAttribute('aria-controls')).hidden = !selected;
+    }
+  }
+
+  hostTabs.forEach((tab, idx) => {
+    tab.addEventListener('click', () => selectTab(tab));
+    tab.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      e.preventDefault();
+      const step = e.key === 'ArrowRight' ? 1 : -1;
+      const next = hostTabs[(idx + step + hostTabs.length) % hostTabs.length];
+      selectTab(next);
+      next.focus();
+    });
+  });
 
   function buildNetworkListbox() {
     netListbox.replaceChildren();
@@ -312,10 +508,10 @@
     });
   }
 
-  async function resetSessionAndCreateQr(triggerBtn) {
+  async function resetPairing(triggerBtn, path) {
     triggerBtn.disabled = true;
     try {
-      await fetch('/api/host/revoke-sessions', { method: 'POST' });
+      await fetch(path, { method: 'POST' });
       otpModalDismissed = false;
     } finally {
       triggerBtn.disabled = false;
@@ -324,11 +520,12 @@
   }
 
   hostBtnCreateQr.addEventListener('click', () => {
-    void resetSessionAndCreateQr(hostBtnCreateQr);
+    // Chỉ đổi mã để ghép thêm thiết bị, thiết bị đã nhớ vẫn giữ kết nối
+    void resetPairing(hostBtnCreateQr, '/api/host/rotate-pairing');
   });
 
   hostBtnRevokeSessions.addEventListener('click', () => {
-    void resetSessionAndCreateQr(hostBtnRevokeSessions);
+    void resetPairing(hostBtnRevokeSessions, '/api/host/revoke-sessions');
   });
 
   function scheduleShowActionReset() {

@@ -1,16 +1,21 @@
 use futures_util::{SinkExt, StreamExt};
-use pocket_presenter_lib::{
+use pocket_box_lib::{
     auth::{
-        generate_otp_code, AuthConfig, AuthManager, ConsumeQrOutcome, PairingStatus,
-        VerifyOtpOutcome,
+        device_label, generate_otp_code, AuthConfig, AuthManager, ConsumeQrOutcome,
+        DeviceCredential, PairingStatus, TrustedDeviceStore, VerifyOtpOutcome,
+        TRUSTED_DEVICE_TTL_MS,
     },
     i18n::Lang,
     network::{classify_interface_label, discover_network_endpoints},
     pptx_parser::parse_pptx_bytes,
-    server::{start_presenter_server, ServerOptions},
+    server::{start_box_server, ServerOptions},
     slide_render::render_pptx_slide_svg,
     slide_svg::render_slide_preview_svg,
-    types::{NoteList, NoteParagraph, NoteRun, SlideData},
+    types::{
+        BatteryStatus, BoxStatus, ClientMessage, DeviceReport, MediaAction, MediaIssue,
+        MediaIssueKind, MediaState, MediaTrack, NoteList, NoteParagraph, NoteRun, PlaybackStatus,
+        SlideData, WeatherSnapshot,
+    },
 };
 use reqwest::{redirect::Policy, Client, StatusCode};
 use serde_json::{json, Value};
@@ -28,6 +33,39 @@ use tokio_tungstenite::{
     tungstenite::{client::IntoClientRequest, Message},
 };
 use zip::{write::SimpleFileOptions, ZipWriter};
+
+/// Bỏ qua các gói tin khác tới khi gặp đúng loại cần đọc.
+async fn recv_message<S>(ws: &mut S, kind: &str) -> Value
+where
+    S: StreamExt<Item = Result<Message, tokio_tungstenite::tungstenite::Error>> + Unpin,
+{
+    timeout(Duration::from_secs(3), async {
+        loop {
+            let msg = ws.next().await.unwrap().unwrap();
+            let parsed: Value = serde_json::from_str(&msg.into_text().unwrap()).unwrap();
+            if parsed["type"] == kind {
+                return parsed;
+            }
+        }
+    })
+    .await
+    .unwrap_or_else(|_| panic!("no {kind} message"))
+}
+
+async fn recv_close_code<S>(ws: &mut S) -> u16
+where
+    S: StreamExt<Item = Result<Message, tokio_tungstenite::tungstenite::Error>> + Unpin,
+{
+    timeout(Duration::from_secs(3), async {
+        loop {
+            if let Message::Close(Some(frame)) = ws.next().await.unwrap().unwrap() {
+                return u16::from(frame.code);
+            }
+        }
+    })
+    .await
+    .expect("socket must be closed")
+}
 
 fn build_zip(entries: &[(&str, &str)]) -> Vec<u8> {
     let mut cursor = Cursor::new(Vec::new());
@@ -326,17 +364,18 @@ fn slide_svg_escapes_xss_payloads() {
 
 #[tokio::test]
 async fn server_2fa_qr_otp_pairing_range_206_and_websocket_sync() {
-    let cache_dir = std::env::temp_dir().join(format!("pp-rust-test-{}", std::process::id()));
+    let cache_dir = std::env::temp_dir().join(format!("pb-rust-test-{}", std::process::id()));
     let quit_called = Arc::new(AtomicBool::new(false));
     let quit_flag = quit_called.clone();
 
-    let server = start_presenter_server(ServerOptions {
+    let server = start_box_server(ServerOptions {
         port: 0,
         auth_config: AuthConfig {
             initial_otp: Some("246800".to_string()),
             ..AuthConfig::default()
         },
         enable_powerpoint_polling: false,
+        enable_live_modules: false,
         cache_dir: cache_dir.clone(),
         clock_fn: None,
         on_quit_requested: Some(Arc::new(move || {
@@ -381,7 +420,7 @@ async fn server_2fa_qr_otp_pairing_range_206_and_websocket_sync() {
     let body_no_qr: Value = otp_without_qr.json().await.unwrap();
     assert_eq!(body_no_qr["qrRequired"], true);
 
-    // 2. HEAD không làm cháy QR; GET lần 1 cấp pp_qr_challenge và khóa QR
+    // 2. HEAD không làm cháy QR; GET lần 1 cấp pb_qr_challenge và khóa QR
     let first_qr_token = server.get_auth_snapshot().await.qr_token;
     let head_res = client
         .head(format!("{}/?auth={}", base_url, first_qr_token))
@@ -405,8 +444,8 @@ async fn server_2fa_qr_otp_pairing_range_206_and_websocket_sync() {
         .to_str()
         .unwrap()
         .to_string();
-    assert!(qr_cookie_hdr.contains("pp_qr_challenge="));
-    assert!(!qr_cookie_hdr.contains("pp_session="));
+    assert!(qr_cookie_hdr.contains("pb_qr_challenge="));
+    assert!(!qr_cookie_hdr.contains("pb_session="));
     let challenge_cookie = qr_cookie_hdr.split(';').next().unwrap().to_string();
 
     // Máy thứ 2 quét lại QR đó bị chặn 410 Gone ngay lập tức
@@ -472,7 +511,7 @@ async fn server_2fa_qr_otp_pairing_range_206_and_websocket_sync() {
         .unwrap();
     assert_eq!(bad_auth.status(), StatusCode::UNAUTHORIZED);
 
-    // 4. Nhập đúng OTP -> 200, cấp pp_session HttpOnly; SameSite=Strict và khóa cặp QR + OTP
+    // 4. Nhập đúng OTP -> 200, cấp pb_session HttpOnly; SameSite=Strict và khóa cặp QR + OTP
     let good_auth = client
         .post(format!("{}/api/auth", base_url))
         .header("Cookie", &challenge_cookie)
@@ -487,8 +526,8 @@ async fn server_2fa_qr_otp_pairing_range_206_and_websocket_sync() {
         .get_all("set-cookie")
         .iter()
         .filter_map(|v| v.to_str().ok())
-        .find(|s| s.starts_with("pp_session="))
-        .expect("pp_session cookie")
+        .find(|s| s.starts_with("pb_session="))
+        .expect("pb_session cookie")
         .to_string();
     assert!(session_set_cookie.contains("HttpOnly"));
     assert!(session_set_cookie.contains("SameSite=Strict"));
@@ -584,13 +623,7 @@ async fn server_2fa_qr_otp_pairing_range_206_and_websocket_sync() {
     where
         S: StreamExt<Item = Result<Message, tokio_tungstenite::tungstenite::Error>> + Unpin,
     {
-        let msg = timeout(Duration::from_secs(3), ws.next())
-            .await
-            .unwrap()
-            .unwrap()
-            .unwrap();
-        let parsed: Value = serde_json::from_str(&msg.into_text().unwrap()).unwrap();
-        parsed["state"].clone()
+        recv_message(ws, "state").await["state"].clone()
     }
 
     let init_state = recv_state(&mut ws).await;
@@ -646,8 +679,8 @@ async fn server_otp_lockout_ttl_expiry_cswsh_and_single_session_enforcement() {
     assert_eq!(otp_sample.len(), 6);
     assert!(otp_sample.chars().all(|c| c.is_ascii_digit()));
 
-    let cache_dir = std::env::temp_dir().join(format!("pp-rust-sec-{}", std::process::id()));
-    let server = start_presenter_server(ServerOptions {
+    let cache_dir = std::env::temp_dir().join(format!("pb-rust-sec-{}", std::process::id()));
+    let server = start_box_server(ServerOptions {
         port: 0,
         auth_config: AuthConfig {
             initial_otp: Some("654321".to_string()),
@@ -658,6 +691,7 @@ async fn server_otp_lockout_ttl_expiry_cswsh_and_single_session_enforcement() {
             session_ttl_ms: 12 * 60 * 60 * 1000,
         },
         enable_powerpoint_polling: false,
+        enable_live_modules: false,
         cache_dir: cache_dir.clone(),
         clock_fn: Some(Arc::new(move || clock_clone.load(Ordering::SeqCst))),
         on_quit_requested: None,
@@ -782,7 +816,7 @@ async fn server_otp_lockout_ttl_expiry_cswsh_and_single_session_enforcement() {
         .get_all("set-cookie")
         .iter()
         .filter_map(|v| v.to_str().ok())
-        .find(|s| s.starts_with("pp_session="))
+        .find(|s| s.starts_with("pb_session="))
         .unwrap()
         .split(';')
         .next()
@@ -826,17 +860,7 @@ async fn server_otp_lockout_ttl_expiry_cswsh_and_single_session_enforcement() {
         .unwrap();
     assert_eq!(revoke_res.status(), StatusCode::OK);
 
-    let close_msg = timeout(Duration::from_secs(3), valid_ws.next())
-        .await
-        .unwrap()
-        .unwrap()
-        .unwrap();
-    match close_msg {
-        Message::Close(Some(frame)) => {
-            assert_eq!(u16::from(frame.code), 4001);
-        }
-        other => panic!("Expected Close(4001), got {:?}", other),
-    }
+    assert_eq!(recv_close_code(&mut valid_ws).await, 4001);
 
     let snap3 = server.get_auth_snapshot().await;
     assert_eq!(snap3.active_sessions, 0);
@@ -856,11 +880,12 @@ async fn server_otp_lockout_ttl_expiry_cswsh_and_single_session_enforcement() {
 
 #[tokio::test]
 async fn macos_host_vibrancy_isolated_from_phone_black_theme() {
-    let cache_dir = std::env::temp_dir().join(format!("pp-rust-vibrancy-{}", std::process::id()));
-    let server = start_presenter_server(ServerOptions {
+    let cache_dir = std::env::temp_dir().join(format!("pb-rust-vibrancy-{}", std::process::id()));
+    let server = start_box_server(ServerOptions {
         port: 0,
         auth_config: AuthConfig::default(),
         enable_powerpoint_polling: false,
+        enable_live_modules: false,
         cache_dir: cache_dir.clone(),
         clock_fn: None,
         on_quit_requested: None,
@@ -1120,10 +1145,11 @@ fn auth_binds_otp_and_session_to_client_ip_and_challenge_timestamp() {
 async fn host_replaces_qr_when_scanned_device_goes_silent() {
     let fake_now = Arc::new(AtomicU64::new(1_700_000_000_000));
     let clock_clone = fake_now.clone();
-    let cache_dir = std::env::temp_dir().join(format!("pp-rust-silent-{}", std::process::id()));
-    let server = start_presenter_server(ServerOptions {
+    let cache_dir = std::env::temp_dir().join(format!("pb-rust-silent-{}", std::process::id()));
+    let server = start_box_server(ServerOptions {
         port: 0,
         enable_powerpoint_polling: false,
+        enable_live_modules: false,
         cache_dir: cache_dir.clone(),
         clock_fn: Some(Arc::new(move || clock_clone.load(Ordering::SeqCst))),
         ..ServerOptions::default()
@@ -1193,14 +1219,15 @@ async fn host_replaces_qr_when_scanned_device_goes_silent() {
 async fn server_qr_uses_high_contrast_and_ignores_stale_base_url() {
     use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, Engine as _};
 
-    let cache_dir = std::env::temp_dir().join(format!("pp-rust-qr-{}", std::process::id()));
-    let server = start_presenter_server(ServerOptions {
+    let cache_dir = std::env::temp_dir().join(format!("pb-rust-qr-{}", std::process::id()));
+    let server = start_box_server(ServerOptions {
         port: 0,
         auth_config: AuthConfig {
             initial_otp: Some("112233".to_string()),
             ..AuthConfig::default()
         },
         enable_powerpoint_polling: false,
+        enable_live_modules: false,
         cache_dir: cache_dir.clone(),
         clock_fn: None,
         on_quit_requested: None,
@@ -1287,6 +1314,7 @@ fn every_ui_string_has_an_english_translation() {
     let literal = Regex::new(r"(\bt\(\s*)?'([^'\n]*)'").unwrap();
     for js in [
         include_str!("../../public/app.js"),
+        include_str!("../../public/box.js"),
         include_str!("../../public/host.js"),
     ] {
         let code: String = js
@@ -1337,16 +1365,17 @@ fn lang_follows_browser_preference_and_falls_back_to_host() {
 
 #[tokio::test]
 async fn server_localizes_device_and_host_independently() {
-    let cache_dir = std::env::temp_dir().join(format!("pp-rust-lang-{}", std::process::id()));
+    let cache_dir = std::env::temp_dir().join(format!("pb-rust-lang-{}", std::process::id()));
     let changes = Arc::new(std::sync::Mutex::new(Vec::new()));
     let changes_cb = changes.clone();
-    let server = start_presenter_server(ServerOptions {
+    let server = start_box_server(ServerOptions {
         port: 0,
         auth_config: AuthConfig {
             initial_otp: Some("246800".to_string()),
             ..AuthConfig::default()
         },
         enable_powerpoint_polling: false,
+        enable_live_modules: false,
         cache_dir: cache_dir.clone(),
         on_language_changed: Some(Arc::new(move |lang| {
             changes_cb.lock().unwrap().push(lang);
@@ -1436,10 +1465,11 @@ async fn server_localizes_device_and_host_independently() {
 
 #[tokio::test]
 async fn server_stop_closes_host_socket_so_panel_can_reconnect() {
-    let cache_dir = std::env::temp_dir().join(format!("pp-rust-stop-{}", std::process::id()));
-    let server = start_presenter_server(ServerOptions {
+    let cache_dir = std::env::temp_dir().join(format!("pb-rust-stop-{}", std::process::id()));
+    let server = start_box_server(ServerOptions {
         port: 0,
         enable_powerpoint_polling: false,
+        enable_live_modules: false,
         cache_dir: cache_dir.clone(),
         ..ServerOptions::default()
     })
@@ -1472,7 +1502,7 @@ async fn server_stop_closes_host_socket_so_panel_can_reconnect() {
 
 #[tokio::test]
 async fn server_removes_only_stale_uploads() {
-    let cache_dir = std::env::temp_dir().join(format!("pp-rust-uploads-{}", std::process::id()));
+    let cache_dir = std::env::temp_dir().join(format!("pb-rust-uploads-{}", std::process::id()));
     let uploads = cache_dir.join("uploads");
     std::fs::create_dir_all(&uploads).unwrap();
     let write_aged = |name: &str, days: u64| {
@@ -1485,9 +1515,10 @@ async fn server_removes_only_stale_uploads() {
     let stale = write_aged("cu.pptx", 8);
     let recent = write_aged("moi.pptx", 6);
 
-    let server = start_presenter_server(ServerOptions {
+    let server = start_box_server(ServerOptions {
         port: 0,
         enable_powerpoint_polling: false,
+        enable_live_modules: false,
         cache_dir: cache_dir.clone(),
         ..ServerOptions::default()
     })
@@ -1515,10 +1546,11 @@ async fn server_removes_only_stale_uploads() {
 
 #[tokio::test]
 async fn host_panel_shows_app_info_and_opens_only_known_links() {
-    let cache_dir = std::env::temp_dir().join(format!("pp-rust-about-{}", std::process::id()));
-    let server = start_presenter_server(ServerOptions {
+    let cache_dir = std::env::temp_dir().join(format!("pb-rust-about-{}", std::process::id()));
+    let server = start_box_server(ServerOptions {
         port: 0,
         enable_powerpoint_polling: false,
+        enable_live_modules: false,
         cache_dir: cache_dir.clone(),
         ..ServerOptions::default()
     })
@@ -1552,4 +1584,318 @@ async fn host_panel_shows_app_info_and_opens_only_known_links() {
 
     server.stop().await;
     let _ = std::fs::remove_dir_all(cache_dir);
+}
+
+#[test]
+fn trusted_device_store_persists_hashes_and_honours_suspend_forget_and_expiry() {
+    let t0 = 1_700_000_000_000u64;
+    let dir = std::env::temp_dir().join(format!("pb-rust-trust-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+
+    let mut store = TrustedDeviceStore::load(Some(&dir));
+    let phone = store.remember(None, "iPhone · Safari", t0);
+    let tablet = store.remember(None, "iPad · Safari", t0);
+    let phone_id = store.verify(Some(&phone), t0).unwrap();
+    assert_eq!(store.verify(None, t0), None);
+    assert_eq!(store.verify(Some("doan-mo"), t0), None);
+
+    // Tệp chỉ chứa mã băm và chỉ người dùng hiện tại đọc được
+    let file = dir.join("trusted_devices.json");
+    let saved = std::fs::read_to_string(&file).unwrap();
+    assert!(!saved.contains(&phone) && !saved.contains(&tablet));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(&file).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
+
+    // Mở lại app vẫn nhận ra thiết bị cũ
+    let mut store = TrustedDeviceStore::load(Some(&dir));
+    assert_eq!(store.verify(Some(&phone), t0), Some(phone_id.clone()));
+
+    // Nhập lại OTP thì đổi token, không sinh thêm dòng
+    let phone_new = store.remember(Some(&phone), "iPhone · Safari", t0 + 1);
+    assert_eq!(store.list(t0 + 1).len(), 2);
+    assert_eq!(store.verify(Some(&phone), t0 + 1), None);
+    assert_eq!(store.verify(Some(&phone_new), t0 + 1), Some(phone_id.clone()));
+
+    // Bị ngắt thì phải quét lại QR mới vào được
+    store.suspend_all();
+    assert_eq!(store.verify(Some(&phone_new), t0 + 1), None);
+    assert!(store.resume_after_scan(Some(&phone_new), t0 + 1));
+    assert!(store.verify(Some(&phone_new), t0 + 1).is_some());
+    assert_eq!(store.verify(Some(&tablet), t0 + 1), None);
+
+    assert!(store.forget(&phone_id));
+    assert!(!store.forget(&phone_id));
+    assert!(!store.resume_after_scan(Some(&phone_new), t0 + 1));
+
+    assert!(store.resume_after_scan(Some(&tablet), t0 + TRUSTED_DEVICE_TTL_MS - 1));
+    assert!(!store.resume_after_scan(Some(&tablet), t0 + TRUSTED_DEVICE_TTL_MS));
+
+    std::fs::write(&file, "{ hỏng").unwrap();
+    assert!(TrustedDeviceStore::load(Some(&dir)).list(t0).is_empty());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn trusted_scan_skips_otp_only_for_the_current_qr() {
+    let t0 = 1_700_000_000_000u64;
+    let mut mgr = AuthManager::new(AuthConfig::default(), t0);
+    let token = mgr.trusted.remember(None, "Android · Chrome", t0);
+    let qr = mgr.get_snapshot(t0).0.qr_token;
+
+    // Không ràng buộc IP: router cấp địa chỉ khác vẫn vào được
+    assert!(matches!(
+        mgr.authorize(None, Some(&token), "10.0.0.9", t0),
+        Some(DeviceCredential::Trusted(_))
+    ));
+    mgr.trusted.suspend_all();
+    assert_eq!(mgr.authorize(None, Some(&token), "10.0.0.9", t0), None);
+
+    assert!(!mgr.accept_trusted_scan("ma-la", Some(&token), t0));
+    assert!(!mgr.accept_trusted_scan(&qr, None, t0));
+    assert!(!mgr.accept_trusted_scan(&qr, Some("token-la"), t0));
+    assert_eq!(mgr.authorize(None, Some(&token), "10.0.0.9", t0), None);
+
+    assert!(mgr.accept_trusted_scan(&qr, Some(&token), t0));
+    assert!(mgr.authorize(None, Some(&token), "10.0.0.9", t0).is_some());
+    let (snap, _) = mgr.get_snapshot(t0);
+    assert_ne!(snap.qr_token, qr);
+    assert_eq!(snap.pairing_status, PairingStatus::Active);
+    assert!(matches!(
+        mgr.consume_qr_token(&qr, "10.0.0.9", t0).0,
+        ConsumeQrOutcome::AlreadyUsed
+    ));
+}
+
+#[test]
+fn device_labels_are_recognizable() {
+    let ios = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+    let mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
+    assert_eq!(device_label(&format!("{ios} Version/18.0 Mobile/15E148 Safari/604.1"), false), "iPhone · Safari");
+    assert_eq!(device_label(&format!("{ios} CriOS/130.0 Mobile/15E148 Safari/604.1"), false), "iPhone · Chrome");
+    assert_eq!(device_label(mac, true), "iPad · Safari");
+    assert_eq!(device_label(mac, false), "Mac · Safari");
+    assert_eq!(
+        device_label("Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36", false),
+        "Android · Chrome"
+    );
+    assert_eq!(device_label("", false), "Web");
+}
+
+/// Ghép nối có nhớ thiết bị: giữ kết nối khi QR tự đổi, ngắt được, quét lại không cần OTP, quên được.
+#[tokio::test]
+async fn trusted_device_survives_qr_rotation_and_can_be_disconnected_or_forgotten() {
+    let fake_now = Arc::new(AtomicU64::new(1_700_000_000_000));
+    let clock_clone = fake_now.clone();
+    let root = std::env::temp_dir().join(format!("pb-rust-trusted-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let config_dir = root.join("config");
+    let server = start_box_server(ServerOptions {
+        port: 0,
+        auth_config: AuthConfig {
+            initial_otp: Some("246800".to_string()),
+            ..AuthConfig::default()
+        },
+        enable_powerpoint_polling: false,
+        enable_live_modules: false,
+        cache_dir: root.join("cache"),
+        config_dir: Some(config_dir.clone()),
+        clock_fn: Some(Arc::new(move || clock_clone.load(Ordering::SeqCst))),
+        ..ServerOptions::default()
+    })
+    .await
+    .expect("start trusted device test server");
+    let base_url = format!("http://127.0.0.1:{}", server.port);
+    let ws_url = format!("ws://127.0.0.1:{}/ws", server.port);
+    let client = Client::builder().redirect(Policy::none()).build().unwrap();
+    let post = |path: &str, body: Value| {
+        let req = client.post(format!("{base_url}{path}")).json(&body);
+        async move { req.send().await.unwrap() }
+    };
+    let get_json = |path: &str, cookie: &str| {
+        let req = client
+            .get(format!("{base_url}{path}"))
+            .header("Cookie", cookie);
+        async move { req.send().await.unwrap().json::<Value>().await.unwrap() }
+    };
+    let connect = |cookie: &str| {
+        let mut req = ws_url.as_str().into_client_request().unwrap();
+        req.headers_mut().insert("Cookie", cookie.parse().unwrap());
+        async move { connect_async(req).await.unwrap().0 }
+    };
+
+    // Trang web lạ trên máy tính không được tự bật chế độ nhớ thiết bị
+    let forged = client
+        .post(format!("{base_url}/api/host/settings"))
+        .header("Origin", "https://evil.example")
+        .json(&json!({ "rememberDevices": true }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(forged.status(), StatusCode::FORBIDDEN);
+    let info = get_json("/api/host/info", "").await;
+    assert_eq!(info["settings"]["rememberDevices"], false);
+    let res = post("/api/host/settings", json!({ "rememberDevices": true })).await;
+    assert_eq!(res.status(), StatusCode::OK);
+
+    let qr = server.get_auth_snapshot().await.qr_token;
+    let scan = client.get(format!("{base_url}/?auth={qr}")).send().await.unwrap();
+    let challenge = scan.headers()["set-cookie"].to_str().unwrap();
+    let challenge = challenge.split(';').next().unwrap().to_string();
+    let paired = client
+        .post(format!("{base_url}/api/auth"))
+        .header("Cookie", &challenge)
+        .header("User-Agent", "Mozilla/5.0 (Macintosh) Version/18.0 Safari/605.1.15")
+        .json(&json!({ "otp": "246800", "tablet": true }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(paired.status(), StatusCode::OK);
+    let trusted_header = paired
+        .headers()
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .find(|s| s.starts_with("pb_trusted="))
+        .expect("pb_trusted cookie")
+        .to_string();
+    for attr in ["HttpOnly", "SameSite=Strict", "Max-Age=7776000"] {
+        assert!(trusted_header.contains(attr), "{attr}");
+    }
+    let trusted = trusted_header.split(';').next().unwrap().to_string();
+
+    // Chỉ cần cookie dài hạn là vào được, kể cả sau khi phiên 12 giờ đã hết
+    fake_now.fetch_add(24 * 60 * 60 * 1000, Ordering::SeqCst);
+    let session = get_json("/api/session", &trusted).await;
+    assert_eq!(session["trusted"], true);
+    let mut ws = connect(&trusted).await;
+    recv_message(&mut ws, "box_status").await;
+    ws.send(Message::Text(
+        json!({ "type": "device_battery", "percent": 55, "charging": true }).to_string(),
+    ))
+    .await
+    .unwrap();
+
+    // Mã QR hết hạn và tự đổi, hoặc người dùng tạo mã mới: thiết bị vẫn điều khiển bình thường
+    fake_now.fetch_add(10 * 60 * 1000, Ordering::SeqCst);
+    get_json("/api/host/info", "").await;
+    post("/api/host/rotate-pairing", json!({})).await;
+    ws.send(Message::Text(json!({ "type": "timer_start" }).to_string()))
+        .await
+        .unwrap();
+    loop {
+        let state = recv_message(&mut ws, "state").await;
+        if state["state"]["timer"]["status"] == "running" {
+            break;
+        }
+    }
+    let info = get_json("/api/host/info", "").await;
+    let device = &info["trustedDevices"][0];
+    assert_eq!(device["label"], "iPad · Safari");
+    assert_eq!(device["connected"], true);
+    assert_eq!(device["battery"], json!({ "percent": 55, "charging": true }));
+
+    // Ngắt kết nối phải ngắt thật: chỉ vào lại được sau khi quét QR, và không cần OTP
+    post("/api/host/revoke-sessions", json!({})).await;
+    assert_eq!(recv_close_code(&mut ws).await, 4001);
+    assert_eq!(get_json("/api/session", &trusted).await["trusted"], false);
+    let qr = server.get_auth_snapshot().await.qr_token;
+    let rescan = client
+        .get(format!("{base_url}/?auth={qr}"))
+        .header("Cookie", &trusted)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(rescan.status(), StatusCode::FOUND);
+    assert!(rescan.headers().get("set-cookie").is_none());
+    assert_eq!(get_json("/api/session", &trusted).await["trusted"], true);
+
+    // Quên thiết bị: đóng kết nối, cookie cũ vô dụng, tệp lưu cũng không còn
+    let mut ws = connect(&trusted).await;
+    recv_message(&mut ws, "state").await;
+    let id = info["trustedDevices"][0]["id"].as_str().unwrap();
+    post("/api/host/forget-devices", json!({ "deviceId": id })).await;
+    assert_eq!(recv_close_code(&mut ws).await, 4001);
+    assert_eq!(get_json("/api/session", &trusted).await["trusted"], false);
+    let saved = std::fs::read_to_string(config_dir.join("trusted_devices.json")).unwrap();
+    assert_eq!(saved, "[]");
+
+    server.stop().await;
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn box_messages_use_the_shapes_the_web_page_reads() {
+    let status = BoxStatus {
+        device_name: "MacBook".into(),
+        user_name: "tinh".into(),
+        battery: Some(BatteryStatus {
+            percent: 80,
+            charging: false,
+        }),
+    };
+    assert_eq!(
+        serde_json::to_value(&status).unwrap(),
+        json!({ "deviceName": "MacBook", "userName": "tinh", "battery": { "percent": 80, "charging": false } })
+    );
+
+    let media = MediaState {
+        track: Some(MediaTrack {
+            source: "Spotify".into(),
+            status: PlaybackStatus::Playing,
+            title: "Bài hát".into(),
+            artist: "Ca sĩ".into(),
+            album: String::new(),
+            position_ms: Some(1_500),
+            duration_ms: None,
+            artwork_url: None,
+        }),
+        volume: Some(40),
+        issue: Some(MediaIssue {
+            kind: MediaIssueKind::BrowserJavascript,
+            app: "Chrome".into(),
+        }),
+        sampled_at_ms: 7,
+    };
+    let value = serde_json::to_value(&media).unwrap();
+    assert_eq!(value["track"]["status"], "playing");
+    assert_eq!(value["track"]["positionMs"], 1_500);
+    assert!(value["track"]["durationMs"].is_null());
+    assert_eq!(value["issue"], json!({ "kind": "browser-javascript", "app": "Chrome" }));
+    assert_eq!(serde_json::from_value::<MediaState>(value).unwrap(), media);
+
+    let weather = json!({
+        "place": "Hà Nội", "source": "network", "temperature": 21.5, "apparentTemperature": 20.9,
+        "high": 23.9, "low": 16.0, "code": 61, "isDay": false, "fetchedAtMs": 9
+    });
+    let parsed: WeatherSnapshot = serde_json::from_value(weather.clone()).unwrap();
+    assert_eq!(serde_json::to_value(parsed).unwrap(), weather);
+}
+
+#[test]
+fn client_messages_reach_the_right_module() {
+    let parse = |v: Value| serde_json::from_value::<ClientMessage>(v);
+    assert!(matches!(
+        parse(json!({ "type": "goto", "slide": 3 })),
+        Ok(ClientMessage::Presenter(_))
+    ));
+    for (msg, action) in [
+        (json!({ "type": "media_play_pause" }), MediaAction::MediaPlayPause),
+        (json!({ "type": "media_seek", "positionMs": 42_000 }), MediaAction::MediaSeek { position_ms: 42_000 }),
+        (json!({ "type": "media_volume", "percent": 30 }), MediaAction::MediaVolume { percent: 30 }),
+    ] {
+        match parse(msg) {
+            Ok(ClientMessage::Media(got)) => assert_eq!(got, action),
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+    assert!(matches!(
+        parse(json!({ "type": "device_battery", "percent": 9, "charging": false })),
+        Ok(ClientMessage::Device(DeviceReport::DeviceBattery { percent: 9, charging: false }))
+    ));
+    assert!(parse(json!({ "type": "format_disk" })).is_err());
+    assert!(parse(json!({ "type": "media_volume", "percent": -5 })).is_err());
 }

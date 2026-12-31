@@ -6,7 +6,7 @@ OUTPUT_DIR := $(CURDIR)/output
 BUNDLE_DIR := $(CURDIR)/src-tauri/target/release/bundle
 WIN_TARGET := x86_64-pc-windows-msvc
 WIN_NSIS_DIR := $(CURDIR)/src-tauri/target/$(WIN_TARGET)/release/bundle/nsis
-APP_NAME   := Pocket Presenter.app
+APP_NAME   := Pocket Box.app
 
 .PHONY: all build app dmg exe windows dev test install clean
 

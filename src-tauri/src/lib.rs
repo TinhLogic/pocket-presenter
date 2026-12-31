@@ -1,18 +1,20 @@
 pub mod auth;
 pub mod i18n;
+pub mod modules;
 pub mod network;
 pub mod powerpoint_bridge;
 #[cfg(any(target_os = "windows", test))]
 mod powershell_worker;
 pub mod pptx_parser;
 pub mod server;
+pub mod settings;
 pub mod slide_render;
 pub mod slide_svg;
 pub mod types;
 
 use auth::AuthConfig;
 use i18n::Lang;
-use server::{start_presenter_server, RunningPresenterServer, ServerOptions};
+use server::{start_box_server, RunningBoxServer, ServerOptions};
 use std::path::PathBuf;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -26,7 +28,7 @@ use tauri::{
 use tokio::sync::Mutex;
 
 struct ManagedServerState {
-    running: Mutex<Option<RunningPresenterServer>>,
+    running: Mutex<Option<RunningBoxServer>>,
     cache_dir: PathBuf,
     window_visible: Arc<AtomicBool>,
     status_item: MenuItem<Wry>,
@@ -82,7 +84,7 @@ async fn boot_embedded_server(
     app_handle: &AppHandle,
     cache_dir: PathBuf,
     window_visible: Arc<AtomicBool>,
-) -> Result<RunningPresenterServer, String> {
+) -> Result<RunningBoxServer, String> {
     let quit_handle = app_handle.clone();
     let on_quit: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
         quit_handle.exit(0);
@@ -101,11 +103,14 @@ async fn boot_embedded_server(
         });
     });
 
+    let config_dir = app_handle.path().app_config_dir().ok();
     let opts_primary = ServerOptions {
         port: 4321,
         auth_config: AuthConfig::default(),
         enable_powerpoint_polling: true,
+        enable_live_modules: true,
         cache_dir: cache_dir.clone(),
+        config_dir: config_dir.clone(),
         clock_fn: None,
         on_quit_requested: Some(on_quit.clone()),
         language,
@@ -113,21 +118,23 @@ async fn boot_embedded_server(
         host_window_visible: window_visible.clone(),
     };
 
-    match start_presenter_server(opts_primary).await {
+    match start_box_server(opts_primary).await {
         Ok(srv) => Ok(srv),
         Err(_) => {
             let opts_fallback = ServerOptions {
                 port: 0,
                 auth_config: AuthConfig::default(),
                 enable_powerpoint_polling: true,
+                enable_live_modules: true,
                 cache_dir,
+                config_dir,
                 clock_fn: None,
                 on_quit_requested: Some(on_quit),
                 language,
                 on_language_changed: Some(on_language_changed),
                 host_window_visible: window_visible,
             };
-            start_presenter_server(opts_fallback).await
+            start_box_server(opts_fallback).await
         }
     }
 }
@@ -166,7 +173,7 @@ pub fn run() {
             let cache_dir = app
                 .path()
                 .app_cache_dir()
-                .unwrap_or_else(|_| std::env::temp_dir().join("pocket-presenter"));
+                .unwrap_or_else(|_| std::env::temp_dir().join("pocket-box"));
 
             let window_visible = Arc::new(AtomicBool::new(false));
 
@@ -218,7 +225,7 @@ pub fn run() {
 
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&tray_menu)
-                .tooltip("Pocket Presenter")
+                .tooltip("Pocket Box")
                 .show_menu_on_left_click(true);
 
             #[cfg(target_os = "macos")]
@@ -247,7 +254,7 @@ pub fn run() {
                             "new_qr" => {
                                 let guard = st.running.lock().await;
                                 if let Some(ref srv) = *guard {
-                                    let _ = srv.revoke_and_rotate().await;
+                                    let _ = srv.rotate_pairing().await;
                                     let port = srv.port;
                                     drop(guard);
                                     show_host_window(&h, Some(port));
@@ -302,7 +309,7 @@ pub fn run() {
             }
         })
         .build(tauri::generate_context!())
-        .expect("Không thể khởi tạo ứng dụng Pocket Presenter");
+        .expect("Không thể khởi tạo ứng dụng Pocket Box");
 
     app.run(|app_handle, event| match event {
         #[cfg(target_os = "macos")]

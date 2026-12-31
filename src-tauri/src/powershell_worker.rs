@@ -19,7 +19,7 @@ const REPLY_ERR: &str = "PP:ERR:";
 // PowerShell lưu mọi lệnh vào history nên phải giới hạn, nếu không bộ nhớ sẽ tăng dần.
 const BOOTSTRAP: &str = concat!(
     "$MaximumHistoryCount = 1; ",
-    "function Invoke-PocketPresenter([string]$Encoded) { ",
+    "function Invoke-PocketBox([string]$Encoded) { ",
     "$status = 'OK'; $text = ''; ",
     "try { ",
     "$source = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($Encoded)); ",
@@ -72,7 +72,7 @@ impl Session {
     async fn request(&mut self, script: &str) -> Result<Result<String, String>, String> {
         let utf16: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
         let line = format!(
-            "Invoke-PocketPresenter '{}'\n",
+            "Invoke-PocketBox '{}'\n",
             BASE64_STANDARD.encode(utf16)
         );
         self.stdin

@@ -1,8 +1,10 @@
+use crate::settings::{read_json, write_json};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use rand::{rngs::OsRng, Rng, RngCore};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 use subtle::ConstantTimeEq;
 
@@ -156,6 +158,180 @@ fn constant_time_equal(a: &str, b: &str) -> bool {
     da.ct_eq(&db).into()
 }
 
+/// Thời gian một thiết bị được nhớ, tính từ lúc nhập OTP. Cookie `pb_trusted` dùng cùng thời hạn.
+pub const TRUSTED_DEVICE_TTL_MS: u64 = 90 * 24 * 60 * 60 * 1000;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TrustedDevice {
+    pub device_id: String,
+    pub token_hash: String,
+    pub label: String,
+    pub created_at_ms: u64,
+    pub last_seen_ms: u64,
+}
+
+/// Danh sách thiết bị được nhớ, chỉ lưu mã băm của token chứ không lưu token.
+#[derive(Default)]
+pub struct TrustedDeviceStore {
+    path: Option<PathBuf>,
+    devices: Vec<TrustedDevice>,
+    /// Thiết bị vừa bị ngắt kết nối: phải quét lại QR (không cần OTP) mới được vào tiếp.
+    suspended: HashSet<String>,
+}
+
+impl TrustedDeviceStore {
+    /// `config_dir` là `None` thì chỉ giữ trong bộ nhớ.
+    pub fn load(config_dir: Option<&Path>) -> Self {
+        let path = config_dir.map(|d| d.join("trusted_devices.json"));
+        let devices = path.as_deref().and_then(read_json).unwrap_or_default();
+        Self {
+            path,
+            devices,
+            suspended: HashSet::new(),
+        }
+    }
+
+    fn save(&self) {
+        if let Some(path) = &self.path {
+            write_json(path, &self.devices);
+        }
+    }
+
+    fn find(&self, raw_token: Option<&str>, now_ms: u64) -> Option<&TrustedDevice> {
+        let hash = sha256_hex(raw_token?);
+        self.devices
+            .iter()
+            .find(|d| constant_time_equal(&d.token_hash, &hash) && is_trust_current(d, now_ms))
+    }
+
+    /// Nhớ thiết bị vừa nhập đúng OTP và trả token để đặt vào cookie. Thiết bị đã có trong danh sách
+    /// thì chỉ đổi token, không tạo thêm dòng mới.
+    pub fn remember(&mut self, previous_token: Option<&str>, label: &str, now_ms: u64) -> String {
+        let device_id = self
+            .find(previous_token, now_ms)
+            .map_or_else(|| random_hex(8), |d| d.device_id.clone());
+        self.devices
+            .retain(|d| d.device_id != device_id && is_trust_current(d, now_ms));
+        self.suspended.remove(&device_id);
+        let token = random_hex(32);
+        self.devices.push(TrustedDevice {
+            device_id,
+            token_hash: sha256_hex(&token),
+            label: label.to_string(),
+            created_at_ms: now_ms,
+            last_seen_ms: now_ms,
+        });
+        self.save();
+        token
+    }
+
+    /// Mã thiết bị nếu token còn hiệu lực và thiết bị không bị ngắt kết nối.
+    pub fn verify(&self, raw_token: Option<&str>, now_ms: u64) -> Option<String> {
+        self.find(raw_token, now_ms)
+            .filter(|d| !self.suspended.contains(&d.device_id))
+            .map(|d| d.device_id.clone())
+    }
+
+    /// Thiết bị đã nhớ vừa quét một mã QR hợp lệ: cho vào lại dù trước đó bị ngắt kết nối.
+    pub fn resume_after_scan(&mut self, raw_token: Option<&str>, now_ms: u64) -> bool {
+        let Some(id) = self.find(raw_token, now_ms).map(|d| d.device_id.clone()) else {
+            return false;
+        };
+        self.suspended.remove(&id);
+        true
+    }
+
+    fn is_active(&self, device_id: &str, now_ms: u64) -> bool {
+        !self.suspended.contains(device_id)
+            && self
+                .devices
+                .iter()
+                .any(|d| d.device_id == device_id && is_trust_current(d, now_ms))
+    }
+
+    pub fn touch(&mut self, device_id: &str, now_ms: u64) {
+        if let Some(d) = self.devices.iter_mut().find(|d| d.device_id == device_id) {
+            d.last_seen_ms = now_ms;
+            self.save();
+        }
+    }
+
+    pub fn suspend_all(&mut self) {
+        self.suspended = self.devices.iter().map(|d| d.device_id.clone()).collect();
+    }
+
+    pub fn forget(&mut self, device_id: &str) -> bool {
+        let before = self.devices.len();
+        self.devices.retain(|d| d.device_id != device_id);
+        let removed = self.devices.len() != before;
+        if removed {
+            self.save();
+        }
+        removed
+    }
+
+    pub fn forget_all(&mut self) {
+        self.devices.clear();
+        self.suspended.clear();
+        self.save();
+    }
+
+    pub fn list(&self, now_ms: u64) -> Vec<TrustedDevice> {
+        self.devices
+            .iter()
+            .filter(|d| is_trust_current(d, now_ms))
+            .cloned()
+            .collect()
+    }
+}
+
+fn is_trust_current(device: &TrustedDevice, now_ms: u64) -> bool {
+    now_ms < device.created_at_ms.saturating_add(TRUSTED_DEVICE_TTL_MS)
+}
+
+/// Nhãn dễ nhận ra của thiết bị, ví dụ `iPhone · Safari`. Safari trên iPad tự nhận là máy Mac nên
+/// thiết bị phải báo thêm `is_tablet`.
+pub fn device_label(user_agent: &str, is_tablet: bool) -> String {
+    let has = |needle: &str| user_agent.contains(needle);
+    let device = if has("iPhone") {
+        "iPhone"
+    } else if has("iPad") || (is_tablet && has("Macintosh")) {
+        "iPad"
+    } else if has("Android") {
+        "Android"
+    } else if has("Windows") {
+        "Windows"
+    } else if has("Macintosh") {
+        "Mac"
+    } else {
+        "Web"
+    };
+    // Mọi trình duyệt đều nhận mình là Safari hoặc Chrome, nên phải xét tên riêng trước
+    let browser = if has("EdgA/") || has("EdgiOS/") || has("Edg/") {
+        "Edge"
+    } else if has("SamsungBrowser/") {
+        "Samsung Internet"
+    } else if has("FxiOS/") || has("Firefox/") {
+        "Firefox"
+    } else if has("CriOS/") || has("Chrome/") {
+        "Chrome"
+    } else if has("Safari/") {
+        "Safari"
+    } else {
+        return device.to_string();
+    };
+    format!("{device} · {browser}")
+}
+
+/// Cách một thiết bị đã được cho vào. Giữ kèm kết nối WebSocket để biết khi nào phải ngắt nó.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DeviceCredential {
+    /// Mã băm của phiên tạm sau khi nhập OTP.
+    Session(String),
+    /// Mã thiết bị trong danh sách được nhớ.
+    Trusted(String),
+}
+
 pub struct BoundedHashSet {
     order: VecDeque<String>,
 }
@@ -211,6 +387,8 @@ pub struct AuthManager {
     sessions_by_hash: HashMap<String, SessionRecord>,
     otp_attempts_by_ip: HashMap<String, IpAttemptState>,
     qr_attempts_by_ip: HashMap<String, IpAttemptState>,
+
+    pub trusted: TrustedDeviceStore,
 }
 
 impl AuthManager {
@@ -244,7 +422,56 @@ impl AuthManager {
             sessions_by_hash: HashMap::new(),
             otp_attempts_by_ip: HashMap::new(),
             qr_attempts_by_ip: HashMap::new(),
+            trusted: TrustedDeviceStore::default(),
         }
+    }
+
+    pub fn with_trusted_devices(mut self, store: TrustedDeviceStore) -> Self {
+        self.trusted = store;
+        self
+    }
+
+    /// Kiểm tra cookie của thiết bị. Thiết bị được nhớ không bị ràng buộc theo IP vì phải dùng lại
+    /// được sau nhiều ngày, khi router đã cấp cho nó địa chỉ khác.
+    pub fn authorize(
+        &mut self,
+        session_token: Option<&str>,
+        trusted_token: Option<&str>,
+        client_ip: &str,
+        now_ms: u64,
+    ) -> Option<DeviceCredential> {
+        if let Some(device_id) = self.trusted.verify(trusted_token, now_ms) {
+            return Some(DeviceCredential::Trusted(device_id));
+        }
+        self.verify_session_token(session_token, client_ip, now_ms)
+            .then(|| DeviceCredential::Session(sha256_hex(session_token.unwrap_or_default())))
+    }
+
+    pub fn is_credential_active(&self, credential: &DeviceCredential, now_ms: u64) -> bool {
+        match credential {
+            DeviceCredential::Session(hash) => self.sessions_by_hash.contains_key(hash),
+            DeviceCredential::Trusted(id) => self.trusted.is_active(id, now_ms),
+        }
+    }
+
+    /// Thiết bị đã nhớ quét mã QR đang hiện: cho vào ngay, bỏ qua OTP, và đổi sang mã QR mới vì mỗi
+    /// mã chỉ dùng một lần.
+    pub fn accept_trusted_scan(
+        &mut self,
+        qr_token: &str,
+        trusted_token: Option<&str>,
+        now_ms: u64,
+    ) -> bool {
+        let qr_ok = self.enabled
+            && self.pairing_status == PairingStatus::Active
+            && now_ms < self.otp_expires_at_ms
+            && constant_time_equal(qr_token, &self.current_qr_token);
+        if !qr_ok || !self.trusted.resume_after_scan(trusted_token, now_ms) {
+            return false;
+        }
+        self.rotate_pairing_pair(now_ms);
+        self.consumed_qr_hashes.insert(sha256_hex(qr_token));
+        true
     }
 
     pub fn is_enabled(&self) -> bool {

@@ -1,2 +1,4 @@
-"NSAppleEventsUsageDescription" = "Pocket Presenter needs to control Microsoft PowerPoint to keep slides and speaker notes in sync both ways.";
-"NSLocalNetworkUsageDescription" = "Pocket Presenter opens a local network connection so your phone or iPad can scan the QR code and control slides wirelessly.";
+"NSAppleEventsUsageDescription" = "Pocket Box controls PowerPoint to sync slides and notes, and Spotify, Music, Chrome or Safari to show and control what is playing.";
+"NSLocalNetworkUsageDescription" = "Pocket Box opens a local network connection so your phone or iPad can scan the QR code and become a companion display for this computer.";
+"NSLocationUsageDescription" = "Pocket Box uses this computer's approximate location to show the local weather.";
+"NSLocationWhenInUseUsageDescription" = "Pocket Box uses this computer's approximate location to show the local weather.";

@@ -1,2 +1,4 @@
-"NSAppleEventsUsageDescription" = "Pocket Presenter cần quyền điều khiển Microsoft PowerPoint để đồng bộ slide và lời nhắc diễn giả hai chiều.";
-"NSLocalNetworkUsageDescription" = "Pocket Presenter mở kết nối mạng nội bộ để điện thoại hoặc iPad của bạn quét mã QR và điều khiển slide không dây.";
+"NSAppleEventsUsageDescription" = "Pocket Box điều khiển PowerPoint để đồng bộ slide và ghi chú, cùng Spotify, Nhạc, Chrome hoặc Safari để hiển thị và điều khiển bài đang phát.";
+"NSLocalNetworkUsageDescription" = "Pocket Box mở kết nối mạng nội bộ để điện thoại hoặc iPad của bạn quét mã QR và trở thành màn hình phụ cho máy tính này.";
+"NSLocationUsageDescription" = "Pocket Box dùng vị trí gần đúng của máy tính này để hiện thời tiết tại nơi bạn ở.";
+"NSLocationWhenInUseUsageDescription" = "Pocket Box dùng vị trí gần đúng của máy tính này để hiện thời tiết tại nơi bạn ở.";

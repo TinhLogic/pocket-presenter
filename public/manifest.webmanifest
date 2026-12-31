@@ -1,7 +1,7 @@
 {
-  "name": "Pocket Presenter",
-  "short_name": "Presenter",
-  "description": "Điều khiển slide và màn hình nhắc bài không dây cho iPhone, iPad & Android",
+  "name": "Pocket Box",
+  "short_name": "Pocket Box",
+  "description": "Màn hình phụ không dây cho máy tính trên iPhone, iPad & Android",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#111316",

@@ -128,9 +128,8 @@
   const timerDetailText = document.getElementById('timerDetailText');
   const btnTimerToggle = document.getElementById('btnTimerToggle');
   const btnTimerReset = document.getElementById('btnTimerReset');
-  const btnFontSmaller = document.getElementById('btnFontSmaller');
-  const btnFontLarger = document.getElementById('btnFontLarger');
-  const fontSizeHint = document.getElementById('fontSizeHint');
+  const fontStepButtons = Array.from(document.querySelectorAll('[data-font-step]'));
+  const fontSizeHints = Array.from(document.querySelectorAll('[data-font-hint]'));
   const wakeLockStatusText = document.getElementById('wakeLockStatusText');
   const btnEnableWake = document.getElementById('btnEnableWake');
   const pptSourceHint = document.getElementById('pptSourceHint');
@@ -192,7 +191,7 @@
       metaThemeColor.setAttribute('content', THEME_META_COLORS[theme] || '#111316');
     }
     docEl.style.setProperty('--notes-font-size', `${notesFontSize}px`);
-    fontSizeHint.textContent = `${notesFontSize} px`;
+    for (const hint of fontSizeHints) hint.textContent = `${notesFontSize} px`;
     previewStrip.hidden = !showPreview;
     btnTogglePreview.setAttribute('aria-expanded', showPreview ? 'true' : 'false');
     syncThemeSelectUi();
@@ -578,8 +577,9 @@
         ? t('Thoát trình chiếu toàn màn hình')
         : t('Bật trình chiếu toàn màn hình')
     );
-    iconShowEnter.hidden = isShowActive;
-    iconShowExit.hidden = !isShowActive;
+    // Phần tử SVG không có thuộc tính `hidden` như HTML nên phải đặt qua attribute
+    iconShowEnter.toggleAttribute('hidden', isShowActive);
+    iconShowExit.toggleAttribute('hidden', !isShowActive);
 
     if (!navigator.onLine) {
       renderBanner(t('Mất kết nối tới máy tính'), 'danger');
@@ -845,6 +845,7 @@
 
     socket.addEventListener('open', () => {
       connDot.dataset.state = presenterState?.source === 'empty' ? 'demo' : 'ok';
+      window.pocketBox.setConnected(true);
     });
 
     socket.addEventListener('message', (event) => {
@@ -852,6 +853,8 @@
         const data = JSON.parse(event.data);
         if (data.type === 'state' && data.state) {
           renderPresenterState(data.state);
+        } else {
+          window.pocketBox.handleMessage(data);
         }
       } catch {
         // Bỏ qua gói lỗi
@@ -860,6 +863,7 @@
 
     socket.addEventListener('close', (event) => {
       connDot.dataset.state = 'offline';
+      window.pocketBox.setConnected(false);
       const delay = event.code === 4001 ? 100 : 1500;
       reconnectTimer = window.setTimeout(() => {
         void checkSessionAndConnect();
@@ -987,6 +991,7 @@
       }
       stopOtpHeartbeat();
       pinOverlay.hidden = true;
+      window.pocketBox.setTrusted(Boolean(info.trusted));
       connectWebSocket();
     } catch {
       connDot.dataset.state = 'offline';
@@ -1040,9 +1045,11 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ otp: pinVal }),
+        body: JSON.stringify({ otp: pinVal, tablet: isIpadDevice }),
       });
       if (res.ok) {
+        const paired = await res.json().catch(() => ({}));
+        window.pocketBox.setTrusted(Boolean(paired.trusted));
         if (otpLockTimer) {
           window.clearInterval(otpLockTimer);
           otpLockTimer = null;
@@ -1079,6 +1086,7 @@
 
   window.addEventListener('offline', () => {
     connDot.dataset.state = 'offline';
+    window.pocketBox.setConnected(false);
     renderBanner(t('Không có kết nối Wi-Fi hoặc Hotspot'), 'danger');
   });
 
@@ -1341,12 +1349,6 @@
           durationTrigger.focus();
           return;
         }
-        if (!themeListbox.hidden) {
-          e.preventDefault();
-          closeThemeListbox();
-          themeTrigger.focus();
-          return;
-        }
         e.preventDefault();
         closeAllDialogs();
         return;
@@ -1369,6 +1371,11 @@
     }
 
     if (!pinOverlay.hidden) {
+      return;
+    }
+
+    // Phím tắt điều khiển slide chỉ có nghĩa khi đang mở màn hình trình chiếu
+    if (window.pocketBox.view !== 'presenter') {
       return;
     }
 
@@ -1504,7 +1511,12 @@
     openDialog(settingsBackdrop, settingsDialog, btnOpenTimer, btnTimerToggle)
   );
   btnOpenSettings.addEventListener('click', () =>
-    openDialog(settingsBackdrop, settingsDialog, btnOpenSettings, btnFontLarger)
+    openDialog(
+      settingsBackdrop,
+      settingsDialog,
+      btnOpenSettings,
+      settingsDialog.querySelector('[data-font-step]')
+    )
   );
 
   btnTimerToggle.addEventListener('click', () => {
@@ -1521,17 +1533,14 @@
     sendAction({ type: 'timer_reset' });
   });
 
-  btnFontSmaller.addEventListener('click', () => {
-    notesFontSize = Math.max(16, notesFontSize - 2);
-    applyLocalVisualPrefs();
-    updateNotesScrollShadows();
-  });
-
-  btnFontLarger.addEventListener('click', () => {
-    notesFontSize = Math.min(36, notesFontSize + 2);
-    applyLocalVisualPrefs();
-    updateNotesScrollShadows();
-  });
+  for (const btn of fontStepButtons) {
+    btn.addEventListener('click', () => {
+      const next = notesFontSize + Number(btn.dataset.fontStep);
+      notesFontSize = Math.min(36, Math.max(16, next));
+      applyLocalVisualPrefs();
+      updateNotesScrollShadows();
+    });
+  }
 
   btnEnableWake.addEventListener('click', () => {
     activateKeepAwakeFromGesture();
@@ -1771,6 +1780,9 @@
         applyLocalVisualPrefs();
       }
       closeThemeListbox();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      closeThemeListbox();
     }
   });
 
@@ -1784,6 +1796,12 @@
   });
 
   // Khởi động
+  window.pocketBox.connect({
+    send: sendAction,
+    haptic: vibrateHaptic,
+    // Vùng ghi chú chỉ đo được chiều cao sau khi màn hình trình chiếu hiện ra
+    onViewChange: updateNotesScrollShadows,
+  });
   applyLocalVisualPrefs();
   buildDurationListbox();
   void checkSessionAndConnect();

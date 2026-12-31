@@ -3,8 +3,12 @@
 <plist version="1.0">
 <dict>
   <key>NSAppleEventsUsageDescription</key>
-  <string>Pocket Presenter needs to control Microsoft PowerPoint to keep slides and speaker notes in sync both ways.</string>
+  <string>Pocket Box controls PowerPoint to sync slides and notes, and Spotify, Music, Chrome or Safari to show and control what is playing.</string>
+  <key>NSLocationUsageDescription</key>
+  <string>Pocket Box uses this computer's approximate location to show the local weather.</string>
+  <key>NSLocationWhenInUseUsageDescription</key>
+  <string>Pocket Box uses this computer's approximate location to show the local weather.</string>
   <key>NSLocalNetworkUsageDescription</key>
-  <string>Pocket Presenter opens a local network connection so your phone or iPad can scan the QR code and control slides wirelessly.</string>
+  <string>Pocket Box opens a local network connection so your phone or iPad can scan the QR code and become a companion display for this computer.</string>
 </dict>
 </plist>
