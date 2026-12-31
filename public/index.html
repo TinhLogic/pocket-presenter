@@ -241,10 +241,10 @@
     </div>
 
     <header class="topbar">
-      <div class="topbar-group">
+      <div class="topbar-group topbar-group-lead">
         <button
           type="button"
-          class="icon-btn"
+          class="icon-btn topbar-home-btn"
           id="btnOpenDock"
           aria-label="Màn hình chính"
           title="Màn hình chính"
@@ -252,33 +252,37 @@
           <svg class="icon" aria-hidden="true"><use href="#iconHome"></use></svg>
         </button>
 
-        <button
-          type="button"
-          class="chip-btn"
-          id="btnOpenSlides"
-          aria-label="Mở danh sách slide"
-        >
-          <span class="status-dot" id="connDot" data-state="ok" aria-hidden="true"></span>
-          <span class="slide-counter tabular" id="slideCounter">01 / 01</span>
-        </button>
+        <div class="topbar-capsule">
+          <button
+            type="button"
+            class="chip-btn"
+            id="btnOpenSlides"
+            aria-label="Mở danh sách slide"
+          >
+            <span class="status-dot" id="connDot" data-state="ok" aria-hidden="true"></span>
+            <span class="slide-counter tabular" id="slideCounter">01 / 01</span>
+          </button>
 
-        <button
-          type="button"
-          class="chip-btn timer-btn tabular"
-          id="btnOpenTimer"
-          data-urgency="normal"
-          aria-label="Đồng hồ và tùy chỉnh"
-        >
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="13" r="8"></circle>
-            <path d="M12 9v4l2.5 1.5"></path>
-            <path d="M9 3h6"></path>
-          </svg>
-          <span id="timerDisplay">00:00</span>
-        </button>
+          <span class="topbar-divider" aria-hidden="true"></span>
+
+          <button
+            type="button"
+            class="chip-btn timer-btn tabular"
+            id="btnOpenTimer"
+            data-urgency="normal"
+            aria-label="Đồng hồ và tùy chỉnh"
+          >
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="13" r="8"></circle>
+              <path d="M12 9v4l2.5 1.5"></path>
+              <path d="M9 3h6"></path>
+            </svg>
+            <span id="timerDisplay">00:00</span>
+          </button>
+        </div>
       </div>
 
-      <div class="topbar-group">
+      <div class="topbar-group topbar-capsule topbar-group-actions">
         <button
           type="button"
           class="icon-btn"
@@ -322,10 +326,10 @@
 
     <main class="stage-main">
       <section class="preview-strip" id="previewStrip" aria-label="Xem trước slide">
-        <div class="preview-card">
+        <div class="preview-card preview-card-current">
           <div class="preview-meta">
-            <span class="preview-label">Đang chiếu</span>
-            <span class="tabular" id="curPreviewBadge">Slide 1</span>
+            <span class="preview-label preview-label-live">Đang chiếu</span>
+            <span class="preview-badge tabular" id="curPreviewBadge">Slide 1</span>
           </div>
           <div class="preview-frame is-current" id="curPreviewFrame" aria-busy="true">
             <div class="skeleton-shimmer" id="curSkeleton" aria-hidden="true"></div>
@@ -345,10 +349,10 @@
           </div>
         </div>
 
-        <div class="preview-card">
+        <div class="preview-card preview-card-next">
           <div class="preview-meta">
             <span class="preview-label">Kế tiếp</span>
-            <span class="tabular" id="nextPreviewBadge">Slide 2</span>
+            <span class="preview-badge tabular" id="nextPreviewBadge">Slide 2</span>
           </div>
           <div class="preview-frame" id="nextPreviewFrame" aria-busy="true">
             <div class="skeleton-shimmer" id="nextSkeleton" aria-hidden="true"></div>
@@ -391,68 +395,70 @@
     <footer class="thumb-bar">
       <div class="dock-tooltip" id="dockTooltip" role="tooltip" hidden></div>
 
-      <button
-        type="button"
-        class="ctrl-btn ctrl-btn-prev"
-        id="btnPrev"
-        aria-label="Về slide trước"
-      >
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-          <polyline points="15 18 9 12 15 6"></polyline>
-        </svg>
-        <span>Trước</span>
-      </button>
-
-      <div class="ctrl-hold-slot" data-tooltip-kind="black">
+      <div class="thumb-bar-dock">
         <button
           type="button"
-          class="ctrl-btn ctrl-btn-black"
-          id="btnBlack"
-          aria-pressed="false"
-          aria-label="Che đen màn hình"
+          class="ctrl-btn ctrl-btn-prev"
+          id="btnPrev"
+          aria-label="Về slide trước"
         >
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="3" y="4" width="18" height="14" rx="2"></rect>
-            <line x1="8" y1="21" x2="16" y2="21"></line>
-            <line x1="12" y1="18" x2="12" y2="21"></line>
+            <polyline points="15 18 9 12 15 6"></polyline>
           </svg>
+          <span>Trước</span>
         </button>
-      </div>
 
-      <div class="ctrl-hold-slot" data-tooltip-kind="show">
+        <div class="ctrl-hold-slot" data-tooltip-kind="black">
+          <button
+            type="button"
+            class="ctrl-btn ctrl-btn-black"
+            id="btnBlack"
+            aria-pressed="false"
+            aria-label="Che đen màn hình"
+          >
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="14" rx="2"></rect>
+              <line x1="8" y1="21" x2="16" y2="21"></line>
+              <line x1="12" y1="18" x2="12" y2="21"></line>
+            </svg>
+          </button>
+        </div>
+
+        <div class="ctrl-hold-slot" data-tooltip-kind="show">
+          <button
+            type="button"
+            class="ctrl-btn ctrl-btn-show"
+            id="btnShowFullscreen"
+            aria-pressed="false"
+            aria-label="Bật hoặc thoát toàn màn hình"
+          >
+            <svg class="icon" id="iconShowEnter" viewBox="0 0 24 24" aria-hidden="true">
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <polyline points="9 21 3 21 3 15"></polyline>
+              <line x1="21" y1="3" x2="14" y2="10"></line>
+              <line x1="3" y1="21" x2="10" y2="14"></line>
+            </svg>
+            <svg class="icon" id="iconShowExit" viewBox="0 0 24 24" aria-hidden="true" hidden>
+              <polyline points="4 14 10 14 10 20"></polyline>
+              <polyline points="20 10 14 10 14 4"></polyline>
+              <line x1="14" y1="10" x2="21" y2="3"></line>
+              <line x1="3" y1="21" x2="10" y2="14"></line>
+            </svg>
+          </button>
+        </div>
+
         <button
           type="button"
-          class="ctrl-btn ctrl-btn-show"
-          id="btnShowFullscreen"
-          aria-pressed="false"
-          aria-label="Bật hoặc thoát toàn màn hình"
+          class="ctrl-btn ctrl-btn-next"
+          id="btnNext"
+          aria-label="Sang slide tiếp"
         >
-          <svg class="icon" id="iconShowEnter" viewBox="0 0 24 24" aria-hidden="true">
-            <polyline points="15 3 21 3 21 9"></polyline>
-            <polyline points="9 21 3 21 3 15"></polyline>
-            <line x1="21" y1="3" x2="14" y2="10"></line>
-            <line x1="3" y1="21" x2="10" y2="14"></line>
-          </svg>
-          <svg class="icon" id="iconShowExit" viewBox="0 0 24 24" aria-hidden="true" hidden>
-            <polyline points="4 14 10 14 10 20"></polyline>
-            <polyline points="20 10 14 10 14 4"></polyline>
-            <line x1="14" y1="10" x2="21" y2="3"></line>
-            <line x1="3" y1="21" x2="10" y2="14"></line>
+          <span>Tiếp</span>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <polyline points="9 18 15 12 9 6"></polyline>
           </svg>
         </button>
       </div>
-
-      <button
-        type="button"
-        class="ctrl-btn ctrl-btn-next"
-        id="btnNext"
-        aria-label="Sang slide tiếp"
-      >
-        <span>Tiếp</span>
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-          <polyline points="9 18 15 12 9 6"></polyline>
-        </svg>
-      </button>
     </footer>
   </div>
 
